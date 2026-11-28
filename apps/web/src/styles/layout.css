@@ -429,7 +429,7 @@
 .modifica-head__titolo {
   margin: 0;
   font-size: var(--t-base);
-  font-weight: 650;
+  font-weight: var(--weight-medium);
   text-align: center;
 }
 
@@ -470,7 +470,7 @@
   flex: 1;
   min-inline-size: 0;
   margin: 0;
-  font-size: var(--t-lg);
+  font-size: var(--t-xl);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -800,4 +800,91 @@
 
 .center {
   text-align: center;
+}
+
+/* ============================ Lo scheletro, nella luce della Casa ============================
+   La testata prende il fondo dell'accento e sale sotto l'orologio; la barra in
+   basso ha «Scrivi» al centro, pieno; sul PC la colonna è scura (--chrome),
+   come il portone di una casa con la luce accesa dentro. */
+
+.topbar {
+  background: color-mix(in srgb, var(--accent-bg) 94%, transparent);
+  border-block-end: 1px solid color-mix(in srgb, var(--accent-strong) 18%, transparent);
+}
+
+.tabbar {
+  border-block-start: 1px solid var(--border);
+  padding-block-end: var(--safe-bottom, env(safe-area-inset-bottom));
+}
+
+.tabbar__icon {
+  inline-size: 56px;
+  block-size: 30px;
+}
+
+.tabbar__item[aria-current="page"] .tabbar__testo {
+  font-weight: var(--weight-bold);
+}
+
+.tabbar__item--scrivi .tabbar__icon,
+.tabbar__item--scrivi[aria-current="page"] .tabbar__icon {
+  inline-size: 48px;
+  block-size: 34px;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: inset 0 -2px 0 var(--accent-strong);
+}
+
+@media (min-width: 600px) {
+  .topbar {
+    background: transparent;
+    border-block-end: 0;
+  }
+
+  .sidebar {
+    background: var(--chrome);
+    color: var(--chrome-text);
+  }
+
+  .sidebar__brand,
+  .sidebar__item {
+    color: var(--chrome-text);
+  }
+
+  .sidebar__instance {
+    color: var(--chrome-soft);
+  }
+
+  .sidebar__brand:hover,
+  .sidebar__item:hover {
+    background: color-mix(in srgb, var(--chrome-text) 10%, transparent);
+  }
+
+  /* Fondo, grassetto e filetto: lo stato attivo non è mai solo un colore. */
+  .sidebar__item[aria-current="page"] {
+    background: color-mix(in srgb, var(--chrome-text) 14%, transparent);
+    box-shadow: inset 3px 0 0 var(--accent);
+    font-weight: var(--weight-bold);
+  }
+
+  .sidebar__item--scrivi,
+  .sidebar__item--scrivi[aria-current="page"] {
+    background: var(--accent);
+    color: var(--on-accent);
+    box-shadow: inset 0 -2px 0 var(--accent-strong);
+    font-weight: var(--weight-bold);
+  }
+
+  .sidebar__item--scrivi:hover {
+    background: var(--accent);
+    filter: brightness(1.05);
+  }
+
+  .sidebar :focus-visible {
+    outline-color: var(--chrome-text);
+  }
+
+  [data-modo="rete"] .sidebar {
+    background: var(--chrome-rete);
+  }
 }
