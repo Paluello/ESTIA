@@ -68,6 +68,14 @@ const TETTO = SCORTA * 4;
 /** Le stesse di `ESTIA-E2E-v1`: la passphrase non cambia di forza. */
 const ITERAZIONI = 600000;
 
+/**
+ * La copia si scarica con la sola password dell'account, perché serve proprio
+ * a un dispositivo nuovo; da lì in poi la forza bruta è offline, e la frase è
+ * l'unica cosa che la ferma. Dodici, come la passphrase dei backup
+ * dell'istanza (revisione interna, 2026-11-27: erano otto).
+ */
+export const FRASE_MINIMA = 12;
+
 /** Un cassetto dove il dispositivo tiene le sue cose. In produzione è IndexedDB. */
 export interface Cassetto {
   leggi: (chiave: string) => Promise<unknown>;
@@ -444,6 +452,10 @@ async function chiaveDaPassphrase(
  * questo file.
  */
 export async function salvaSottoPassphrase(ctx: Contesto, passphrase: string): Promise<void> {
+  if (passphrase.trim().length < FRASE_MINIMA) {
+    throw new Error(`La frase segreta deve essere di almeno ${String(FRASE_MINIMA)} caratteri.`);
+  }
+
   const materiale = await leggiMateriale(ctx.cassetto);
   if (materiale === undefined) {
     throw new Error("Questo dispositivo non ha ancora un'identità MLS da custodire.");
