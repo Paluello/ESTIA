@@ -83,6 +83,30 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
         preferenze.edit().putString("modo", nuovo.name).apply()
     }
 
+    /**
+     * Che cosa sta in alto a destra («cerca» o «notifiche»): l'altra va nella
+     * barra in basso. Si sceglie in Impostazioni → Navigazione.
+     */
+    private val _inAlto = MutableStateFlow(preferenze.getString("in_alto", null) ?: "cerca")
+    val inAlto: StateFlow<String> = _inAlto.asStateFlow()
+
+    fun scegliInAlto(voce: String) {
+        _inAlto.value = voce
+        preferenze.edit().putString("in_alto", voce).apply()
+    }
+
+    /** Un colpo di dito di lato sulla bacheca passa da Casa a Rete. */
+    private val _scorriLente = MutableStateFlow(preferenze.getBoolean("scorri_lente", true))
+    val scorriLente: StateFlow<Boolean> = _scorriLente.asStateFlow()
+
+    fun scegliScorriLente(acceso: Boolean) {
+        _scorriLente.value = acceso
+        preferenze.edit().putBoolean("scorri_lente", acceso).apply()
+    }
+
+    /** Chi amministra la Casa può invitare, accogliere, cambiare la rete. */
+    val amministra: Boolean get() = _utente.value?.role == "instance_admin"
+
     /** Il nome e i membri della Casa, per i testi che la nominano. */
     private val _istanza = MutableStateFlow<IstanzaPubblica?>(null)
     val istanza: StateFlow<IstanzaPubblica?> = _istanza.asStateFlow()

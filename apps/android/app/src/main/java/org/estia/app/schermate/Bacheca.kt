@@ -49,6 +49,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,12 +70,17 @@ import kotlinx.coroutines.sync.withLock
 import org.estia.app.Casa
 import org.estia.app.CasaMancante
 import org.estia.app.Frasi
+import org.estia.app.IstanzaPubblica
+import org.estia.app.aspetto.Lenti
+import org.estia.app.aspetto.Piastrella
+import org.estia.app.schermate.struttura.BarraEstia
+import org.estia.app.schermate.struttura.Pagine
+import org.estia.app.schermate.struttura.sfondoLente
 import org.estia.app.Modo
 import org.estia.app.Post
 import org.estia.app.bacheca
 import org.estia.app.fontiBacheca
 import org.estia.app.schermate.sociale.Chi
-import org.estia.app.schermate.sociale.FoglioCommenti
 import org.estia.app.schermate.sociale.IconeSociali
 import org.estia.app.schermate.sociale.SchedaPost
 import org.estia.app.schermate.sociale.Vuoto
@@ -200,14 +211,17 @@ fun Bacheca(
     s: StatoBacheca,
     onCrea: () -> Unit,
     onApriPersona: (Chi) -> Unit,
-    onCerca: () -> Unit,
+    onApriPost: (Post) -> Unit,
+    onPagina: (String) -> Unit,
+    nuove: Int,
     modifier: Modifier = Modifier,
 ) {
     val modo by casa.modo.collectAsState()
     val istanza by casa.istanza.collectAsState()
     val ambito = rememberCoroutineScope()
     val barra = TopAppBarDefaults.enterAlwaysScrollBehavior()
-    var commenti by remember { mutableStateOf<Post?>(null) }
+    val scorriLente by casa.scorriLente.collectAsState()
+    val soglia = with(LocalDensity.current) { 90.dp.toPx() }
 
     // Cambiare lente non svuota lo schermo: si vede ciò che si era visto, mentre arriva il nuovo.
     LaunchedEffect(modo) {
@@ -256,22 +270,23 @@ fun Bacheca(
     }
 
     Scaffold(
-        modifier = modifier.nestedScroll(barra.nestedScrollConnection),
-        topBar = {
-            Column {
-                TopAppBar(
-                    title = {
-                        Text(
-                            istanza?.name?.takeIf { it.isNotBlank() } ?: Frasi.t("nav.home"),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+        modifier = modifier
+            .sfondoLente(modo)
+            .nestedScroll(barra.nestedScrollConnection)
+            // Scorrere di lato cambia lente, se in Impostazioni → Navigazione è acceso.
+            .pointerInput(scorriLente) {
+                if (!scorriLente) return@pointerInput
+                var spinta = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { spinta = 0f },
+                    onDragEnd = {
+                        if (spinta < -soglia && casa.modo.value == Modo.Casa) casa.scegliModo(Modo.Rete)
+                        if (spinta > soglia && casa.modo.value == Modo.Rete) casa.scegliModo(Modo.Casa)
                     },
-                    scrollBehavior = barra,
-                )
-                SceltaLente(modo, casa::scegliModo, Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
-            }
-        },
+                ) { _, dx -> spinta += dx }
+            },
+        containerColor = Color.Transparent,
+        topBar = { BarraEstia(casa, Frasi.t("nav.home"), onPagina, nuove, lente = true, scorrimento = barra) },
     ) { margini ->
         PullToRefreshBox(
             isRefreshing = s.aggiorno,
@@ -313,10 +328,11 @@ fun Bacheca(
                     Frasi.t("feed.vuoto.rete.testo", mapOf("qui" to Frasi.t("feed.vuoto.rete.qui"))),
                     icona = IconeSociali.Rete,
                     azione = {
-                        Button(onClick = onCerca, modifier = Modifier.padding(top = 8.dp)) { Text(Frasi.t("nav.cerca")) }
+                        Button(onClick = { onPagina(Pagine.CERCA) }, modifier = Modifier.padding(top = 8.dp)) { Text(Frasi.t("nav.cerca")) }
                     },
                 )
                 else -> LazyColumn(state = s.elenco, modifier = Modifier.fillMaxSize()) {
+                    item(key = "insegna") { Insegna(modo, istanza, onCrea) }
                     if (s.mancanti.isNotEmpty()) {
                         item(key = "mancanti") { Mancanti(s.mancanti) }
                     }
@@ -326,7 +342,7 @@ fun Bacheca(
                             p,
                             onCambiato = s::sostituisci,
                             onEliminato = s::togli,
-                            onCommenti = { commenti = it },
+                            onCommenti = onApriPost,
                             onApriPersona = onApriPersona,
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
@@ -341,21 +357,6 @@ fun Bacheca(
                 }
             }
         }
-    }
-
-    commenti?.let { aperto ->
-        // Il post nel foglio segue quello nella lista, così il conto dei commenti resta giusto.
-        val vivo = s.post.firstOrNull { it.id == aperto.id } ?: aperto
-        FoglioCommenti(
-            casa,
-            vivo,
-            onCambiato = s::sostituisci,
-            onApriPersona = {
-                commenti = null
-                onApriPersona(it)
-            },
-            onChiudi = { commenti = null },
-        )
     }
 }
 
@@ -407,6 +408,69 @@ private fun Mancanti(mancanti: List<CasaMancante>) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+/**
+ * L'insegna in cima alla bacheca: in Casa la piastrella, il nome, chi legge
+ * e il campo per scrivere; in Rete il globo e chi c'è dentro.
+ */
+@Composable
+private fun Insegna(modo: Modo, istanza: IstanzaPubblica?, onCrea: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val chiave = istanza?.publicKey
+            if (modo == Modo.Casa && chiave != null) {
+                Piastrella(chiave, lato = 44.dp)
+            } else {
+                Box(
+                    Modifier.size(44.dp).background(Lenti.pieno(modo), RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        if (modo == Modo.Casa) Icons.Filled.Home else IconeSociali.Rete,
+                        contentDescription = null,
+                        tint = Lenti.sopraPieno(modo),
+                    )
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (modo == Modo.Casa) istanza?.name?.takeIf { it.isNotBlank() } ?: Frasi.t("app_ui.casa") else Frasi.t("app_ui.rete"),
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val n = istanza?.memberCount ?: 0
+                Text(
+                    when {
+                        modo == Modo.Rete -> Frasi.t("app_ui.rete.chi")
+                        n == 1 -> Frasi.t("insegna.chi_legge.one", mapOf("n" to "$n"))
+                        else -> Frasi.t("insegna.chi_legge.other", mapOf("n" to "$n"))
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (modo == Modo.Casa) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                shape = RoundedCornerShape(50),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onCrea),
+            ) {
+                Text(
+                    Frasi.t("insegna.scrivi"),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                )
+            }
         }
     }
 }

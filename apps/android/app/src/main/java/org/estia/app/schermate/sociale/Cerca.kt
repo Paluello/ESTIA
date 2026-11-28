@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import org.estia.app.Casa
 import org.estia.app.Frasi
 import org.estia.app.IstanzaCollegata
@@ -65,7 +66,7 @@ import org.estia.app.Seguito
 import org.estia.app.cercaPersone
 import org.estia.app.istanzeCollegate
 import org.estia.app.relazioni
-import org.estia.app.schermate.SceltaLente
+import org.estia.app.schermate.struttura.InterruttoreLente
 import org.estia.app.segui
 
 /** Sotto i due caratteri ogni nome somiglia a ogni altro nome. */
@@ -73,7 +74,13 @@ private const val MINIMO = 2
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Cerca(casa: Casa, onApriPersona: (Chi) -> Unit, modifier: Modifier = Modifier) {
+fun Cerca(
+    casa: Casa,
+    onApriPersona: (Chi) -> Unit,
+    modifier: Modifier = Modifier,
+    /** Aperta dalla lente in alto: la freccia per tornare. Come scheda: niente. */
+    onIndietro: (() -> Unit)? = null,
+) {
     val modo by casa.modo.collectAsState()
     val istanza by casa.istanza.collectAsState()
     var termine by rememberSaveable { mutableStateOf("") }
@@ -167,7 +174,16 @@ fun Cerca(casa: Casa, onApriPersona: (Chi) -> Unit, modifier: Modifier = Modifie
         snackbarHost = { SnackbarHost(avvisi) },
         topBar = {
             Column {
-                TopAppBar(title = { Text(Frasi.t("nav.cerca")) })
+                TopAppBar(
+                    title = { Text(Frasi.t("nav.cerca")) },
+                    navigationIcon = {
+                        if (onIndietro != null) {
+                            IconButton(onClick = onIndietro) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Frasi.t("comune.indietro"))
+                            }
+                        }
+                    },
+                )
                 TextField(
                     value = termine,
                     onValueChange = { termine = it },
@@ -202,7 +218,9 @@ fun Cerca(casa: Casa, onApriPersona: (Chi) -> Unit, modifier: Modifier = Modifie
                     ),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 )
-                SceltaLente(modo, casa::scegliModo, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), Alignment.Center) {
+                    InterruttoreLente(modo, casa::scegliModo, istanza?.publicKey)
+                }
                 Text(
                     Frasi.t(if (modo == Modo.Casa) "cerca.aiuto.istanza" else "cerca.aiuto.rete"),
                     style = MaterialTheme.typography.bodySmall,

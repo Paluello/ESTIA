@@ -146,3 +146,34 @@ suspend fun Casa.salvaProfilo(nome: String, bio: String, presence: String, openF
             put("openFollows", openFollows)
         },
     )
+
+/** Chi abita la Casa, con il ruolo: per dire a chi chiedere ciò che solo chi amministra può fare. */
+suspend fun Casa.personeDiCasa(): List<PersonaDiCasa> =
+    chiedi(PersoneDiCasa.serializer(), "GET", "/api/v1/casa/persone").persone
+
+/** Un post di questa Casa di cui si sa solo l'id, da una notifica. */
+suspend fun Casa.postDaId(id: String): Post = chiedi(Post.serializer(), "GET", "/api/v1/posts/${e(id)}")
+
+suspend fun Casa.notifiche(ambito: String, filtro: String, cursor: String? = null): PaginaNotifiche =
+    chiedi(
+        PaginaNotifiche.serializer(),
+        "GET",
+        "/api/v1/notifiche" + query("lente" to ambito, "filtro" to filtro, "cursor" to cursor),
+    )
+
+suspend fun Casa.notificheNuove(): NotificheNuove = chiedi(NotificheNuove.serializer(), "GET", "/api/v1/notifiche/nuove")
+
+suspend fun Casa.segnaViste(ambito: String) =
+    fai("POST", "/api/v1/notifiche/viste", buildJsonObject { put("lente", ambito) })
+
+/** Un invito per una persona, valido una settimana. Solo per chi amministra. */
+suspend fun Casa.creaInvito(): InvitoCreato =
+    chiedi(
+        InvitoCreato.serializer(),
+        "POST",
+        "/api/v1/admin/invites",
+        buildJsonObject {
+            put("maxUses", 1)
+            put("expiresInHours", 168)
+        },
+    )

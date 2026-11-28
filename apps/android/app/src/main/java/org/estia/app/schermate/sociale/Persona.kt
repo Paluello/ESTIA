@@ -1,10 +1,11 @@
 // La pagina di una persona (come `Profilo.tsx` del web): chi è, chi la segue
 // e chi segue, e i suoi post nella lente in cui si sta — o la bacheca
 // visitata, se abita un'altra Casa (ADR 0023). Sul proprio profilo: «Modifica
-// profilo», chi chiede di seguirti, e in alto l'ingranaggio delle impostazioni.
+// profilo» e chi chiede di seguirti. Le impostazioni si aprono dal ≡ in alto.
 
 package org.estia.app.schermate.sociale
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +22,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -75,7 +75,8 @@ import org.estia.app.accettaSeguace
 import org.estia.app.persona
 import org.estia.app.postDi
 import org.estia.app.relazioni
-import org.estia.app.schermate.SceltaLente
+import org.estia.app.aspetto.Piastrella
+import org.estia.app.schermate.struttura.InterruttoreLente
 import org.estia.app.schermate.StatoCarico
 import org.estia.app.segui
 import org.estia.app.smettiDiSeguire
@@ -99,13 +100,17 @@ fun SchermataPersona(
     chi: Chi,
     onIndietro: (() -> Unit)?,
     onModifica: () -> Unit,
-    onImpostazioni: () -> Unit,
     onApriPersona: (Chi) -> Unit,
+    onApriPost: (Post) -> Unit,
     modifier: Modifier = Modifier,
+    /** La barra in alto della scheda Profilo; senza, quella con la freccia indietro. */
+    barra: (@Composable () -> Unit)? = null,
+    onApriCasa: () -> Unit = {},
     /** Cambia quando il proprio profilo è stato modificato, per rileggerlo. */
     versione: Int = 0,
 ) {
     val modo by casa.modo.collectAsState()
+    val istanza by casa.istanza.collectAsState()
     val remota = chi.instanceKey
     var persona by remember(chi) { mutableStateOf<PaginaPersona?>(null) }
     var post by remember(chi) { mutableStateOf<List<Post>>(emptyList()) }
@@ -115,7 +120,6 @@ fun SchermataPersona(
     var stato by remember(chi) { mutableStateOf(StatoCarico.Carico) }
     var aggiorno by remember { mutableStateOf(false) }
     var lavoro by remember { mutableStateOf<String?>(null) }
-    var commenti by remember { mutableStateOf<Post?>(null) }
     var elencoAperto by remember { mutableStateOf<Int?>(null) }
     var altri by remember { mutableStateOf(false) }
     val avvisi = remember { SnackbarHostState() }
@@ -198,7 +202,7 @@ fun SchermataPersona(
         modifier = modifier,
         snackbarHost = { SnackbarHost(avvisi) },
         topBar = {
-            TopAppBar(
+            if (barra != null) barra() else TopAppBar(
                 navigationIcon = {
                     if (onIndietro != null) {
                         IconButton(onClick = onIndietro) {
@@ -212,13 +216,6 @@ fun SchermataPersona(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                },
-                actions = {
-                    if (tu) {
-                        IconButton(onClick = onImpostazioni) {
-                            Icon(Icons.Filled.Settings, contentDescription = Frasi.t("nav.impostazioni"))
-                        }
-                    }
                 },
             )
         },
@@ -256,6 +253,8 @@ fun SchermataPersona(
                                 agisci("lettura", { casa.segui(chiave, chi.username) }, Frasi.t("profilo.lettura_attivata"))
                             },
                             onElenco = { if (tu) elencoAperto = it },
+                            casaLocale = istanza?.let { (it.name?.takeIf { n -> n.isNotBlank() } ?: nomeDiQuesta(casa)) to it.publicKey },
+                            onApriCasa = onApriCasa,
                         )
                     }
                     // Chi chiede di seguirti: si decide da qui, come sul web.
@@ -301,7 +300,9 @@ fun SchermataPersona(
                     }
                     if (remota == null) {
                         item(key = "lente") {
-                            SceltaLente(modo, casa::scegliModo, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+                            Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), Alignment.Center) {
+                                InterruttoreLente(modo, casa::scegliModo, istanza?.publicKey)
+                            }
                         }
                     }
                     item(key = "riga") { HorizontalDivider(color = MaterialTheme.colorScheme.outline) }
@@ -324,7 +325,7 @@ fun SchermataPersona(
                             x,
                             onCambiato = { c -> post = post.map { if (it.id == c.id) c else it } },
                             onEliminato = { e -> post = post.filter { it.id != e.id } },
-                            onCommenti = { commenti = it },
+                            onCommenti = onApriPost,
                             onApriPersona = { if (it != chi) onApriPersona(it) },
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
@@ -337,20 +338,6 @@ fun SchermataPersona(
                 }
             }
         }
-    }
-
-    commenti?.let { aperto ->
-        val vivo = post.firstOrNull { it.id == aperto.id } ?: aperto
-        FoglioCommenti(
-            casa,
-            vivo,
-            onCambiato = { c -> post = post.map { if (it.id == c.id) c else it } },
-            onApriPersona = {
-                commenti = null
-                if (it != chi) onApriPersona(it)
-            },
-            onChiudi = { commenti = null },
-        )
     }
 
     elencoAperto?.let { scheda ->
@@ -376,32 +363,54 @@ private fun Testa(
     onSmetti: () -> Unit,
     onAttivaLettura: () -> Unit,
     onElenco: (Int) -> Unit,
+    casaLocale: Pair<String, String?>?,
+    onApriCasa: () -> Unit,
 ) {
     val tu = p.relazione == "sei_tu"
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Il nome grande, la foto a destra; sotto il nome, la Casa in cui abita.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(p.displayName, style = MaterialTheme.typography.headlineSmall)
-                Text("@${p.username}", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                p.remoto?.let { r ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(IconeSociali.Rete, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(14.dp))
-                        Text(
-                            Frasi.t("profilo.da_casa", mapOf("casa" to nomeDiCasa(r.istanza, r.instanceKey))),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.tertiary,
-                        )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(p.displayName, style = MaterialTheme.typography.headlineMedium)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "@${p.username}",
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    val r = p.remoto
+                    val (nome, chiave) = if (r != null) nomeDiCasa(r.istanza, r.instanceKey) to r.instanceKey else casaLocale ?: ("" to null)
+                    if (nome.isNotBlank()) {
+                        Row(
+                            Modifier
+                                .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(50))
+                                .clickable(enabled = r == null, onClick = onApriCasa)
+                                .padding(start = 4.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            if (chiave != null) Piastrella(chiave, lato = 18.dp)
+                            Text(
+                                nome,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
-            Volto(p.displayName, p.username, 80.dp)
+            Volto(p.displayName, p.username, 76.dp)
         }
         if (p.bio.isNotBlank()) Text(p.bio, style = MaterialTheme.typography.bodyLarge)
         if (p.remoto == null) {
             val da = meseEAnno(p.createdAt)?.let { Frasi.t("profilo.da_quando", mapOf("quando" to it)) }
             val riga = listOfNotNull(da, presenzaBreve(p.presence)).joinToString(" · ")
             if (riga.isNotEmpty()) {
-                Text(riga, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(riga, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 val seguaci = if (tu) relazioni?.followers?.count { it.state == "accettato" } ?: p.followerCount else p.followerCount
@@ -409,11 +418,13 @@ private fun Testa(
                 Text(
                     follower(seguaci),
                     style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.clickable(enabled = tu) { onElenco(0) }.padding(vertical = 4.dp),
                 )
                 Text(
                     seguiti(seguo),
                     style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.clickable(enabled = tu) { onElenco(1) }.padding(vertical = 4.dp),
                 )
             }

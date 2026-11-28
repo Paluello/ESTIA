@@ -136,3 +136,36 @@ fun EstiaTema(contenuto: @Composable () -> Unit) {
         content = contenuto,
     )
 }
+
+/*
+ * I colori che dicono dove sei, dallo studio dell'interfaccia del 28/11/2026:
+ * ocra in Casa, ardesia in Rete. Gli stessi valori dell'app iPhone.
+ */
+private fun colore(chiaro: Long, scuro: Long, buio: Boolean) = Color(if (buio) scuro else chiaro)
+
+object Lenti {
+    @Composable
+    fun segno(modo: org.estia.app.Modo): Color {
+        val buio = isSystemInDarkTheme()
+        return if (modo == org.estia.app.Modo.Casa) colore(0xFF9A6800, 0xFFF0B84A, buio) else colore(0xFF2F6480, 0xFF7DB8D4, buio)
+    }
+
+    @Composable
+    fun pieno(modo: org.estia.app.Modo): Color =
+        if (modo == org.estia.app.Modo.Casa) MaterialTheme.colorScheme.primary else colore(0xFF2F6480, 0xFF7DB8D4, isSystemInDarkTheme())
+
+    @Composable
+    fun sopraPieno(modo: org.estia.app.Modo): Color =
+        if (modo == org.estia.app.Modo.Casa) MaterialTheme.colorScheme.onPrimary else colore(0xFFFFFFFF, 0xFF0B1A21, isSystemInDarkTheme())
+
+    @Composable
+    fun tenue(modo: org.estia.app.Modo): Color =
+        if (modo == org.estia.app.Modo.Casa) MaterialTheme.colorScheme.primaryContainer else colore(0xFFE4EEF3, 0xFF12262F, isSystemInDarkTheme())
+
+    /** Il cuore acceso: non cambia con la lente. */
+    @Composable
+    fun cuore(): Color = colore(0xFFC2402F, 0xFFF0836F, isSystemInDarkTheme())
+
+    @Composable
+    fun bene(): Color = colore(0xFF2A6B4C, 0xFF84C7A0, isSystemInDarkTheme())
+}

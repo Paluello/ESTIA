@@ -1,9 +1,11 @@
-// Dentro la Casa: la barra di navigazione di Material 3 con cinque voci —
-// Home, Messaggi, Scrivi al centro, Cerca, Profilo — e una schermata per
-// scheda (ADR 0051 §1). «Scrivi» non è una scheda: apre il foglio per un post
-// nuovo sopra quella in cui si è. Ogni scheda tiene la sua pila (un profilo
-// aperto dalla bacheca, le impostazioni dal proprio profilo): toccare di
-// nuovo la scheda in cui si è torna alla sua radice.
+// Dentro la Casa: la barra di navigazione di Material 3 con cinque icone
+// senza testo, dallo studio dell'interfaccia del 28/11/2026 — Home, Messaggi
+// (l'aereo di carta), + per scrivere, Notifiche, Profilo. Il nome di ogni
+// voce lo legge TalkBack. Se in Impostazioni → Navigazione le Notifiche vanno
+// in alto a destra, la quarta voce diventa Cerca. «Scrivi» non è una scheda:
+// apre il foglio per un post nuovo sopra quella in cui si è. Ogni scheda
+// tiene la sua pila (un profilo, un post aperto, le impostazioni dal ≡):
+// toccare di nuovo la scheda in cui si è torna alla sua radice.
 
 package org.estia.app.schermate
 
@@ -24,13 +26,30 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.runtime.mutableStateMapOf
+import kotlinx.coroutines.launch
+import org.estia.app.Post
+import org.estia.app.notificheNuove
+import org.estia.app.aspetto.Lenti
+import org.estia.app.schermate.sociale.PaginaPost
+import org.estia.app.schermate.sociale.SchermataNotifiche
+import org.estia.app.schermate.struttura.BarraEstia
+import org.estia.app.schermate.struttura.Pagine
+import org.estia.app.schermate.struttura.PaginaDalPannello
+import org.estia.app.schermate.struttura.PersoneDellaCasa
+import org.estia.app.schermate.struttura.SchermataCasa
+import org.estia.app.schermate.struttura.SchermataInvito
+import org.estia.app.schermate.struttura.SchermataNavigazione
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Badge
@@ -72,16 +91,19 @@ import org.estia.app.schermate.sociale.ModificaProfilo
 import org.estia.app.schermate.sociale.SchermataPersona
 
 /** Le quattro schede vere; «Scrivi» sta in mezzo ma non è una di loro. */
-private enum class Voce { Home, Messaggi, Cerca, Profilo }
+private enum class Voce { Home, Messaggi, Quarta, Profilo }
 
 private data class Scheda(val frase: String, val piena: ImageVector, val vuota: ImageVector, val voce: Voce?)
 
-private val schede = listOf(
+private val notificheScheda = Scheda("nav.notifiche", Icons.Filled.Notifications, Icons.Outlined.Notifications, Voce.Quarta)
+private val cercaScheda = Scheda("nav.cerca", Icons.Filled.Search, Icons.Outlined.Search, Voce.Quarta)
+
+private fun schede(inAlto: String) = listOf(
     Scheda("nav.home", Icons.Filled.Home, Icons.Outlined.Home, Voce.Home),
-    Scheda("nav.messaggi", Icons.Filled.Email, Icons.Outlined.Email, Voce.Messaggi),
+    Scheda("nav.messaggi", Icons.AutoMirrored.Filled.Send, Icons.AutoMirrored.Outlined.Send, Voce.Messaggi),
     Scheda("nav.crea", Icons.Filled.Add, Icons.Filled.Add, null),
-    Scheda("nav.cerca", Icons.Filled.Search, Icons.Outlined.Search, Voce.Cerca),
-    Scheda("nav.profilo", Icons.Filled.AccountCircle, Icons.Outlined.AccountCircle, Voce.Profilo),
+    if (inAlto == "cerca") notificheScheda else cercaScheda,
+    Scheda("nav.profilo", Icons.Filled.Person, Icons.Outlined.Person, Voce.Profilo),
 )
 
 /*
@@ -97,8 +119,6 @@ private fun personaDi(tappa: String): Chi? {
     return Chi(parti[2], parti[1].takeIf { it != "-" })
 }
 
-private const val IMPOSTAZIONI = "impostazioni"
-private const val MODIFICA = "modifica"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -115,6 +135,13 @@ fun Dentro(casa: Casa) {
     val bozza = remember { Bozza(ambito) }
     val bacheca = remember { StatoBacheca() }
     val custodia = rememberSaveableStateHolder()
+    val inAlto by casa.inAlto.collectAsState()
+    val modo by casa.modo.collectAsState()
+    val persone = remember { PersoneDellaCasa() }
+    var nuove by remember { mutableIntStateOf(0) }
+    // I post aperti, come li conosce chi li ha aperti: un post di un'altra
+    // Casa non si può rileggere con il solo id.
+    val postAperti = remember { mutableStateMapOf<String, Post>() }
 
     val pila = pile[scelta].orEmpty()
     fun apri(tappa: String) {
@@ -122,6 +149,13 @@ fun Dentro(casa: Casa) {
     }
     fun indietro() {
         pile = pile + (scelta to pila.dropLast(1))
+    }
+    val apriPost: (Post) -> Unit = { post ->
+        postAperti[post.id] = post
+        apri(Pagine.post(post.id))
+    }
+    val rileggiNotifiche: () -> Unit = {
+        ambito.launch { runCatching { casa.notificheNuove() }.onSuccess { nuove = it.nuove } }
     }
     val apriPersona: (Chi) -> Unit = { chi ->
         // Il proprio nome porta al proprio profilo, non a una copia nella pila.
@@ -154,6 +188,14 @@ fun Dentro(casa: Casa) {
             contaNonLetti()
         }
     }
+    LaunchedEffect(Unit) { persone.carica(casa) }
+    // Le novità dell'attività per il segno sulla campanella: ogni minuto.
+    LaunchedEffect(Unit) {
+        while (true) {
+            runCatching { casa.notificheNuove() }.onSuccess { nuove = it.nuove }
+            delay(60_000)
+        }
+    }
     LaunchedEffect(scelta, inConversazione) {
         if (!inConversazione) contaNonLetti()
     }
@@ -164,7 +206,7 @@ fun Dentro(casa: Casa) {
         BackHandler { scelta = Voce.Home }
     }
 
-    val modificaAperta = pila.lastOrNull() == MODIFICA
+    val modificaAperta = pila.lastOrNull().let { it == Pagine.MODIFICA || (it != null && Pagine.postDi(it) != null) }
     Scaffold(
         // I margini di sistema li prendono le barre in alto di ogni scheda.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -175,7 +217,7 @@ fun Dentro(casa: Casa) {
                 exit = shrinkVertically(shrinkTowards = Alignment.Top),
             ) {
                 NavigationBar {
-                    schede.forEach { scheda ->
+                    schede(inAlto).forEach { scheda ->
                         val etichetta = Frasi.t(scheda.frase)
                         val voce = scheda.voce
                         if (voce == null) {
@@ -192,15 +234,26 @@ fun Dentro(casa: Casa) {
                                     if (attiva) pile = pile + (voce to emptyList()) else scelta = voce
                                 },
                                 icon = {
-                                    if (voce == Voce.Messaggi && nonLetti > 0) {
-                                        BadgedBox(badge = { Badge { Text(if (nonLetti > 99) "99+" else "$nonLetti") } }) {
-                                            Icon(if (attiva) scheda.piena else scheda.vuota, contentDescription = null)
+                                    val numero = when {
+                                        voce == Voce.Messaggi -> nonLetti
+                                        scheda === notificheScheda -> nuove
+                                        else -> 0
+                                    }
+                                    if (numero > 0) {
+                                        BadgedBox(badge = { Badge { Text(if (numero > 99) "99+" else "$numero") } }) {
+                                            Icon(if (attiva) scheda.piena else scheda.vuota, contentDescription = etichetta)
                                         }
                                     } else {
-                                        Icon(if (attiva) scheda.piena else scheda.vuota, contentDescription = null)
+                                        Icon(if (attiva) scheda.piena else scheda.vuota, contentDescription = etichetta)
                                     }
                                 },
-                                label = { Text(etichetta) },
+                                // Solo icone: il nome lo legge TalkBack.
+                                label = null,
+                                alwaysShowLabel = false,
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = Lenti.segno(modo),
+                                    indicatorColor = Lenti.tenue(modo),
+                                ),
                             )
                         }
                     }
@@ -224,13 +277,30 @@ fun Dentro(casa: Casa) {
                         casa,
                         chi,
                         onIndietro = ::indietro,
-                        onModifica = { apri(MODIFICA) },
-                        onImpostazioni = { apri(IMPOSTAZIONI) },
+                        onModifica = { apri(Pagine.MODIFICA) },
                         onApriPersona = apriPersona,
+                        onApriPost = apriPost,
                         modifier = pieno,
+                        onApriCasa = { apri(Pagine.CASA) },
                     )
-                    tappa == IMPOSTAZIONI -> Impostazioni(casa, onIndietro = ::indietro, modifier = pieno)
-                    tappa == MODIFICA -> ModificaProfilo(
+                    tappa != null && Pagine.postDi(tappa) != null -> {
+                        val id = Pagine.postDi(tappa)!!
+                        PaginaPost(
+                            casa,
+                            id,
+                            postAperti[id],
+                            onIndietro = ::indietro,
+                            onCambiato = {
+                                postAperti[it.id] = it
+                                bacheca.sostituisci(it)
+                            },
+                            onEliminato = { bacheca.togli(it) },
+                            onApriPersona = apriPersona,
+                            modifier = pieno,
+                        )
+                    }
+                    tappa == Pagine.IMPOSTAZIONI -> Impostazioni(casa, persone, onIndietro = ::indietro, onPagina = ::apri, modifier = pieno)
+                    tappa == Pagine.MODIFICA -> ModificaProfilo(
                         casa,
                         onChiudi = ::indietro,
                         onSalvato = {
@@ -239,16 +309,40 @@ fun Dentro(casa: Casa) {
                         },
                         modifier = pieno,
                     )
+                    tappa == Pagine.CERCA -> Cerca(casa, onApriPersona = apriPersona, modifier = pieno, onIndietro = ::indietro)
+                    tappa == Pagine.NOTIFICHE -> SchermataNotifiche(
+                        casa,
+                        onApriPostId = { apri(Pagine.post(it)) },
+                        onApriPersona = apriPersona,
+                        onViste = rileggiNotifiche,
+                        modifier = pieno,
+                        onIndietro = ::indietro,
+                    )
+                    tappa == Pagine.CASA -> SchermataCasa(casa, persone, onIndietro = ::indietro, onPagina = ::apri, modifier = pieno)
+                    tappa == Pagine.INVITO -> SchermataInvito(casa, onIndietro = ::indietro, modifier = pieno)
+                    tappa == Pagine.NAVIGAZIONE -> SchermataNavigazione(casa, onIndietro = ::indietro, modifier = pieno)
+                    tappa == Pagine.DISPOSITIVI -> ElencoDispositivi(casa, onIndietro = ::indietro, onCambiato = {}, modifier = pieno)
+                    tappa == Pagine.DAL_PANNELLO_RETE -> PaginaDalPannello(Frasi.t("app_ui.rete_estia"), ::indietro, pieno)
+                    tappa == Pagine.DAL_PANNELLO_BACKUP -> PaginaDalPannello(Frasi.t("app_ui.backup"), ::indietro, pieno)
                     voce == Voce.Home -> Bacheca(
                         casa,
                         bacheca,
                         onCrea = { scrivo = true },
                         onApriPersona = apriPersona,
-                        onCerca = { scelta = Voce.Cerca },
+                        onApriPost = apriPost,
+                        onPagina = ::apri,
+                        nuove = nuove,
                         modifier = pieno,
                     )
                     voce == Voce.Messaggi -> Messaggi(casa, pieno, onAperta = { inConversazione = it })
-                    voce == Voce.Cerca -> Cerca(casa, onApriPersona = apriPersona, modifier = pieno)
+                    voce == Voce.Quarta && inAlto == "cerca" -> SchermataNotifiche(
+                        casa,
+                        onApriPostId = { apri(Pagine.post(it)) },
+                        onApriPersona = apriPersona,
+                        onViste = rileggiNotifiche,
+                        modifier = pieno,
+                    )
+                    voce == Voce.Quarta -> Cerca(casa, onApriPersona = apriPersona, modifier = pieno)
                     else -> {
                         val mio = io
                         if (mio == null) {
@@ -258,11 +352,13 @@ fun Dentro(casa: Casa) {
                                 casa,
                                 Chi(mio.username),
                                 onIndietro = null,
-                                onModifica = { apri(MODIFICA) },
-                                onImpostazioni = { apri(IMPOSTAZIONI) },
+                                onModifica = { apri(Pagine.MODIFICA) },
                                 onApriPersona = apriPersona,
+                                onApriPost = apriPost,
                                 modifier = pieno,
                                 versione = versioneProfilo,
+                                barra = { BarraEstia(casa, "@${mio.username}", ::apri, nuove) },
+                                onApriCasa = { apri(Pagine.CASA) },
                             )
                         }
                     }
@@ -289,20 +385,8 @@ fun Dentro(casa: Casa) {
     }
 }
 
-/** «Scrivi», al centro: un tasto pieno nell'accento, più grande delle altre voci. */
+/** «Scrivi», al centro: basta un +, come le altre voci senza testo. */
 @Composable
 private fun TastoScrivi(etichetta: String) {
-    Surface(
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        shape = RoundedCornerShape(16.dp),
-        shadowElevation = 2.dp,
-        modifier = Modifier
-            .size(width = 56.dp, height = 40.dp)
-            .semantics { contentDescription = etichetta },
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(26.dp))
-        }
-    }
+    Icon(Icons.Filled.Add, contentDescription = etichetta, modifier = Modifier.size(30.dp))
 }

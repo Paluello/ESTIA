@@ -7,7 +7,7 @@ package org.estia.app
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class Utente(val id: String, val username: String, val displayName: String)
+data class Utente(val id: String, val username: String, val displayName: String, val role: String? = null)
 
 @Serializable
 data class Autore(val id: String, val username: String, val displayName: String)
@@ -154,4 +154,59 @@ data class IstanzaCollegata(val declaredName: String = "")
 data class IstanzeCollegate(val instances: List<IstanzaCollegata> = emptyList())
 
 @Serializable
-data class IstanzaPubblica(val name: String? = null, val memberCount: Int = 0)
+data class IstanzaPubblica(
+    val name: String? = null,
+    val description: String? = null,
+    /** La chiave pubblica della Casa: da qui viene la piastrella. */
+    val publicKey: String? = null,
+    val memberCount: Int = 0,
+)
+
+/** Chi abita la Casa, con il ruolo (`GET /api/v1/casa/persone`). */
+@Serializable
+data class PersonaDiCasa(val username: String, val displayName: String, val role: String) {
+    val amministra: Boolean get() = role == "instance_admin"
+    val modera: Boolean get() = role == "instance_moderator"
+}
+
+@Serializable
+data class PersoneDiCasa(val persone: List<PersonaDiCasa> = emptyList())
+
+/** Un invito appena creato: il link da mandare e, a rete accesa, il QR per l'app. */
+@Serializable
+data class InvitoCreato(val code: String, val joinUrl: String, val qr: String? = null)
+
+@Serializable
+data class AttoreNotifica(val username: String, val displayName: String, val istanza: CasaMancante? = null)
+
+@Serializable
+data class OggettoNotifica(
+    val postId: String,
+    val commentId: String? = null,
+    val anteprima: String = "",
+    val risposta: String? = null,
+)
+
+/** Una voce dell'attività (`NotificaView`). */
+@Serializable
+data class Notifica(
+    val id: String,
+    val tipo: String,
+    val quando: String,
+    val attori: List<AttoreNotifica> = emptyList(),
+    val altri: Int = 0,
+    val oggetto: OggettoNotifica? = null,
+    val followerId: String? = null,
+    val nuova: Boolean = false,
+)
+
+@Serializable
+data class PaginaNotifiche(
+    val notifiche: List<Notifica> = emptyList(),
+    val nuove: Int = 0,
+    val altrove: Int = 0,
+    val nextCursor: String? = null,
+)
+
+@Serializable
+data class NotificheNuove(val nuove: Int = 0, val istanza: Int = 0, val rete: Int = 0)

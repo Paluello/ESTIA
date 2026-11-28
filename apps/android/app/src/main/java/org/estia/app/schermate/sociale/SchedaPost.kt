@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.estia.app.Casa
@@ -88,6 +89,7 @@ internal fun SchedaPost(
     onCommenti: (Post) -> Unit,
     onApriPersona: (Chi) -> Unit,
     modifier: Modifier = Modifier,
+    aperto: Boolean = false,
 ) {
     val ambito = rememberCoroutineScope()
     val vista = LocalView.current
@@ -195,11 +197,22 @@ internal fun SchedaPost(
             }
             if (provenienza != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Icon(IconeSociali.Rete, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(14.dp))
+                    val chiaveRemota = post.remoto?.instanceKey
+                    if (chiaveRemota != null) {
+                        org.estia.app.aspetto.Piastrella(chiaveRemota, lato = 14.dp)
+                    } else {
+                        Icon(IconeSociali.Rete, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(14.dp))
+                    }
                     Text(provenienza, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
                 }
             }
-            Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Come in Threads: toccare il post lo apre, con le risposte sotto.
+            Column(
+                Modifier
+                    .padding(end = 12.dp)
+                    .clickable(enabled = !aperto, onClickLabel = Frasi.t("app_ui.post")) { onCommenti(post) },
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 if (post.hidden) {
                     Text(
                         Frasi.t(if (post.canModerate || post.canDelete) "post.nascosto.visibile" else "post.nascosto.vuoto"),
@@ -208,7 +221,15 @@ internal fun SchedaPost(
                     )
                 }
                 if (post.body.isNotBlank()) {
-                    Text(post.body, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 2.dp))
+                    Text(
+                        post.body,
+                        style = if (aperto) {
+                            MaterialTheme.typography.bodyLarge.copy(fontSize = 19.sp, lineHeight = 27.sp)
+                        } else {
+                            MaterialTheme.typography.bodyLarge
+                        },
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
                 }
                 val remoto = post.remoto
                 if (remoto != null && remoto.immagini > 0 && post.images.isEmpty()) {
@@ -308,7 +329,7 @@ private fun Azioni(post: Post, onCuore: () -> Unit, onCommenti: () -> Unit) {
             Icon(
                 if (post.liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                 contentDescription = null,
-                tint = if (post.liked) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (post.liked) org.estia.app.aspetto.Lenti.cuore() else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.scale(scala.value),
             )
         }
