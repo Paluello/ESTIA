@@ -30,7 +30,9 @@ for (const file of kotlin(join(qui, "app/src/main/java"))) {
     ...testo.matchAll(/Scheda\("([^"]+)"/g),
   ];
   // E quelle scelte sul momento: `Frasi.t(if (…) "una" else "altra")`.
-  for (const [, una, altra] of testo.matchAll(/Frasi\.t\(\s*if \(.*?\) "([^"]+)" else "([^"]+)"/g)) {
+  for (const [, una, altra] of testo.matchAll(
+    /Frasi\.t\(\s*if \(.*?\) "([^"]+)" else "([^"]+)"/g,
+  )) {
     chiavi.push([null, una], [null, altra]);
   }
   for (const [, chiave] of chiavi) {
