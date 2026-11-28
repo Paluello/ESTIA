@@ -48,11 +48,12 @@ export function IngressoApp({
   };
 
   return (
-    <main className="column column--narrow stack">
-      <div className="card">
-        <h1>{t("ingresso_app.titolo")}</h1>
-        <p className="muted">{t("ingresso_app.spiegazione")}</p>
-
+    <main className="porta">
+      <header className="porta__testa">
+        <h1 className="porta__nome">{t("ingresso_app.titolo")}</h1>
+        <p className="porta__descrizione">{t("ingresso_app.spiegazione")}</p>
+      </header>
+      <div className="porta__corpo">
         {erroreCassaforte !== null && (
           <Alert tone="error">{t("ingresso_app.cassaforte", { motivo: erroreCassaforte })}</Alert>
         )}

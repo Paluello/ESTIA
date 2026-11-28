@@ -3,7 +3,7 @@ import { NavLink } from "react-router-dom";
 
 import { useNotifiche } from "../notifiche.js";
 import { useApp } from "../state.js";
-import { Icon, type IconName } from "../ui/index.js";
+import { Icon, type IconName, Piastrella } from "../ui/index.js";
 import { destinazioni } from "./destinazioni.js";
 import { MenuAltro } from "./MenuAltro.js";
 import { t, useT } from "../lingua.js";
@@ -49,7 +49,7 @@ export function Sidebar(): React.ReactElement {
     <>
       <div className="sidebar">
         <NavLink aria-label="ESTIA" className="sidebar__brand" end title="ESTIA" to="/">
-          <Icon name="instance" size={20} />
+          <Piastrella chiave={instance.publicKey} size={28} />
           <span className="sidebar__label">ESTIA</span>
         </NavLink>
         <div className="sidebar__instance">{instance.name}</div>

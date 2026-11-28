@@ -21,3 +21,4 @@ export type { IconName, IconProps } from "./icons/Icon.js";
 export { QrCode } from "./QrCode.js";
 export type { QrCodeProps } from "./QrCode.js";
 export * from "./SplitLayout.js";
+export { Piastrella } from "./Piastrella.js";

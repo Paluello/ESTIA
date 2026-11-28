@@ -1475,5 +1475,8 @@
   "app_ios.profilo.post": "Post",
   "app_ios.profilo.foto": "Foto",
   "app_ios.profilo.seguiti": "seguiti",
-  "app_ios.profilo.follower": "follower"
+  "app_ios.profilo.follower": "follower",
+  "insegna.chi_legge.one": "Ti legge solo chi abita qui: {n} persona",
+  "insegna.chi_legge.other": "Ti leggono solo le {n} persone di casa",
+  "insegna.scrivi": "Che cosa vuoi dire a casa?"
 }
