@@ -285,11 +285,16 @@ impl Rete {
     /// aspetta il sì dell'amministratore. La Casa chiude le connessioni delle
     /// chiavi che non conosce ancora, e una connessione nata prima del sì non
     /// deve poter far sembrare che il sì non sia arrivato.
-    pub async fn chiedi_da_capo(&self, casa: &Casa, intestazione: IntestazioneRichiesta) -> Result<Risposta> {
+    pub async fn chiedi_da_capo(
+        &self,
+        casa: &Casa,
+        intestazione: IntestazioneRichiesta,
+    ) -> Result<Risposta> {
         let cornice = incornicia(&intestazione)?;
         let connessione = self.collega(casa, ALPN_DISPOSITIVO).await?;
         let esito = async {
-            let (mut invio, mut ricezione) = connessione.open_bi().await.context("stream rifiutato")?;
+            let (mut invio, mut ricezione) =
+                connessione.open_bi().await.context("stream rifiutato")?;
             invio.write_all(&cornice).await?;
             invio.finish()?;
             let grezzo = tokio::time::timeout(
