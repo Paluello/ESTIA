@@ -1,6 +1,6 @@
 # ADR 0050 — Il numero di sicurezza: uno per coppia, fatto come quello di Signal
 
-- Stato: **Proposed** — il merito (uno per coppia, dentro M8) è deciso dal proprietario dal 2026-09-17; **la derivazione scritta qui aspetta la sua approvazione**. Il codice che la attua è costruito il 2026-11-27 e non va considerato definitivo finché questo ADR non è Accepted: cambiare la formula dopo vuol dire invalidare ogni verifica già fatta
+- Stato: **Accepted** — il merito (uno per coppia, dentro M8) è deciso dal proprietario dal 2026-09-17; la derivazione scritta qui è stata accettata il 2026-11-28. Cambiare la formula da qui in poi vuol dire invalidare ogni verifica già fatta
 - Data: 2026-11-27
 - Proprietario: progetto ESTIA
 - Dipende da: [ADR 0036](0036-estia-e2e-v1-e-il-debito-verso-mls.md) limite 4, [ADR 0038](0038-mls-si-adotta-e-si-comincia-dal-web.md), [ADR 0040](0040-un-membro-ha-piu-di-un-dispositivo.md), [ADR 0042](0042-come-mls-attraversa.md) §0 e §1
