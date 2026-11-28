@@ -120,7 +120,7 @@ private fun personaDi(tappa: String): Chi? {
 }
 
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun Dentro(casa: Casa) {
     var scelta by rememberSaveable { mutableStateOf(Voce.Home) }
