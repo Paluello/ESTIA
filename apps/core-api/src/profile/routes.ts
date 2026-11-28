@@ -25,6 +25,12 @@ import {
   type ProfileView,
   type Relazione,
   type SearchScope,
+  type StrettaRequest,
+  type StrettaView,
+  type StretteView,
+  strettaRequestSchema,
+  strettaViewSchema,
+  stretteViewSchema,
   type TimelinePage,
   type UpdateProfileRequest,
   type PostView,
@@ -45,6 +51,7 @@ import { DomainError } from "../errors.js";
 
 import type { FollowService } from "./follow-service.js";
 import type { ProfileService } from "./service.js";
+import type { StretteService } from "./strette.js";
 
 /**
  * The profile, from the inside.
@@ -65,6 +72,8 @@ export function registerProfileRoutes(
     feed: FeedService;
     /** La visita alle bacheche remote ([ADR 0023]). */
     rete?: TimelineDiRete;
+    /** La stretta di mano ([ADR 0053]). */
+    strette?: StretteService;
   },
   limits: { maxBytes: number } = { maxBytes: 5 * 1024 * 1024 },
 ): void {
@@ -149,6 +158,9 @@ export function registerProfileRoutes(
           .filter((row) => row.state === "accettato").length,
         relazione,
         username: record.username,
+        ...(proprio || services.strette === undefined
+          ? {}
+          : { stretta: services.strette.stato(caller, { casa: "locale", username: record.username }) }),
         // Presenza e follow aperti sono decisioni di chi le prende, non fatti
         // su di lei: compaiono solo a chi guarda sé stesso. `pubblico` invece
         // dice a chi visita che cosa vedrà sul profilo.
@@ -202,6 +214,9 @@ export function registerProfileRoutes(
         remoto: { instanceKey, istanza: services.federation.nomeDi(instanceKey) },
         username: profilo.utente,
         ...(relazione === "seguito" ? { leggibile: riga?.grant !== null } : {}),
+        ...(services.strette === undefined
+          ? {}
+          : { stretta: services.strette.stato(caller, { casa: instanceKey, username: profilo.utente }) }),
       };
     },
   );
@@ -483,6 +498,67 @@ export function registerProfileRoutes(
         })),
       };
     },
+  );
+
+  /**
+   * La stretta di mano ([ADR 0053]): le proprie, tendere, ritirare. Le
+   * strette di un membro le vede solo lui (§6): nessuna rotta le mostra ad
+   * altri, nemmeno a chi amministra.
+   */
+  const strette = (): StretteService => {
+    if (services.strette === undefined) {
+      throw new DomainError("profilo_inesistente", 404);
+    }
+
+    return services.strette;
+  };
+
+  app.get<{ Reply: StretteView }>(
+    "/api/v1/strette",
+    {
+      preHandler: authenticated,
+      schema: { response: { 200: stretteViewSchema }, tags: ["profile"] },
+    },
+    (request) => ({ strette: strette().elenco(request.caller!.user.id) }),
+  );
+
+  app.post<{ Body: StrettaRequest; Reply: StrettaView }>(
+    "/api/v1/strette",
+    {
+      preHandler: authenticated,
+      schema: {
+        body: strettaRequestSchema,
+        response: {
+          200: strettaViewSchema,
+          400: errorResponseSchema,
+          404: errorResponseSchema,
+          409: errorResponseSchema,
+        },
+        tags: ["profile"],
+      },
+    },
+    (request) =>
+      strette().tendi(request.caller!.user, {
+        casa: request.body.instanceKey ?? "locale",
+        username: request.body.username,
+      }),
+  );
+
+  app.post<{ Body: StrettaRequest; Reply: StrettaView }>(
+    "/api/v1/strette/sciogli",
+    {
+      preHandler: authenticated,
+      schema: {
+        body: strettaRequestSchema,
+        response: { 200: strettaViewSchema, 400: errorResponseSchema },
+        tags: ["profile"],
+      },
+    },
+    (request) =>
+      strette().sciogli(request.caller!.user, {
+        casa: request.body.instanceKey ?? "locale",
+        username: request.body.username,
+      }),
   );
 
   app.post<{ Body: FollowRequest }>(

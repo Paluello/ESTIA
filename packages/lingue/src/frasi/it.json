@@ -451,6 +451,8 @@
   "notifiche.filtro.risposte": "Risposte",
   "notifiche.filtro.tutte": "Tutte",
   "notifiche.follow_nuovo": "ha iniziato a seguirti",
+  "notifiche.stretta_tesa": "ti tende la mano",
+  "notifiche.stretta_fatta": "vi siete stretti la mano",
   "notifiche.follow_richiesta": "ti ha chiesto di seguirti",
   "notifiche.mostra_altro": "Mostra altro",
   "notifiche.prima": "Prima",
@@ -1536,5 +1538,7 @@
   "invito.app.titolo": "Codice d'invito per l'app",
   "invito.app.nota": "Chi non può inquadrare il QR (per esempio perché glielo mandi in chat) copia questo codice e lo incolla nell'app ESTIA, nel campo «Collegamento d'ingresso».",
   "app_ui.diagnostica": "Diagnostica",
-  "app_ui.diagnostica.spiega": "Che cosa sa questo telefono della sua Casa, e gli ultimi errori. Se qualcosa non va, copialo e mandalo a chi ti aiuta: non contiene password né messaggi."
+  "app_ui.diagnostica.spiega": "Che cosa sa questo telefono della sua Casa, e gli ultimi errori. Se qualcosa non va, copialo e mandalo a chi ti aiuta: non contiene password né messaggi.",
+  "errori.stretta_con_te_stesso": "Non puoi stringere la mano a te stesso.",
+  "errori.serve_follow_reciproco": "Per stringervi la mano dovete seguirvi a vicenda."
 }

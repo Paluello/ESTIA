@@ -315,8 +315,8 @@ export interface ChiPuoScrivere {
    * di qui? `casa` è la chiave della connessione; `da` è dichiarato da lei.
    */
   puoAprire(casa: string, da: string, destinatario: { id: string; username: string }): boolean;
-  /** Solo la metà del follow: c'è un follow accettato fra le due persone? */
-  siSeguono?(casa: string, da: string, destinatario: { id: string; username: string }): boolean;
+  /** C'è la stretta di mano fra le due persone (ADR 0053)? */
+  manoStretta?(casa: string, da: string, destinatario: { id: string; username: string }): boolean;
 }
 
 export interface MessaggiServiceOptions {
@@ -2481,16 +2481,15 @@ export class MessaggiService {
   }
 
   /**
-   * Se `da`, della casa `remoteKey`, e il membro `destinatario` di qui si
-   * seguono con un follow accettato (ADR 0030 §1): è ciò che dà le chiavi a
-   * una casa che non è collegata.
+   * Se `da`, della casa `remoteKey`, e il membro `destinatario` di qui hanno
+   * la mano stretta (ADR 0053 §4): è ciò che dà le chiavi a un'altra casa.
    */
-  seguitiFraLoro(remoteKey: string, da: string, destinatario: string): boolean {
+  manoStretta(remoteKey: string, da: string, destinatario: string): boolean {
     const persona = this.users.findByUsername(destinatario);
     return (
       persona !== undefined &&
       nomeValido(da) &&
-      this.#chiPuoScrivere?.siSeguono?.(remoteKey, da, persona) === true
+      this.#chiPuoScrivere?.manoStretta?.(remoteKey, da, persona) === true
     );
   }
 

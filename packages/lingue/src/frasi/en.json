@@ -451,6 +451,8 @@
   "notifiche.filtro.risposte": "Replies",
   "notifiche.filtro.tutte": "All",
   "notifiche.follow_nuovo": "started following you",
+  "notifiche.stretta_tesa": "is reaching out their hand",
+  "notifiche.stretta_fatta": "you shook hands",
   "notifiche.follow_richiesta": "asked to follow you",
   "notifiche.mostra_altro": "Show more",
   "notifiche.prima": "Earlier",
@@ -1536,5 +1538,7 @@
   "invito.app.titolo": "Invite code for the app",
   "invito.app.nota": "Anyone who can't scan the QR code (say, because you send it in a chat) copies this code and pastes it into the ESTIA app, in the “Join link” field.",
   "app_ui.diagnostica": "Diagnostics",
-  "app_ui.diagnostica.spiega": "What this phone knows about its home, and the latest errors. If something's wrong, copy it and send it to whoever is helping you: it has no passwords or messages in it."
+  "app_ui.diagnostica.spiega": "What this phone knows about its home, and the latest errors. If something's wrong, copy it and send it to whoever is helping you: it has no passwords or messages in it.",
+  "errori.stretta_con_te_stesso": "You can't shake hands with yourself.",
+  "errori.serve_follow_reciproco": "To shake hands you need to follow each other."
 }

@@ -306,6 +306,47 @@ async function collega(a: Casa, b: Casa): Promise<void> {
   }
 }
 
+/**
+ * Le due persone si stringono la mano, come nelle app: si seguono a vicenda e
+ * poi tendono la mano tutte e due. È ciò che permette di annunciare una
+ * conversazione e di dare le chiavi fra Case diverse (ADR 0053 §4).
+ */
+async function stringi(a: Casa, b: Casa): Promise<void> {
+  const profilo = (openFollows: boolean) => ({
+    bio: "",
+    openFollows,
+    presence: "presente_privato",
+  });
+  for (const io of [a, b]) {
+    await chiama(io.app, io.token, "PUT", "/api/v1/profile", profilo(true));
+  }
+  for (const [io, altra] of [
+    [a, b],
+    [b, a],
+  ] as const) {
+    await chiama(io.app, io.token, "POST", "/api/v1/profile/follows", {
+      instanceKey: altra.casa,
+      username: altra.username,
+    });
+  }
+  for (const [io, altra] of [
+    [a, b],
+    [b, a],
+  ] as const) {
+    await chiama(io.app, io.token, "POST", "/api/v1/strette", {
+      instanceKey: altra.casa,
+      username: altra.username,
+    });
+  }
+  for (const io of [a, b]) {
+    const vista = (await chiama(io.app, io.token, "GET", "/api/v1/strette")) as {
+      strette: { username: string }[];
+    };
+    expect(vista.strette.map((s) => s.username)).toContain(io === a ? b.username : a.username);
+    await chiama(io.app, io.token, "PUT", "/api/v1/profile", profilo(false));
+  }
+}
+
 /** Ogni byte di ogni file del database di una casa, come testo: per cercarci dentro. */
 function tuttiIFile(c: Casa): string {
   return readdirSync(c.dataDir)
@@ -316,7 +357,7 @@ function tuttiIFile(c: Casa): string {
 
 async function dueCase(
   use: (aia: Casa, borgo: Casa, filo: FiloFinto) => Promise<void>,
-  opzioni: { collegate: boolean } = { collegate: true },
+  opzioni: { collegate: boolean; strette?: boolean } = { collegate: true },
 ): Promise<void> {
   await withTempDataDir(async (primo) => {
     await withTempDataDir(async (secondo) => {
@@ -327,6 +368,9 @@ async function dueCase(
       try {
         if (opzioni.collegate) {
           await collega(aia, borgo);
+        }
+        if (opzioni.strette ?? opzioni.collegate) {
+          await stringi(aia, borgo);
         }
         await use(aia, borgo, filo);
       } finally {
@@ -695,26 +739,29 @@ describe("una chat fra due case, dall'installazione alla risposta", () => {
     );
   }, 60_000);
 
-  it("collegate, ma Bruno non è in rete: non lo si raggiunge, e la risposta è ancora la stessa", async () => {
-    await dueCase(async (aia, borgo, filo) => {
-      await chiama(borgo.app, borgo.token, "PUT", "/api/v1/profile", {
-        bio: "",
-        openFollows: false,
-        presence: "non_presente",
-      });
+  it("collegate, ma senza stretta di mano: non lo si raggiunge, e la risposta è ancora la stessa", async () => {
+    await dueCase(
+      async (aia, borgo, filo) => {
+        await chiama(borgo.app, borgo.token, "PUT", "/api/v1/profile", {
+          bio: "",
+          openFollows: false,
+          presence: "non_presente",
+        });
 
-      await aia.app.federationService.spingiSegnapostiA(borgo.casa, {
-        conversazioneId: "conv-per-chi-non-c-e",
-        da: aia.username,
-        destinatari: [borgo.username],
-        voci: [],
-      });
+        await aia.app.federationService.spingiSegnapostiA(borgo.casa, {
+          conversazioneId: "conv-per-chi-non-c-e",
+          da: aia.username,
+          destinatari: [borgo.username],
+          voci: [],
+        });
 
-      expect(filo.domande.findLast((d) => d.tipo === "segnaposto")?.risposta).toMatchObject({
-        codice: "non_trovato",
-      });
-      expect(borgo.app.messaggiService.casaPartecipa(aia.casa)).toBe(false);
-    });
+        expect(filo.domande.findLast((d) => d.tipo === "segnaposto")?.risposta).toMatchObject({
+          codice: "non_trovato",
+        });
+        expect(borgo.app.messaggiService.casaPartecipa(aia.casa)).toBe(false);
+      },
+      { collegate: true, strette: false },
+    );
   }, 60_000);
 });
 
@@ -749,6 +796,9 @@ async function treCase(
           await collega(aia, borgo);
           await collega(aia, colle);
           await collega(borgo, colle);
+          await stringi(aia, borgo);
+          await stringi(aia, colle);
+          await stringi(borgo, colle);
           await use(aia, borgo, colle, filo);
         } finally {
           await aia.app.close();

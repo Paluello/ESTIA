@@ -40,7 +40,7 @@ const RIGHE_PER_GRUPPO = 3;
 
 const TIPI_PER_FILTRO: Record<NotificaFiltro, readonly NotificaTipo[]> = {
   cuori: ["cuore_post", "cuore_commento"],
-  follow: ["follow_richiesta", "follow_nuovo"],
+  follow: ["follow_richiesta", "follow_nuovo", "stretta_tesa", "stretta_fatta"],
   risposte: ["risposta_post", "risposta_commento"],
   tutte: NOTIFICA_TIPI,
 };
