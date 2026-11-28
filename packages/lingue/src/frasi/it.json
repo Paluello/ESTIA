@@ -1471,5 +1471,6 @@
   "messaggi.in_fondo": "Vai ai messaggi più recenti",
   "insegna.chi_legge.one": "Ti legge solo chi abita qui: {n} persona",
   "insegna.chi_legge.other": "Ti leggono solo le {n} persone di casa",
-  "insegna.scrivi": "Che cosa vuoi dire a casa?"
+  "insegna.scrivi": "Che cosa vuoi dire a casa?",
+  "app_chat.errore_elenco": "Non riesco a leggere le conversazioni."
 }

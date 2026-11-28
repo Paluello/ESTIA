@@ -1721,3 +1721,43 @@ async fn la_lettura_di_bruno_arriva_ad_anna_e_l_elenco_ha_l_anteprima() {
     let novita = anna.motore.novita(None, 0).await.unwrap();
     assert_eq!(novita.conversazioni, vec![conv]);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn lo_stesso_telefono_in_un_altra_casa_riparte_e_al_ritorno_ritrova_la_sua() {
+    // Ieri il telefono stava in una Casa come «anna@vecchia»; oggi entra come
+    // anna in un'altra (o nella stessa rifatta da capo): il deposito è lo
+    // stesso, e il membro no.
+    let deposito = Arc::new(DepositoFinto::default());
+    {
+        let vecchia = IstanzaFinta::default();
+        let _ = Motore::apri(vecchia.per("vecchio_nome"), deposito.clone())
+            .await
+            .unwrap();
+    }
+    let istanza = IstanzaFinta::default();
+    let anna = Motore::apri(istanza.per("anna"), deposito.clone())
+        .await
+        .expect("un deposito di un altro membro non deve fermare l'apertura");
+    let bruno = telefono(&istanza, "bruno").await;
+    let conv = anna.crea_diretta(persona("bruno")).await.unwrap().id;
+    assert_eq!(
+        anna.apri_conversazione(conv.clone()).await.unwrap(),
+        Apertura::Pronta
+    );
+    anna.invia(conv.clone(), "ciao".into(), None).await.unwrap();
+    assert_eq!(bruno.legge(&conv).await, coppie(&[("anna", "ciao")]));
+
+    // Si torna come il membro di prima: ritrova il suo stato, poi di nuovo
+    // anna ritrova il suo, con la conversazione.
+    drop(anna);
+    {
+        let vecchia = IstanzaFinta::default();
+        let _ = Motore::apri(vecchia.per("vecchio_nome"), deposito.clone())
+            .await
+            .unwrap();
+    }
+    let anna = Motore::apri(istanza.per("anna"), deposito.clone())
+        .await
+        .unwrap();
+    assert!(anna.dispositivo().conosce(&conv));
+}

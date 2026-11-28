@@ -612,8 +612,16 @@ impl<I: Istanza> Motore<I> {
             runtime: tokio::runtime::Handle::current(),
             per_questa_validazione: Mutex::default(),
         });
+        // Lo stesso telefono, un altro membro: un'altra Casa, o la stessa Casa
+        // rifatta da capo. Lo stato di prima non vale qui; si mette da parte
+        // (e torna se si rientra là) invece di fermare tutto con «il deposito
+        // appartiene a un altro membro».
+        crate::mls::cambia_membro(deposito.as_ref(), &membro, &[NOME_APPUNTI])?;
         let dispositivo = Dispositivo::apri(membro.clone(), deposito.clone(), registro.clone())?;
-        let taccuino = match deposito.leggi(NOME_APPUNTI.into())? {
+        let taccuino = match deposito
+            .leggi(NOME_APPUNTI.into())?
+            .filter(|b| !b.is_empty())
+        {
             Some(byte) => serde_json::from_slice(&byte)
                 .map_err(|_| ErroreNucleo::Deposito("appunti della sessione illeggibili".into()))?,
             None => Taccuino::default(),
