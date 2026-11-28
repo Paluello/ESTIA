@@ -238,6 +238,12 @@ export interface MessaggiDirectory {
    */
   getKeyPackages(username: string, tutti?: boolean): Array<{ id: string; blob: string }>;
   /**
+   * Se `da`, della casa `remoteKey`, può raggiungere il membro `destinatario`
+   * di qui per un follow che una delle due persone ha accettato (ADR 0030 §1).
+   * È l'unica strada per le chiavi di chi non è collegata.
+   */
+  seguitiFraLoro?(remoteKey: string, da: string, destinatario: string): boolean;
+  /**
    * Le chiavi di firma **approvate** di un membro di questa casa
    * ([ADR 0042](../../../../docs/adr/0042-come-mls-attraversa.md) §1).
    *
@@ -846,7 +852,25 @@ export class FederationService implements AlpnService {
       return this.#serveDettaglioPost(remoteKey, request);
     }
 
+    // Le chiavi dei membri vanno alle Case collegate (ADR 0020 §1, deciso dal
+    // proprietario il 2026-11-28), e oltre a quelle solo a chi un membro di qui
+    // ha accettato con un follow, per quella persona (ADR 0030 §1). Un
+    // KeyPackage dice che il nome esiste e si consuma: a una sconosciuta
+    // darebbe l'elenco di chi abita qui, e la possibilità di bruciare la scorta
+    // di tutti. Come per `cerca`, il rifiuto è uguale per chi non c'è e per chi
+    // c'è.
     if (request.tipo === "chiavi") {
+      const ammessa =
+        view === "collegata" ||
+        this.#messaggi?.seguitiFraLoro?.(remoteKey, request.da, request.destinatario) === true;
+
+      if (!ammessa) {
+        return errorResponse(
+          "non_collegata",
+          "Questa istanza dà le chiavi dei suoi membri solo alle istanze con cui è collegata.",
+        );
+      }
+
       return this.#serveChiavi(remoteKey, request);
     }
 
@@ -858,6 +882,11 @@ export class FederationService implements AlpnService {
     // collegate di validare l'albero della conversazione che `chiavi` aveva
     // appena permesso di aprire. Resta la regola di ADR 0020 §1: un nome che
     // non esiste e uno senza chiavi danno lo stesso elenco vuoto.
+    //
+    // Dal 2026-11-28 `chiavi` non risponde più a chiunque (sopra), e la ragione
+    // scritta qui vale a metà: resta aperto perché la casa di un membro di un
+    // gruppo deve validare le foglie delle altre case, anche non collegate.
+    // Restringerlo è una scelta del proprietario, ancora da fare.
     if (request.tipo === "chiavi-di-firma") {
       return this.#serveChiaviDiFirma(remoteKey, request);
     }

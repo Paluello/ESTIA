@@ -48,6 +48,8 @@ export function direttorioMessaggi(
     depositaHandshake: (record) => messaggi.depositaHandshakeRemoto(record),
     depositaStato: (conversazioneId, remoteKey, tipo, stato) =>
       messaggi.depositaStatoRemoto(conversazioneId, remoteKey, tipo, stato),
+    seguitiFraLoro: (remoteKey, da, destinatario) =>
+      messaggi.seguitiFraLoro(remoteKey, da, destinatario),
     getKeyPackages(username, tutti) {
       if (tutti === true) {
         return dispositivi
@@ -136,18 +138,27 @@ export function chiPuoScrivere(dipendenze: {
   follows: Pick<FollowRepository, "findFollower" | "findFollowing">;
   profiles: Pick<ProfileRepository, "find">;
 }): ChiPuoScrivere {
+  const siSeguono: ChiPuoScrivere["siSeguono"] = (casa, da, destinatario) => {
+    if (dipendenze.statoDi(casa) === "bloccata") {
+      return false;
+    }
+
+    const coppia = { instance: casa, userId: destinatario.id, username: da };
+    return (
+      dipendenze.follows.findFollower(coppia)?.state === "accettato" ||
+      dipendenze.follows.findFollowing(coppia)?.state === "accettato"
+    );
+  };
+
   return {
+    siSeguono,
     puoAprire(casa, da, destinatario) {
       const stato = dipendenze.statoDi(casa);
       if (stato === "bloccata") {
         return false;
       }
 
-      const coppia = { instance: casa, userId: destinatario.id, username: da };
-      if (
-        dipendenze.follows.findFollower(coppia)?.state === "accettato" ||
-        dipendenze.follows.findFollowing(coppia)?.state === "accettato"
-      ) {
+      if (siSeguono(casa, da, destinatario) === true) {
         return true;
       }
 

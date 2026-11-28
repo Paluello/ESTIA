@@ -209,6 +209,14 @@ describe("il backup con la passphrase", () => {
     expect(await portachiaviSu(nuovo.cassetto).perWelcome(welcome)).toBeUndefined();
   });
 
+  it("rifiuta una frase troppo corta per reggere una forza bruta offline", async () => {
+    const ctx = contesto();
+    await preparaDispositivo(ctx, "anna");
+
+    await expect(salvaSottoPassphrase(ctx, "otto car")).rejects.toThrow(/almeno 12/);
+    await expect(salvaSottoPassphrase(ctx, "undici cara")).rejects.toThrow(/almeno 12/);
+  });
+
   it("una passphrase sbagliata non apre niente, e lo dice", async () => {
     const ctx = contesto();
     await preparaDispositivo(ctx, "anna");

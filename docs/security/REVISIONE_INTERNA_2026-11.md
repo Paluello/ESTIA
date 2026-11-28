@@ -37,6 +37,10 @@ Ogni rilievo «alto» è stato riprodotto prima di correggerlo. Ogni correzione 
 | Bassa   | Federazione | La prova di rete accettava connessioni senza tetto né tempo massimo, anche da chi non è collegato                               | [#46](https://github.com/Paluello/ESTIA/pull/46) |
 | Bassa   | Identità    | Un solo invito poteva tenere in attesa quante richieste voleva, e con loro i nomi utente                                        | [#47](https://github.com/Paluello/ESTIA/pull/47) |
 | Bassa   | Backup      | Un archivio non diceva da quale istanza veniva: uno cifrato da altri con la chiave pubblica sostituiva l'istanza                | [#50](https://github.com/Paluello/ESTIA/pull/50) |
+| Bassa   | Web         | La frase segreta della copia delle chiavi MLS poteva essere di 8 caratteri, e la copia si scarica con la sola password          | [#65](https://github.com/Paluello/ESTIA/pull/65) |
+| Bassa   | Messaggi    | Un membro poteva tenere aperte migliaia di attese delle novità, ognuna con i suoi controlli a ogni suono                        | [#66](https://github.com/Paluello/ESTIA/pull/66) |
+| Bassa   | Dispositivi | Le domande con un codice d'invito inventato consumavano il tetto dell'ingresso dall'app                                         | [#66](https://github.com/Paluello/ESTIA/pull/66) |
+| Alta    | Federazione | `chiavi` dava un KeyPackage a qualunque Casa non bloccata: elenco dei membri e scorta bruciata                                  | [#67](https://github.com/Paluello/ESTIA/pull/67) |
 | Bassa   | Operazioni  | Il ripristino da root seguiva link già presenti e aveva tutte le capability                                                     | [#19](https://github.com/Paluello/ESTIA/pull/19) |
 | Bassa   | CI          | I workflow di verifica non limitavano i permessi del token                                                                      | [#14](https://github.com/Paluello/ESTIA/pull/14) |
 
@@ -46,7 +50,7 @@ Sono noti e hanno un responsabile. Qui sono descritti solo a grandi linee: il de
 
 - **Approvazione dei dispositivi.** Ci sono percorsi in cui un dispositivo nuovo risulta approvato senza esserlo. C'è una correzione pronta. Una parte tocca il comportamento dopo il logout, e quella è una scelta di prodotto ancora da fare.
 - **Provenienza dei messaggi nell'archivio delle conversazioni.** Il precondizionale di ADR 0043, «provenienza autenticata», non è ancora soddisfatto.
-- **Federazione verso istanze sconosciute.** Va decisa la richiesta delle chiavi da parte di Case non collegate.
+- **Federazione verso istanze sconosciute.** `chiavi-di-firma` risponde ancora a chi non è collegata: serve alle Case dei membri di un gruppo per validarsi a vicenda, e restringerlo è una scelta ancora da fare.
 - **Minori.** Qualche campo non limitato in lunghezza.
 
 ## Che cosa è risultato a posto

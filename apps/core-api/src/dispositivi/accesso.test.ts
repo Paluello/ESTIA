@@ -523,6 +523,27 @@ describe("l'ingresso con invito, dall'app", () => {
     });
   });
 
+  it("chi tira a indovinare i codici non chiude la porta a chi ha un invito", async () => {
+    // Revisione interna, 2026-11-28: il tetto delle domande contava anche
+    // quelle con un codice inventato, che non costano un hash.
+    await conLaCasa(async (rig) => {
+      const { codice, qr } = await invito(rig.app);
+      const ticket = leggiQrDiInvito(qr)?.ticket ?? "";
+      const chiIndovina = await rig.dispositivo();
+
+      for (let i = 0; i < 21; i += 1) {
+        expect(
+          await entra(chiIndovina, ticket, domanda(`INVENTATO-${String(i)}-0000`, "eva")),
+        ).toBeUndefined();
+      }
+
+      const telefono = await rig.dispositivo();
+      expect(await entra(telefono, ticket, domanda(codice, "franca"))).toMatchObject({
+        esito: "richiesta",
+      });
+    });
+  }, 60_000);
+
   it("una richiesta rifiutata non apre niente, e a rete spenta non c'è il QR", async () => {
     await conLaCasa(async (rig) => {
       const { admin, codice, qr } = await invito(rig.app);
