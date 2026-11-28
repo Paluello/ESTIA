@@ -8,7 +8,11 @@
 //! - `estia/dispositivo/1`, sempre dopo: ogni richiesta dell'API dei membri è
 //!   uno stream della stessa connessione ([`crate::filo`]).
 
-use std::{collections::BTreeMap, time::Duration};
+use std::{
+    collections::BTreeMap,
+    sync::atomic::{AtomicU64, Ordering},
+    time::{Duration, Instant},
+};
 
 use anyhow::{anyhow, bail, Context, Result};
 use iroh::{
@@ -29,6 +33,11 @@ use crate::filo::{
 /// senza tetto di tempo (ADR 0041).
 pub const ATTESA_COLLEGAMENTO: Duration = Duration::from_secs(30);
 pub const ATTESA_RISPOSTA: Duration = Duration::from_secs(60);
+/// Dopo un collegamento fallito, per quanto le domande che aspettavano in
+/// fila si sentono dire subito che la Casa non risponde, invece di provare
+/// ciascuna per [`ATTESA_COLLEGAMENTO`]: con la Casa spenta l'app non resta
+/// minuti a caricare.
+pub const PAUSA_DOPO_GUASTO: Duration = Duration::from_secs(10);
 
 /// La Casa di questo dispositivo, come la si ricorda fra un avvio e l'altro.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,7 +86,13 @@ pub enum EsitoRichiesta {
 
 pub struct Rete {
     endpoint: Endpoint,
-    connessione: Mutex<Option<Connection>>,
+    /// La connessione aperta e la Casa a cui va: si riusa solo per quella.
+    connessione: Mutex<Option<(Casa, Connection)>>,
+    /// Cresce a ogni [`Rete::chiudi`]: le domande che erano in fila prima
+    /// finiscono subito invece di bussare a una Casa dimenticata.
+    generazione: AtomicU64,
+    /// L'ultimo collegamento fallito, per [`PAUSA_DOPO_GUASTO`].
+    fallito: std::sync::Mutex<Option<(Casa, Instant)>>,
 }
 
 impl Rete {
@@ -93,6 +108,8 @@ impl Rete {
         Ok(Self {
             endpoint,
             connessione: Mutex::new(None),
+            generazione: AtomicU64::new(0),
+            fallito: std::sync::Mutex::new(None),
         })
     }
 
@@ -203,13 +220,34 @@ impl Rete {
         }
         let cornice = incornicia(&intestazione)?;
 
+        let generazione = self.generazione.load(Ordering::SeqCst);
         let mut guardia = self.connessione.lock().await;
+        if self.generazione.load(Ordering::SeqCst) != generazione {
+            bail!("la Casa è stata dimenticata");
+        }
         for tentativo in 0..2 {
             let connessione = match guardia.as_ref() {
-                Some(c) if c.close_reason().is_none() => c.clone(),
+                Some((di, c)) if di == casa && c.close_reason().is_none() => c.clone(),
                 _ => {
-                    let c = self.collega(casa, ALPN_DISPOSITIVO).await?;
-                    *guardia = Some(c.clone());
+                    if let Some(c) = guardia.take() {
+                        c.1.close(0u32.into(), b"");
+                    }
+                    let appena = matches!(
+                        self.fallito.lock().unwrap().as_ref(),
+                        Some((di, quando)) if di == casa && quando.elapsed() < PAUSA_DOPO_GUASTO
+                    );
+                    if appena {
+                        bail!("la Casa non risponde");
+                    }
+                    let c = match self.collega(casa, ALPN_DISPOSITIVO).await {
+                        Ok(c) => c,
+                        Err(e) => {
+                            *self.fallito.lock().unwrap() = Some((casa.clone(), Instant::now()));
+                            return Err(e);
+                        }
+                    };
+                    *self.fallito.lock().unwrap() = None;
+                    *guardia = Some((casa.clone(), c.clone()));
                     c
                 }
             };
@@ -244,9 +282,15 @@ impl Rete {
     }
 
     /// Dimentica la connessione, per esempio quando la Casa cambia.
+    /// Non aspetta: se una domanda sta ancora bussando a una Casa che non
+    /// risponde, uscire non deve restare in fila dietro di lei.
     pub async fn chiudi(&self) {
-        if let Some(c) = self.connessione.lock().await.take() {
-            c.close(0u32.into(), b"");
+        self.generazione.fetch_add(1, Ordering::SeqCst);
+        *self.fallito.lock().unwrap() = None;
+        if let Ok(mut guardia) = self.connessione.try_lock() {
+            if let Some((_, c)) = guardia.take() {
+                c.close(0u32.into(), b"");
+            }
         }
     }
 }

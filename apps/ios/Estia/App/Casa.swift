@@ -37,6 +37,9 @@ final class Casa: ObservableObject {
     /// Come si chiama la Casa e quanti ci abitano: lo dicono il compositore
     /// («Lo vedono solo i membri di …») e la ricerca.
     @Published private(set) var istanza: IstanzaPubblica?
+    /// L'ultima volta che si è chiesto chi sei, la Casa non ha risposto: le
+    /// schermate che aspettano l'utente lo dicono, invece di caricare per sempre.
+    @Published private(set) var irraggiungibile = false
     private var collegamento: Collegamento?
     private var cassaforte: Cassaforte?
     /// Le conversazioni MLS, aperte la prima volta che servono.
@@ -128,9 +131,11 @@ final class Casa: ObservableObject {
 
     func esci() async {
         try? await collegamento?.dimenticaCasa()
+        attesa?.cancel()
         sessioni = nil
         utente = nil
         istanza = nil
+        irraggiungibile = false
         // Le immagini sono materiale della sessione (ADR 0012): uscendo non
         // restano in memoria.
         MemoriaImmagini.condivisa.svuota()
@@ -214,8 +219,12 @@ final class Casa: ObservableObject {
 
     /// Chi sei, di nuovo: dopo l'ingresso, e dopo aver cambiato il nome.
     func aggiornaUtente() async {
-        if let io = try? await chiedi(Utente.self, "GET", "/api/v1/auth/me") {
-            utente = io
+        do {
+            utente = try await chiedi(Utente.self, "GET", "/api/v1/auth/me")
+            irraggiungibile = false
+        } catch {
+            irraggiungibile = true
+            return
         }
         if istanza == nil, let casa = try? await chiedi(IstanzaPubblica.self, "GET", "/api/v1/instance") {
             istanza = casa

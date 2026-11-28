@@ -39,6 +39,8 @@ import org.estia.app.Post
 import org.estia.app.notificheNuove
 import org.estia.app.aspetto.Lenti
 import org.estia.app.schermate.sociale.PaginaPost
+import org.estia.app.schermate.sociale.Vuoto
+import androidx.compose.material3.TextButton
 import org.estia.app.schermate.sociale.SchermataNotifiche
 import org.estia.app.schermate.struttura.BarraEstia
 import org.estia.app.schermate.struttura.Pagine
@@ -346,7 +348,20 @@ fun Dentro(casa: Casa) {
                     else -> {
                         val mio = io
                         if (mio == null) {
-                            Box(pieno)
+                            // La Casa non ha ancora detto chi sei: il ≡ resta, per
+                            // le impostazioni e l'uscita, anche con la Casa spenta.
+                            Scaffold(
+                                modifier = pieno,
+                                topBar = { BarraEstia(casa, Frasi.t("nav.profilo"), ::apri, nuove) },
+                            ) { dentro ->
+                                Vuoto(
+                                    Frasi.t("comune.istanza_irraggiungibile"),
+                                    modifier = Modifier.padding(dentro),
+                                    azione = {
+                                        TextButton(onClick = casa::riprovaUtente) { Text(Frasi.t("app_chat.riprova")) }
+                                    },
+                                )
+                            }
                         } else {
                             SchermataPersona(
                                 casa,

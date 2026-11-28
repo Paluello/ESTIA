@@ -305,6 +305,11 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
         aggiornaIstanza()
     }
 
+    /** Di nuovo chi sei, quando la Casa non aveva risposto. */
+    fun riprovaUtente() {
+        viewModelScope.launch { aggiornaUtente() }
+    }
+
     suspend fun aggiornaIstanza() {
         runCatching { chiedi(IstanzaPubblica.serializer(), "GET", "/api/v1/instance") }.onSuccess { _istanza.value = it }
     }

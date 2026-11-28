@@ -13,6 +13,19 @@ struct Profilo: View {
             Group {
                 if let io = casa.utente {
                     SchermataPersona(chi: RiferimentoPersona(username: io.username, instanceKey: nil), radice: true)
+                } else if casa.irraggiungibile {
+                    // Con la Casa spenta si resta qui, con il ≡ in alto per
+                    // le impostazioni e l'uscita.
+                    VStack(spacing: 16) {
+                        Avviso(titolo: Frasi.t("feed.errore_lettura"), testo: Frasi.t("comune.istanza_irraggiungibile"))
+                            .frame(maxHeight: 260)
+                        Button(Frasi.t("app_chat.riprova")) {
+                            Task { await casa.aggiornaUtente() }
+                        }
+                        .font(Tema.corpo(peso: .semibold))
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Tema.sfondo)
                 } else {
                     ProgressView(Frasi.t("comune.carico"))
                         .font(Tema.corpo())

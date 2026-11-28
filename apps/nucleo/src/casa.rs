@@ -245,9 +245,11 @@ impl Collegamento {
     /// Esce dalla Casa: la dimentica, non dimentica la chiave. La revoca vera
     /// la fa la Casa (ADR 0040).
     pub async fn dimentica_casa(&self) -> Result<(), ErroreNucleo> {
-        self.rete.chiudi().await;
+        // Prima si dimentica, poi si chiude: con la Casa spenta la chiusura
+        // non deve poter tenere ferma l'uscita.
         self.deposito.scrivi(NOME_CASA.into(), Vec::new())?;
         *self.casa.lock().unwrap() = None;
+        self.rete.chiudi().await;
         Ok(())
     }
 
