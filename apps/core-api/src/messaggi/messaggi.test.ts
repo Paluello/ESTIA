@@ -243,6 +243,32 @@ describe("le conversazioni (M6)", () => {
     });
   });
 
+  it("una persona sola non tiene aperte più di poche attese insieme", async () => {
+    await withMessaggiRig(async ({ app, bobToken }) => {
+      const chiedi = async (dopo?: string, attesa = 0) =>
+        (
+          await app.inject({
+            headers: bearer(bobToken),
+            method: "GET",
+            url: `/api/v1/conversazioni/novita?attesa=${String(attesa)}${dopo === undefined ? "" : `&dopo=${dopo}`}`,
+          })
+        ).json() as { cursore: string };
+      const { cursore } = await chiedi();
+
+      const aperte = Array.from({ length: 8 }, () => chiedi(cursore, 2));
+      await new Promise((r) => setTimeout(r, 50));
+      expect(app.messaggiService.campanello.inAttesa).toBe(8);
+
+      // La nona risponde subito, invece di aspettare.
+      const inizio = Date.now();
+      await chiedi(cursore, 2);
+      expect(Date.now() - inizio).toBeLessThan(1_000);
+
+      await Promise.all(aperte);
+      expect(app.messaggiService.campanello.inAttesa).toBe(0);
+    });
+  });
+
   it("elimina un'intera conversazione, e solo chi ne fa parte", async () => {
     await withMessaggiRig(async ({ app, aliceToken, bobToken, bobId, luciaToken }) => {
       const conv = await conversazioneConBob(app, aliceToken, bobId);

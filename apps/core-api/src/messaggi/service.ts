@@ -403,6 +403,9 @@ function casaCheOrdinaSpenta(): DomainError {
   return new DomainError("casa_che_ordina_non_raggiungibile", 503);
 }
 
+/** Le attese lunghe aperte insieme da una persona, su tutti i suoi dispositivi. */
+const ATTESE_PER_PERSONA = 8;
+
 export class MessaggiService {
   private readonly repo: MessaggiRepository;
   private readonly users: UserRepository;
@@ -420,6 +423,7 @@ export class MessaggiService {
    * `novita` lo sappia subito invece che al giro dopo. Mai il contenuto.
    */
   readonly campanello = new Campanello();
+  readonly #attesePerPersona = new Map<string, number>();
 
   constructor(options: MessaggiServiceOptions) {
     this.repo = options.repository;
@@ -2688,8 +2692,25 @@ export class MessaggiService {
    * allo scadere di `ms` con niente. È ciò che rende la consegna immediata
    * senza che l'app rilegga di continuo.
    */
-  novita(callerId: string, dopo: string | undefined, ms: number) {
-    return this.campanello.attendi(dopo, (id) => this.repo.isMember(id, callerId), ms);
+  async novita(callerId: string, dopo: string | undefined, ms: number) {
+    // Un'app ne tiene aperta una, qualche dispositivo qualcuna in più. Oltre il
+    // tetto si risponde subito: ogni attesa aperta rifà i controlli di
+    // appartenenza a ogni suono, e un membro solo non deve poterne tenere
+    // aperte migliaia (revisione interna, 2026-11-28).
+    const aperte = this.#attesePerPersona.get(callerId) ?? 0;
+    const attesa = aperte >= ATTESE_PER_PERSONA ? 0 : ms;
+
+    this.#attesePerPersona.set(callerId, aperte + 1);
+    try {
+      return await this.campanello.attendi(dopo, (id) => this.repo.isMember(id, callerId), attesa);
+    } finally {
+      const rimaste = (this.#attesePerPersona.get(callerId) ?? 1) - 1;
+      if (rimaste > 0) {
+        this.#attesePerPersona.set(callerId, rimaste);
+      } else {
+        this.#attesePerPersona.delete(callerId);
+      }
+    }
   }
 
   deleteConversazione(callerId: string, conversazioneId: string): void {

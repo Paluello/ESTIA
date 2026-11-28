@@ -324,6 +324,15 @@ export class AccessoDispositivi {
         ...(message === undefined ? {} : { message }),
       });
     } catch (causa) {
+      // Rifiutata prima dell'hash della password (invito che non vale, nome
+      // preso, invito pieno): non è costata niente, e non deve consumare il
+      // tetto. Altrimenti chi tira a indovinare i codici chiuderebbe la porta
+      // dell'app a chi un invito ce l'ha (revisione interna, 2026-11-28).
+      const mia = this.#richiesteRecenti.lastIndexOf(adesso);
+      if (mia !== -1) {
+        this.#richiesteRecenti.splice(mia, 1);
+      }
+
       if (causa instanceof DomainError && causa.code !== "invalid_invite") {
         return { codice: causa.code, esito: "rifiutata" };
       }
