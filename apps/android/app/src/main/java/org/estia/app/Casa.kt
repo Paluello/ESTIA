@@ -19,8 +19,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -28,27 +28,18 @@ import org.estia.nucleo.Collegamento
 import org.estia.nucleo.DomandaDiEntrare
 import org.estia.nucleo.Sessioni
 
-@Serializable
-data class Utente(val id: String, val username: String, val displayName: String)
-
-@Serializable
-data class Autore(val id: String, val username: String, val displayName: String)
-
-@Serializable
-data class Post(
-    val id: String,
-    val author: Autore,
-    val body: String,
-    val createdAt: String,
-    val likeCount: Int = 0,
-    val commentCount: Int = 0,
-)
-
-@Serializable
-data class PaginaBacheca(val posts: List<Post>, val nextCursor: String? = null)
-
 /** La Casa ha risposto con uno stato che non è 2xx, o non ha risposto. */
 class ErroreCasa(val stato: Int?, val codice: String?) : Exception("casa: $stato $codice")
+
+/**
+ * La lente con cui si guarda ESTIA (come `modo.ts` del web): la **Casa**, che
+ * non esce di qui, e la **Rete**, che raggiunge chi ti segue. Decide il feed,
+ * dove si cerca e chi leggerà un post nuovo.
+ */
+enum class Modo(val feed: String, val scope: String, val ambito: String) {
+    Casa("locale", "local", "istanza"),
+    Rete("seguiti", "followers", "rete"),
+}
 
 sealed interface Fase {
     data object Avvio : Fase
@@ -79,6 +70,25 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
 
     private val _utente = MutableStateFlow<Utente?>(null)
     val utente: StateFlow<Utente?> = _utente.asStateFlow()
+
+    /** La lente scelta, ricordata sul telefono come il web la ricorda nel browser. */
+    private val preferenze = applicazione.getSharedPreferences("estia", android.content.Context.MODE_PRIVATE)
+    private val _modo = MutableStateFlow(
+        runCatching { Modo.valueOf(preferenze.getString("modo", null) ?: "") }.getOrDefault(Modo.Casa),
+    )
+    val modo: StateFlow<Modo> = _modo.asStateFlow()
+
+    fun scegliModo(nuovo: Modo) {
+        _modo.value = nuovo
+        preferenze.edit().putString("modo", nuovo.name).apply()
+    }
+
+    /** Il nome e i membri della Casa, per i testi che la nominano. */
+    private val _istanza = MutableStateFlow<IstanzaPubblica?>(null)
+    val istanza: StateFlow<IstanzaPubblica?> = _istanza.asStateFlow()
+
+    /** Le immagini già scese dal filo, finché si è dentro. */
+    val immagini = Immagini(this)
 
     /** Un collegamento `estia://ingresso` arrivato da fuori, per la schermata d'ingresso. */
     val collegamentoArrivato = MutableStateFlow<String?>(null)
@@ -186,29 +196,72 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
             posta.svuota()
             runCatching { collegamento?.dimenticaCasa() }
             serraturaSessioni.withLock { sessioni = null }
+            // Le immagini sono materiale della sessione: non restano a chi entra dopo.
+            immagini.dimentica()
+            _istanza.value = null
             if (_primoPiano.value) ascolto.avvia()
             _utente.value = null
             _fase.value = Fase.Ingresso
         }
     }
 
-    /** Una richiesta dell'API dei membri, sul filo verso la Casa. */
-    suspend fun <T> chiedi(tipo: KSerializer<T>, metodo: String, percorso: String): T {
+    /**
+     * Una richiesta dell'API dei membri, sul filo verso la Casa: qualunque
+     * metodo, con un corpo JSON se c'è.
+     */
+    suspend fun <T> chiedi(tipo: KSerializer<T>, metodo: String, percorso: String, corpo: JsonElement? = null): T {
+        val testo = manda(metodo, percorso, corpo).decodeToString()
+        return json.decodeFromString(tipo, testo)
+    }
+
+    /** Come `chiedi`, per le rotte che non rispondono niente da leggere (204). */
+    suspend fun fai(metodo: String, percorso: String, corpo: JsonElement? = null) {
+        manda(metodo, percorso, corpo)
+    }
+
+    private suspend fun manda(metodo: String, percorso: String, corpo: JsonElement?): ByteArray {
+        val intestazioni = buildMap {
+            put("accept", "application/json")
+            if (corpo != null) put("content-type", "application/json")
+        }
+        return grezza(metodo, percorso, intestazioni, corpo?.toString()?.encodeToByteArray() ?: ByteArray(0))
+    }
+
+    /** I byte di una risposta così come arrivano: un'immagine, per esempio. */
+    suspend fun scarica(percorso: String): ByteArray = grezza("GET", percorso, emptyMap(), ByteArray(0))
+
+    /**
+     * Un'immagine già compressa sale come corpo della richiesta, senza nome
+     * di file (come `uploadMedia` del web, ADR 0011): il formato la Casa lo
+     * legge dai byte.
+     */
+    suspend fun caricaImmagine(byte: ByteArray, tipo: String): MediaCaricato {
+        val risposta = grezza("POST", "/api/v1/media", mapOf("accept" to "application/json", "content-type" to tipo), byte)
+        return json.decodeFromString(MediaCaricato.serializer(), risposta.decodeToString())
+    }
+
+    private suspend fun grezza(
+        metodo: String,
+        percorso: String,
+        intestazioni: Map<String, String>,
+        corpo: ByteArray,
+    ): ByteArray {
         val aperto = collegamento ?: throw ErroreCasa(null, null)
         val risposta = try {
-            aperto.chiedi(metodo, percorso, mapOf("accept" to "application/json"), ByteArray(0))
+            aperto.chiedi(metodo, percorso, intestazioni, corpo)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             throw ErroreCasa(null, null)
         }
         val stato = risposta.stato.toInt()
-        val testo = risposta.corpo.decodeToString()
         if (stato !in 200..299) {
             val codice = runCatching {
-                json.parseToJsonElement(testo).jsonObject["code"]?.jsonPrimitive?.contentOrNull
+                json.parseToJsonElement(risposta.corpo.decodeToString()).jsonObject["code"]?.jsonPrimitive?.contentOrNull
             }.getOrNull()
             throw ErroreCasa(stato, codice)
         }
-        return json.decodeFromString(tipo, testo)
+        return risposta.corpo
     }
 
     /**
@@ -225,5 +278,15 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
 
     private suspend fun aggiornaUtente() {
         runCatching { chiedi(Utente.serializer(), "GET", "/api/v1/auth/me") }.onSuccess { _utente.value = it }
+        aggiornaIstanza()
+    }
+
+    suspend fun aggiornaIstanza() {
+        runCatching { chiedi(IstanzaPubblica.serializer(), "GET", "/api/v1/instance") }.onSuccess { _istanza.value = it }
+    }
+
+    /** Dopo «Modifica profilo»: il nome nuovo deve vedersi ovunque. */
+    fun rinomina(nome: String) {
+        _utente.value = _utente.value?.copy(displayName = nome)
     }
 }

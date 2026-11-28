@@ -1,3 +1,7 @@
+// Le impostazioni, dall'ingranaggio in alto sul proprio profilo: i
+// dispositivi con cui sei entrato (e chi aspetta un sì) e l'uscita da questo
+// telefono. Quello che gli altri vedono di te sta in «Modifica profilo».
+
 package org.estia.app.schermate
 
 import androidx.activity.compose.BackHandler
@@ -12,11 +16,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Surface
@@ -48,7 +54,7 @@ import org.estia.nucleo.StatoDispositivo
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Profilo(casa: Casa, modifier: Modifier = Modifier) {
+fun Impostazioni(casa: Casa, onIndietro: () -> Unit, modifier: Modifier = Modifier) {
     val utente by casa.utente.collectAsState()
     var chiediConferma by remember { mutableStateOf(false) }
     var dispositivi by rememberSaveable { mutableStateOf(false) }
@@ -78,7 +84,16 @@ fun Profilo(casa: Casa, modifier: Modifier = Modifier) {
 
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text(Frasi.t("nav.profilo")) }) },
+        topBar = {
+            TopAppBar(
+                navigationIcon = {
+                    IconButton(onClick = onIndietro) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Frasi.t("comune.indietro"))
+                    }
+                },
+                title = { Text(Frasi.t("nav.impostazioni")) },
+            )
+        },
     ) { margini ->
         Column(
             Modifier
