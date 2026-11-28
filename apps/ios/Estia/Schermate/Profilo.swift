@@ -1,6 +1,33 @@
+// La scheda Profilo: il proprio profilo sociale, come lo vedono gli altri,
+// con l'ingranaggio delle impostazioni in alto. Le impostazioni sono ciò che
+// prima stava qui: i dispositivi, chi ti trova, l'uscita.
+
 import SwiftUI
 
 struct Profilo: View {
+    @EnvironmentObject private var casa: Casa
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let io = casa.utente {
+                    SchermataPersona(chi: RiferimentoPersona(username: io.username, instanceKey: nil), radice: true)
+                } else {
+                    ProgressView(Frasi.t("comune.carico"))
+                        .font(Tema.corpo())
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Tema.sfondo)
+                        .task { await casa.aggiornaUtente() }
+                }
+            }
+            .navigationDestination(for: RiferimentoPersona.self) { chi in
+                SchermataPersona(chi: chi)
+            }
+        }
+    }
+}
+
+struct SchermataImpostazioni: View {
     @EnvironmentObject private var casa: Casa
     @State private var chiediConferma = false
     /// Gli altri dispositivi che aspettano un sì.
@@ -9,7 +36,6 @@ struct Profilo: View {
     @State private var inAttesa = false
 
     var body: some View {
-        NavigationStack {
             List {
                 if let utente = casa.utente {
                     HStack(spacing: 14) {
@@ -67,6 +93,26 @@ struct Profilo: View {
                     .listRowBackground(Tema.superficie)
                 }
                 Section {
+                    NavigationLink {
+                        SchermataPresenza()
+                    } label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(Frasi.t("sezioni.presenza"))
+                                    .font(Tema.corpo())
+                                    .foregroundStyle(Tema.testo)
+                                Text(Frasi.t("modifica.presenza.nota"))
+                                    .font(Tema.corpo(.footnote))
+                                    .foregroundStyle(Tema.testoTenue)
+                            }
+                        } icon: {
+                            Image(systemName: "globe")
+                                .foregroundStyle(Tema.testoAccento)
+                        }
+                    }
+                    .listRowBackground(Tema.superficie)
+                }
+                Section {
                     Button(Frasi.t("dispositivi.esci_da_questo"), role: .destructive) {
                         chiediConferma = true
                     }
@@ -76,7 +122,7 @@ struct Profilo: View {
             }
             .scrollContentBackground(.hidden)
             .background(Tema.sfondo)
-            .navigationTitle(Frasi.t("nav.profilo"))
+            .navigationTitle(Frasi.t("nav.impostazioni"))
             .refreshable { await leggiDispositivi() }
             .task { await leggiDispositivi() }
             .confirmationDialog(Frasi.t("dispositivi.esci_da_questo"), isPresented: $chiediConferma, titleVisibility: .visible) {
@@ -85,7 +131,6 @@ struct Profilo: View {
                 }
                 Button(Frasi.t("comune.annulla"), role: .cancel) {}
             }
-        }
     }
 
     private func leggiDispositivi() async {

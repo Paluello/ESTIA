@@ -1469,8 +1469,19 @@
   "tempo.oggi": "Today",
   "tempo.ieri_maiuscolo": "Yesterday",
   "messaggi.in_fondo": "Jump to the latest messages",
+  "app_ios.crea.scarta.titolo": "Discard this post?",
+  "app_ios.crea.scarta": "Discard",
+  "app_ios.crea.continua": "Keep writing",
+  "app_ios.profilo.post": "Posts",
+  "app_ios.profilo.foto": "Photos",
+  "app_ios.profilo.seguiti": "following",
+  "app_ios.profilo.follower": "followers",
   "insegna.chi_legge.one": "Only the people who live here read you: {n} person",
   "insegna.chi_legge.other": "Only the {n} people of this home read you",
   "insegna.scrivi": "What do you want to tell home?",
+<<<<<<< HEAD
+=======
+  "app_android.profilo.in_estianet": "On EstiaNet",
+>>>>>>> origin/claude/project-thread-q5f8v9
   "app_chat.errore_elenco": "I can't read your conversations."
 }

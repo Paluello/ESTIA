@@ -1469,8 +1469,16 @@
   "tempo.oggi": "Oggi",
   "tempo.ieri_maiuscolo": "Ieri",
   "messaggi.in_fondo": "Vai ai messaggi più recenti",
+  "app_ios.crea.scarta.titolo": "Scartare il messaggio?",
+  "app_ios.crea.scarta": "Scarta",
+  "app_ios.crea.continua": "Continua a scrivere",
+  "app_ios.profilo.post": "Post",
+  "app_ios.profilo.foto": "Foto",
+  "app_ios.profilo.seguiti": "seguiti",
+  "app_ios.profilo.follower": "follower",
   "insegna.chi_legge.one": "Ti legge solo chi abita qui: {n} persona",
   "insegna.chi_legge.other": "Ti leggono solo le {n} persone di casa",
   "insegna.scrivi": "Che cosa vuoi dire a casa?",
+  "app_android.profilo.in_estianet": "Su EstiaNet",
   "app_chat.errore_elenco": "Non riesco a leggere le conversazioni."
 }
