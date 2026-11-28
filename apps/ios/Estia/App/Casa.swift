@@ -8,6 +8,9 @@ struct Utente: Decodable, Equatable {
     let id: String
     let username: String
     let displayName: String
+    /// `instance_admin`, `instance_moderator` o `member`. Manca solo nella
+    /// risposta dell'ingresso, prima di rileggere `/auth/me`.
+    let role: String?
 }
 
 enum ErroreCasa: Error {
@@ -218,6 +221,9 @@ final class Casa: ObservableObject {
             istanza = casa
         }
     }
+
+    /// Chi amministra la Casa può invitare, accogliere, cambiare la rete.
+    var amministra: Bool { utente?.role == "instance_admin" }
 
     /// Il nome della Casa, o «questa istanza» finché non si sa.
     var nomeIstanza: String {

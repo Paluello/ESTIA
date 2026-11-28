@@ -158,29 +158,106 @@ final class StatoBacheca: ObservableObject {
 struct Bacheca: View {
     @EnvironmentObject private var casa: Casa
     @EnvironmentObject private var sociale: Sociale
+    @EnvironmentObject private var attivita: ContoNotifiche
     @StateObject private var bacheca = StatoBacheca()
     @AppStorage(Lente.chiave) private var lente: Lente = .istanza
+    @AppStorage(PreferenzeNavigazione.scorriLente) private var scorriLente = true
 
     var body: some View {
         NavigationStack {
             contenuto
-                .background(Tema.sfondo)
-                .navigationTitle(Frasi.t("nav.home"))
+                .sfondoLente(lente)
+                .navigationTitle(lente == .istanza ? casa.nomeIstanza : Frasi.t("app_ui.rete"))
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .principal) {
-                        SceltaLente(lente: $lente)
-                    }
-                }
-                .navigationDestination(for: RiferimentoPersona.self) { chi in
-                    SchermataPersona(chi: chi)
-                }
+                .barraEstia(lente: $lente, nuove: attivita.nuove)
+                .destinazioniEstia()
                 .refreshable { await bacheca.carica(lente, casa: casa) }
                 .task(id: lente) { await bacheca.carica(lente, casa: casa) }
                 .onChange(of: sociale.pubblicato?.id) { _, _ in
                     if let nuovo = sociale.pubblicato { bacheca.accogli(nuovo) }
                 }
+                // Un colpo di dito di lato passa da Casa a Rete, come i feed
+                // di Bluesky; si spegne in Impostazioni → Navigazione.
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 30)
+                        .onEnded { gesto in
+                            guard scorriLente else { return }
+                            let dx = gesto.translation.width
+                            guard abs(dx) > 90, abs(dx) > abs(gesto.translation.height) * 2 else { return }
+                            withAnimation(.snappy(duration: 0.22)) {
+                                lente = dx < 0 ? .rete : .istanza
+                            }
+                        }
+                )
+                .sensoryFeedback(.selection, trigger: lente)
         }
+    }
+
+    /// In cima alla bacheca: in Casa la piastrella, il nome e chi ti legge, poi
+    /// l'invito a scrivere; in Rete chi stai leggendo.
+    @ViewBuilder
+    private var insegna: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                if lente == .istanza {
+                    if let chiave = casa.istanza?.publicKey {
+                        Piastrella(chiave: chiave, lato: 48)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(casa.nomeIstanza)
+                            .font(Tema.titolo(22, relativo: .title2))
+                            .foregroundStyle(Tema.testo)
+                        if let n = casa.istanza?.memberCount {
+                            Text(Frasi.n("insegna.chi_legge", n))
+                                .font(Tema.corpo(.footnote))
+                                .foregroundStyle(Tema.testoTenue)
+                        }
+                    }
+                } else {
+                    Image(systemName: "globe")
+                        .font(.system(size: 24, weight: .medium))
+                        .foregroundStyle(Tema.sopraRete)
+                        .frame(width: 48, height: 48)
+                        .background(Tema.rete, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(Frasi.t("app_ui.rete"))
+                            .font(Tema.titolo(22, relativo: .title2))
+                            .foregroundStyle(Tema.testo)
+                        Text(Frasi.t("app_ui.rete.chi"))
+                            .font(Tema.corpo(.footnote))
+                            .foregroundStyle(Tema.testoTenue)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+            if lente == .istanza {
+                Button {
+                    sociale.scrivi()
+                } label: {
+                    HStack(spacing: 10) {
+                        if let io = casa.utente {
+                            Avatar(nome: io.displayName, chiave: io.username, lato: 28)
+                        }
+                        Text(Frasi.t("insegna.scrivi"))
+                            .font(Tema.corpo(.subheadline))
+                            .foregroundStyle(Tema.testoTenue)
+                        Spacer(minLength: 0)
+                        Image(systemName: "photo")
+                            .foregroundStyle(Tema.testoTenue)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .background(Tema.superficie, in: Capsule())
+                    .overlay(Capsule().stroke(Tema.bordo, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 12)
     }
 
     @ViewBuilder
@@ -203,11 +280,15 @@ struct Bacheca: View {
                     .padding(.top, 80)
                 }
             case .pronto:
-                ScrollView { vuoto.padding(.top, 60) }
+                ScrollView {
+                    insegna
+                    vuoto.padding(.top, 24)
+                }
             }
         } else {
             ScrollView {
                 LazyVStack(spacing: 0) {
+                    insegna
                     avvisi
                     ForEach(bacheca.post) { p in
                         SchedaPost(post: p, cambiato: { bacheca.sostituisci($0) }, eliminato: { bacheca.togli($0) })

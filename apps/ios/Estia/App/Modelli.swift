@@ -33,7 +33,89 @@ enum Lente: String, CaseIterable, Identifiable {
 
 struct IstanzaPubblica: Decodable, Equatable {
     let name: String?
+    let description: String?
+    /// La chiave pubblica della Casa: da qui viene la piastrella.
+    let publicKey: String?
     let memberCount: Int
+}
+
+/// Chi abita la Casa, con il ruolo (`GET /api/v1/casa/persone`).
+struct PersonaDiCasa: Decodable, Identifiable, Equatable {
+    let username: String
+    let displayName: String
+    let role: String
+    var id: String { username }
+    var amministra: Bool { role == "instance_admin" }
+    var modera: Bool { role == "instance_moderator" }
+}
+
+struct PersoneDiCasa: Decodable {
+    let persone: [PersonaDiCasa]
+}
+
+/// Un invito appena creato: il link da mandare e, a rete accesa, il testo
+/// del QR per l'app.
+struct InvitoCreato: Decodable {
+    let code: String
+    let joinUrl: String
+    let qr: String?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        code = try c.decode(String.self, forKey: .code)
+        joinUrl = try c.decode(String.self, forKey: .joinUrl)
+        qr = try? c.decodeIfPresent(String.self, forKey: .qr)
+    }
+
+    private enum CodingKeys: String, CodingKey { case code, joinUrl, qr }
+}
+
+struct NuovoInvito: Encodable {
+    let maxUses: Int
+    let expiresInHours: Int
+}
+
+/// Una voce dell'attività (`NotificaView`).
+struct Notifica: Decodable, Identifiable, Equatable {
+    struct Attore: Decodable, Equatable {
+        let username: String
+        let displayName: String
+        /// La Casa di chi agisce, se non è questa.
+        let istanza: CasaMancante?
+    }
+
+    struct Oggetto: Decodable, Equatable {
+        let postId: String
+        let commentId: String?
+        let anteprima: String
+        let risposta: String?
+    }
+
+    let id: String
+    let tipo: String
+    let quando: String
+    let attori: [Attore]
+    let altri: Int
+    let oggetto: Oggetto?
+    let followerId: String?
+    let nuova: Bool
+}
+
+struct PaginaNotifiche: Decodable {
+    let notifiche: [Notifica]
+    let nuove: Int
+    let altrove: Int
+    let nextCursor: String?
+}
+
+struct NotificheNuove: Decodable {
+    let nuove: Int
+    let istanza: Int
+    let rete: Int
+}
+
+struct NotificheViste: Encodable {
+    let lente: String
 }
 
 struct Autore: Decodable, Equatable, Hashable {
@@ -171,6 +253,15 @@ struct Post: Decodable, Identifiable, Equatable {
 
     var persona: RiferimentoPersona {
         RiferimentoPersona(username: author.username, instanceKey: remoto?.instanceKey)
+    }
+}
+
+/// Un post si apre in una pagina sua: è anche un valore della navigazione.
+/// Due post sono lo stesso post se hanno lo stesso id.
+extension Post: Hashable {
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(remoto?.instanceKey)
     }
 }
 

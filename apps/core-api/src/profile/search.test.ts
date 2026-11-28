@@ -168,7 +168,8 @@ describe("chi abita la Casa", () => {
       });
 
       expect(risposta.statusCode).toBe(200);
-      const persone = (risposta.json() as { persone: Array<{ username: string; role: string }> }).persone;
+      const persone = (risposta.json() as { persone: Array<{ username: string; role: string }> })
+        .persone;
       expect(persone.map((p) => [p.username, p.role])).toEqual([
         ["palu", "instance_admin"],
         ["anna", "member"],

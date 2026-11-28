@@ -22,10 +22,9 @@ struct SchermataCerca: View {
     private var cercabile: String { termine.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        NavigationStack {
             List {
                 Section {
-                    SceltaLente(lente: $lente)
+                    InterruttoreLente(lente: $lente)
                         .frame(maxWidth: .infinity)
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
@@ -67,9 +66,6 @@ struct SchermataCerca: View {
             )
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
-            .navigationDestination(for: RiferimentoPersona.self) { chi in
-                SchermataPersona(chi: chi)
-            }
             .task {
                 await sociale.caricaRelazioni(casa)
                 if let lette = try? await casa.chiedi(IstanzeCollegate.self, "GET", "/api/v1/instances") {
@@ -93,7 +89,6 @@ struct SchermataCerca: View {
                     risultati = trovati
                 }
             }
-        }
     }
 
     @ViewBuilder

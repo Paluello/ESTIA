@@ -574,7 +574,10 @@ export function registerProfileRoutes(
     "/api/v1/casa/persone",
     {
       preHandler: authenticated,
-      schema: { response: { 200: personeDiCasaSchema, 401: errorResponseSchema }, tags: ["profile"] },
+      schema: {
+        response: { 200: personeDiCasaSchema, 401: errorResponseSchema },
+        tags: ["profile"],
+      },
     },
     async () => ({ persone: services.profiles.members() }),
   );

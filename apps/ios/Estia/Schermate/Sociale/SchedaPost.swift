@@ -1,7 +1,8 @@
 // Un post nella bacheca o sul profilo: chi, quando, il testo, le foto, il
-// cuore e i commenti. È la stessa scheda del web (`PostCard.tsx`), con i gesti
-// di un telefono: due tocchi sulla foto per il cuore, un tocco per vederla
-// intera.
+// cuore e le risposte. È la stessa scheda del web (`PostCard.tsx`), con i
+// gesti di un telefono: due tocchi sulla foto per il cuore, un tocco per
+// vederla intera. Come in Threads, un tocco sul testo o sul fumetto apre il
+// post in una pagina sua, con le risposte (`PaginaPost`).
 
 import SwiftUI
 
@@ -12,8 +13,10 @@ struct SchedaPost: View {
     var cambiato: (Post) -> Void = { _ in }
     /// Il post non c'è più (eliminato).
     var eliminato: (String) -> Void = { _ in }
-
-    @State private var commentiAperti = false
+    /// È la testa della sua pagina: niente collegamento, testo più grande,
+    /// data intera, e il fumetto porta al campo per rispondere.
+    var aperto = false
+    var rispondi: () -> Void = {}
     @State private var visore: Int?
     @State private var errore: String?
     @State private var chiediElimina = false
@@ -30,7 +33,16 @@ struct SchedaPost: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 testa
-                corpo
+                if aperto {
+                    corpo
+                } else {
+                    NavigationLink(value: post) {
+                        VStack(alignment: .leading, spacing: 8) { corpo }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
                 if !post.images.isEmpty {
                     galleria
                 } else if let remoto = post.remoto, remoto.immagini > 0 {
@@ -44,19 +56,16 @@ struct SchedaPost: View {
                         .foregroundStyle(Tema.pericolo)
                 }
                 azioni
+                if aperto {
+                    Text(QuandoPost.intera(post.createdAt) + " · " + ambito)
+                        .font(Tema.corpo(.footnote))
+                        .foregroundStyle(Tema.testoTenue)
+                }
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .opacity(lavoro ? 0.5 : 1)
-        .sheet(isPresented: $commentiAperti) {
-            FoglioCommenti(post: post, contati: { n in
-                var nuovo = post
-                nuovo.commentCount = n
-                cambiato(nuovo)
-            })
-            .environmentObject(casa)
-        }
         .fullScreenCover(item: Binding(
             get: { visore.map { IndiceVisore(indice: $0) } },
             set: { visore = $0?.indice }
@@ -110,9 +119,15 @@ struct SchedaPost: View {
     @ViewBuilder
     private var corpo: some View {
         if let remoto = post.remoto {
-            Label(Frasi.t("post.da_casa", ["casa": remoto.nome]), systemImage: "globe")
-                .font(Tema.corpo(.footnote))
-                .foregroundStyle(Tema.testoTenue)
+            HStack(spacing: 6) {
+                Piastrella(chiave: remoto.instanceKey, lato: 16)
+                Text(remoto.nome)
+                    .font(Tema.corpo(.footnote, peso: .semibold))
+                    .foregroundStyle(Tema.testoTenue)
+                    .lineLimit(1)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Frasi.t("post.da_casa", ["casa": remoto.nome]))
         } else if post.scope != "local" {
             Label(Frasi.t("post.rete"), systemImage: "globe")
                 .font(Tema.corpo(.caption, peso: .semibold))
@@ -127,7 +142,7 @@ struct SchedaPost: View {
         }
         if !post.body.isEmpty {
             Text(post.body)
-                .font(Tema.corpo())
+                .font(aperto ? Tema.corpo(.title3) : Tema.corpo())
                 .foregroundStyle(Tema.testo)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
@@ -199,7 +214,7 @@ struct SchedaPost: View {
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: post.liked ? "heart.fill" : "heart")
-                            .foregroundStyle(post.liked ? Tema.pericolo : Tema.testoTenue)
+                            .foregroundStyle(post.liked ? Tema.cuore : Tema.testoTenue)
                             .contentTransition(.symbolEffect(.replace))
                             .symbolEffect(.bounce, value: post.liked)
                         if post.likeCount > 0 {
@@ -211,16 +226,12 @@ struct SchedaPost: View {
                 .accessibilityLabel(post.liked ? Frasi.t("post.togli_mi_piace") : Frasi.t("post.metti_mi_piace"))
                 .accessibilityValue("\(post.likeCount)")
             }
-            Button {
-                commentiAperti = true
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "bubble.right")
-                    if post.commentCount > 0 {
-                        Text("\(post.commentCount)")
-                    }
+            Group {
+                if aperto {
+                    Button(action: rispondi) { fumetto }
+                } else {
+                    NavigationLink(value: post) { fumetto }
                 }
-                .foregroundStyle(Tema.testoTenue)
             }
             .accessibilityLabel(Frasi.n("post.commenti", post.commentCount))
             Spacer(minLength: 0)
@@ -229,6 +240,24 @@ struct SchedaPost: View {
         .foregroundStyle(Tema.testoTenue)
         .buttonStyle(.plain)
         .padding(.top, 2)
+    }
+
+    private var fumetto: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "bubble.right")
+            if post.commentCount > 0 {
+                Text("\(post.commentCount)")
+            }
+        }
+        .foregroundStyle(Tema.testoTenue)
+        .frame(minHeight: 32)
+        .contentShape(Rectangle())
+    }
+
+    /// A chi è scritto il post, per la riga della data nella sua pagina.
+    private var ambito: String {
+        if let remoto = post.remoto { return Frasi.t("post.da_casa", ["casa": remoto.nome]) }
+        return post.scope == "local" ? Frasi.t("app_ui.ambito.casa") : Frasi.t("app_ui.ambito.rete")
     }
 
     /// Si disegna subito e si corregge dopo. Fuori casa un cuore che non

@@ -166,7 +166,9 @@ export class SqliteProfileRepository implements ProfileRepository {
     return rows.map(toRecord);
   }
 
-  public listMembers(limit: number): Array<{ username: string; displayName: string; role: string }> {
+  public listMembers(
+    limit: number,
+  ): Array<{ username: string; displayName: string; role: string }> {
     const rows = this.database
       .prepare(
         `SELECT username, display_name, role FROM users
