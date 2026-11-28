@@ -89,7 +89,7 @@ struct SchermataImpostazioni: View {
             .listRowBackground(Tema.superficie)
 
             Section(Frasi.t("app_ui.impostazioni.casa")) {
-                NavigationLink(value: Pagina.casa) {
+                NavigationLink(value: PaginaEstia.casa) {
                     HStack(spacing: 12) {
                         if let chiave = casa.istanza?.publicKey {
                             Piastrella(chiave: chiave, lato: 30)
@@ -127,7 +127,7 @@ struct SchermataImpostazioni: View {
             .listRowBackground(Tema.superficie)
 
             Section(Frasi.t("app_ui.impostazioni.app")) {
-                NavigationLink(value: Pagina.navigazione) {
+                NavigationLink(value: PaginaEstia.navigazione) {
                     RigaImpostazione(titolo: Frasi.t("app_ui.navigazione"), simbolo: "dock.rectangle", colore: Tema.testoTenue,
                                      valore: inAlto == .cerca ? Frasi.t("nav.cerca") : Frasi.t("nav.notifiche"))
                 }

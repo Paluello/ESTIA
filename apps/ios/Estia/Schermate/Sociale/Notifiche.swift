@@ -182,7 +182,7 @@ struct SchermataNotifiche: View {
         .padding(.vertical, 4)
 
         if let postId = n.oggetto?.postId, lente == .istanza {
-            NavigationLink(value: Pagina.post(postId)) { contenuto }
+            NavigationLink(value: PaginaEstia.post(postId)) { contenuto }
         } else if let primo = n.attori.first, n.oggetto == nil, n.tipo != "follow_richiesta" {
             NavigationLink(value: RiferimentoPersona(username: primo.username, instanceKey: primo.istanza?.instanceKey)) {
                 contenuto

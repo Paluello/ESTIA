@@ -170,7 +170,7 @@ struct SchermataPersona: View {
             .accessibilityElement(children: .combine)
             .accessibilityLabel(Frasi.t("profilo.da_casa", ["casa": r.istanza]))
         } else {
-            NavigationLink(value: Pagina.casa) {
+            NavigationLink(value: PaginaEstia.casa) {
                 HStack(spacing: 5) {
                     if let chiave = casa.istanza?.publicKey {
                         Piastrella(chiave: chiave, lato: 18)

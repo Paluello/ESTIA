@@ -21,7 +21,7 @@ enum PreferenzeNavigazione {
 }
 
 /// Le pagine che si aprono da ogni scheda.
-enum Pagina: Hashable {
+enum PaginaEstia: Hashable {
     case impostazioni, cerca, notifiche, casa, navigazione
     /// Un post di questa Casa di cui si conosce solo l'id (da una notifica).
     case post(String)
@@ -87,7 +87,7 @@ struct BarraEstia: ViewModifier {
         content
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink(value: Pagina.impostazioni) {
+                    NavigationLink(value: PaginaEstia.impostazioni) {
                         Image(systemName: "line.3.horizontal")
                     }
                     .accessibilityLabel(Frasi.t("nav.impostazioni"))
@@ -99,12 +99,12 @@ struct BarraEstia: ViewModifier {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     if inAlto == .cerca {
-                        NavigationLink(value: Pagina.cerca) {
+                        NavigationLink(value: PaginaEstia.cerca) {
                             Image(systemName: "magnifyingglass")
                         }
                         .accessibilityLabel(Frasi.t("nav.cerca"))
                     } else {
-                        NavigationLink(value: Pagina.notifiche) {
+                        NavigationLink(value: PaginaEstia.notifiche) {
                             Image(systemName: nuoveNotifiche > 0 ? "bell.badge" : "bell")
                         }
                         .accessibilityLabel(Frasi.t("nav.notifiche"))
@@ -126,7 +126,7 @@ struct DestinazioniEstia: ViewModifier {
             .navigationDestination(for: Post.self) { post in
                 PaginaPost(post: post)
             }
-            .navigationDestination(for: Pagina.self) { pagina in
+            .navigationDestination(for: PaginaEstia.self) { pagina in
                 switch pagina {
                 case .impostazioni: SchermataImpostazioni()
                 case .cerca: SchermataCerca()
