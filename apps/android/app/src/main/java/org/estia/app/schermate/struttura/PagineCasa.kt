@@ -5,6 +5,11 @@
 package org.estia.app.schermate.struttura
 
 import android.content.Intent
+import org.estia.app.aspetto.CodiceQR
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -178,15 +183,43 @@ fun SchermataInvito(casa: Casa, onIndietro: () -> Unit, modifier: Modifier = Mod
                 Text(Frasi.t("comune.non_ha_funzionato"), color = MaterialTheme.colorScheme.error)
             }
         } else {
+            // Il testo che conta è il QR d'invito (`estia://invito?...`): ha la
+            // chiave della Casa, e funziona da ovunque. Il link web porta
+            // all'indirizzo con cui il filo ha raggiunto la Casa, che dall'app
+            // è sempre «localhost»: serve solo se il QR manca (rete spenta).
+            val codice = fatto.qr ?: fatto.joinUrl
+            val appunti = LocalClipboardManager.current
+            var copiato by remember { mutableStateOf(false) }
+            if (fatto.qr != null) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Surface(color = Color.White, shape = RoundedCornerShape(24.dp)) {
+                        CodiceQR(
+                            fatto.qr,
+                            Frasi.t("app_ui.invito.qr"),
+                            Modifier.padding(16.dp).widthIn(max = 240.dp).fillMaxWidth(),
+                        )
+                    }
+                }
+            }
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        Frasi.t("app_ui.invito.codice"),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     SelectionContainer {
-                        Text(fatto.joinUrl, style = MaterialTheme.typography.bodyLarge)
+                        Text(codice, style = MaterialTheme.typography.bodyMedium)
                     }
+                    Text(
+                        Frasi.t("app_ui.invito.come"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Text(
                         Frasi.t("app_ui.invito.vale"),
                         style = MaterialTheme.typography.bodySmall,
@@ -194,11 +227,18 @@ fun SchermataInvito(casa: Casa, onIndietro: () -> Unit, modifier: Modifier = Mod
                     )
                 }
             }
+            OutlinedButton(
+                onClick = {
+                    appunti.setText(AnnotatedString(codice))
+                    copiato = true
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(Frasi.t(if (copiato) "comune.copiato_breve" else "comune.copia")) }
             Button(
                 onClick = {
                     val manda = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, fatto.joinUrl)
+                        putExtra(Intent.EXTRA_TEXT, Frasi.t("app_ui.invito.messaggio", mapOf("codice" to codice)))
                     }
                     contesto.startActivity(Intent.createChooser(manda, Frasi.t("app_ui.invito.manda")))
                 },

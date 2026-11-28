@@ -60,6 +60,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
+    // Solo per disegnare il QR d'invito: niente fotocamera, niente rete.
+    implementation("com.google.zxing:core:3.5.3")
     // I legami di UniFFI chiamano il nucleo attraverso JNA.
     implementation("net.java.dev.jna:jna:5.17.0@aar")
 }

@@ -124,6 +124,7 @@ struct SchermataInvito: View {
     @State private var invito: InvitoCreato?
     @State private var errore: String?
     @State private var lavoro = false
+    @State private var copiato = false
 
     var body: some View {
         ScrollView {
@@ -143,12 +144,38 @@ struct SchermataInvito: View {
                             .background(Color.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                             .accessibilityLabel(Frasi.t("app_ui.invito.qr"))
                     }
-                    Text(invito.joinUrl)
-                        .font(Tema.corpo(.footnote))
-                        .foregroundStyle(Tema.testo)
-                        .textSelection(.enabled)
-                        .multilineTextAlignment(.center)
-                    ShareLink(item: invito.joinUrl) {
+                    // Il QR d'invito (`estia://invito?...`) ha la chiave della
+                    // Casa e funziona da ovunque. Il link web porta all'indirizzo
+                    // con cui il filo ha raggiunto la Casa, che dall'app è sempre
+                    // «localhost»: resta solo per quando il QR manca.
+                    let codice = invito.qr ?? invito.joinUrl
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(Frasi.t("app_ui.invito.codice"))
+                            .font(Tema.corpo(.caption, peso: .semibold))
+                            .foregroundStyle(Tema.testoTenue)
+                        Text(codice)
+                            .font(Tema.corpo(.footnote))
+                            .foregroundStyle(Tema.testo)
+                            .textSelection(.enabled)
+                        Text(Frasi.t("app_ui.invito.come"))
+                            .font(Tema.corpo(.caption))
+                            .foregroundStyle(Tema.testoTenue)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+                    .background(Tema.superficie, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    Button {
+                        UIPasteboard.general.string = codice
+                        copiato = true
+                    } label: {
+                        Label(
+                            copiato ? Frasi.t("comune.copiato_breve") : Frasi.t("comune.copia"),
+                            systemImage: copiato ? "checkmark" : "doc.on.doc"
+                        )
+                        .font(Tema.corpo(.body, peso: .semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    ShareLink(item: Frasi.t("app_ui.invito.messaggio", ["codice": codice])) {
                         Label(Frasi.t("app_ui.invito.manda"), systemImage: "square.and.arrow.up")
                             .font(Tema.corpo(.body, peso: .semibold))
                             .padding(.horizontal, 8)
