@@ -298,6 +298,8 @@ async fn con_un_invito_si_chiede_e_si_entra_quando_dicono_di_si() {
     drop(telefono);
     let telefono = Collegamento::apri(deposito.clone()).await.unwrap();
     assert_eq!(telefono.in_attesa(), Some(casa.clone()));
+    // E chiede ancora, con la stessa app aperta, prima del sì.
+    assert!(telefono.controlla_richiesta().await.unwrap().is_none());
 
     // L'amministratore dice di sì: la Casa ammette questa chiave.
     ammessi
@@ -309,6 +311,20 @@ async fn con_un_invito_si_chiede_e_si_entra_quando_dicono_di_si() {
     assert_eq!(ingresso.casa, casa);
     assert_eq!(telefono.casa(), Some(casa));
     assert_eq!(telefono.in_attesa(), None);
+
+    // Dopo il sì, senza riaprire l'app: le domande da membro passano.
+    for _ in 0..3 {
+        let risposta = telefono
+            .chiedi(
+                "GET".into(),
+                "/api/v1/auth/me".into(),
+                HashMap::new(),
+                Vec::new(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(risposta.stato, 200);
+    }
 
     router.shutdown().await.unwrap();
 }

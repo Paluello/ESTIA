@@ -28,8 +28,15 @@ import org.estia.nucleo.Collegamento
 import org.estia.nucleo.DomandaDiEntrare
 import org.estia.nucleo.Sessioni
 
-/** La Casa ha risposto con uno stato che non è 2xx, o non ha risposto. */
-class ErroreCasa(val stato: Int?, val codice: String?) : Exception("casa: $stato $codice")
+/**
+ * La Casa ha risposto con uno stato che non è 2xx, o non ha risposto. Il
+ * `motivo` è quello che ha detto il nucleo: finisce nella Diagnostica.
+ */
+class ErroreCasa(val stato: Int?, val codice: String?, val motivo: String? = null) :
+    Exception(if (stato == null) "casa: ${motivo ?: "irraggiungibile"}" else "casa: $stato $codice")
+
+/** Una cosa andata storta, per la pagina Diagnostica: quando, dove, perché. */
+data class Inciampo(val quando: Long, val dove: String, val motivo: String)
 
 /**
  * La lente con cui si guarda ESTIA (come `modo.ts` del web): la **Casa**, che
@@ -63,6 +70,22 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
 
     /** Le conversazioni MLS, aperte la prima volta che servono. */
     private var sessioni: Sessioni? = null
+
+    /**
+     * Gli ultimi errori, i più recenti in cima: si leggono in Impostazioni →
+     * Diagnostica e si copiano, per capire da lontano che cosa non va.
+     */
+    private val _inciampi = MutableStateFlow<List<Inciampo>>(emptyList())
+    val inciampi: StateFlow<List<Inciampo>> = _inciampi.asStateFlow()
+
+    fun annota(dove: String, e: Throwable) {
+        val motivo = (e as? ErroreCasa)?.let { it.motivo ?: it.message } ?: "${e.javaClass.simpleName}: ${e.message}"
+        android.util.Log.w("estia", "$dove: $motivo")
+        _inciampi.value = (listOf(Inciampo(System.currentTimeMillis(), dove, motivo)) + _inciampi.value).take(40)
+    }
+
+    /** La chiave pubblica di questo telefono e quella della Casa, per la Diagnostica. */
+    fun chiavi(): Pair<String?, String?> = collegamento.let { it?.chiavePubblica() to it?.casa() }
     private val serraturaSessioni = Mutex()
 
     private val _fase = MutableStateFlow<Fase>(Fase.Avvio)
@@ -122,10 +145,10 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
     val primoPiano: StateFlow<Boolean> = _primoPiano.asStateFlow()
 
     /** Le novità delle conversazioni, una sola attesa lunga per tutta l'app. */
-    val ascolto = Ascolto(viewModelScope, ::sessioniPronte) { _fase.first { it == Fase.Dentro } }
+    val ascolto = Ascolto(viewModelScope, ::sessioniPronte, ::annota) { _fase.first { it == Fase.Dentro } }
 
     /** I messaggi scritti che stanno partendo, o che non sono partiti. */
-    val posta = Posta(viewModelScope, ::sessioniPronte)
+    val posta = Posta(viewModelScope, ::sessioniPronte, ::annota)
 
     /** Da `onStart` e `onStop` dell'attività. */
     fun inPrimoPiano(attivo: Boolean) {
@@ -152,6 +175,7 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
                     else -> _fase.value = Fase.Ingresso
                 }
             } catch (e: Exception) {
+                annota("avvio", e)
                 _fase.value = Fase.Guasto(e.message ?: e.javaClass.simpleName)
             }
         }
@@ -189,7 +213,9 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
     suspend fun controllaRichiesta() {
         val aperto = collegamento ?: return
         if (_fase.value != Fase.InAttesa) return
-        val ingresso = runCatching { aperto.controllaRichiesta() }.getOrNull() ?: return
+        val ingresso = runCatching { aperto.controllaRichiesta() }
+            .onFailure { annota("attesa del sì", it) }
+            .getOrNull() ?: return
         _utente.value = runCatching { json.decodeFromString(Utente.serializer(), ingresso.utente) }.getOrNull()
         _fase.value = Fase.Dentro
         aggiornaUtente()
@@ -276,14 +302,18 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            throw ErroreCasa(null, null)
+            val errore = ErroreCasa(null, null, "${e.javaClass.simpleName}: ${e.message}")
+            annota("$metodo ${percorso.substringBefore('?')}", errore)
+            throw errore
         }
         val stato = risposta.stato.toInt()
         if (stato !in 200..299) {
             val codice = runCatching {
                 json.parseToJsonElement(risposta.corpo.decodeToString()).jsonObject["code"]?.jsonPrimitive?.contentOrNull
             }.getOrNull()
-            throw ErroreCasa(stato, codice)
+            val errore = ErroreCasa(stato, codice)
+            annota("$metodo ${percorso.substringBefore('?')}", errore)
+            throw errore
         }
         return risposta.corpo
     }
@@ -296,12 +326,21 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
         sessioni ?: run {
             val aperto = collegamento ?: throw ErroreCasa(null, null)
             val deposito = cassaforte ?: throw ErroreCasa(null, null)
-            Sessioni.apri(aperto, deposito).also { sessioni = it }
+            try {
+                Sessioni.apri(aperto, deposito).also { sessioni = it }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                annota("apertura delle conversazioni", e)
+                throw e
+            }
         }
     }
 
     private suspend fun aggiornaUtente() {
-        runCatching { chiedi(Utente.serializer(), "GET", "/api/v1/auth/me") }.onSuccess { _utente.value = it }
+        runCatching { chiedi(Utente.serializer(), "GET", "/api/v1/auth/me") }
+            .onSuccess { _utente.value = it }
+            .onFailure { if (it !is ErroreCasa) annota("chi sei", it) }
         aggiornaIstanza()
     }
 

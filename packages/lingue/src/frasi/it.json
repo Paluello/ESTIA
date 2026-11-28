@@ -1534,5 +1534,7 @@
   "app_ui.invito.come": "Chi lo riceve installa ESTIA, poi inquadra il QR oppure incolla questo codice nel campo «Collegamento d'ingresso».",
   "app_ui.invito.messaggio": "Ti invito nella mia Casa su ESTIA. Installa l'app, aprila e incolla questo codice nel campo «Collegamento d'ingresso»:\n\n{codice}",
   "invito.app.titolo": "Codice d'invito per l'app",
-  "invito.app.nota": "Chi non può inquadrare il QR (per esempio perché glielo mandi in chat) copia questo codice e lo incolla nell'app ESTIA, nel campo «Collegamento d'ingresso»."
+  "invito.app.nota": "Chi non può inquadrare il QR (per esempio perché glielo mandi in chat) copia questo codice e lo incolla nell'app ESTIA, nel campo «Collegamento d'ingresso».",
+  "app_ui.diagnostica": "Diagnostica",
+  "app_ui.diagnostica.spiega": "Che cosa sa questo telefono della sua Casa, e gli ultimi errori. Se qualcosa non va, copialo e mandalo a chi ti aiuta: non contiene password né messaggi."
 }

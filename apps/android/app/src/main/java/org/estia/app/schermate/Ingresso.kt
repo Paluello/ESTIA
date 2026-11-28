@@ -241,6 +241,7 @@ fun SchermataIngresso(casa: Casa) {
 @Composable
 fun SchermataInAttesa(casa: Casa) {
     var controllo by remember { mutableStateOf(false) }
+    var dettagli by remember { mutableStateOf(false) }
     val ambito = rememberCoroutineScope()
 
     Box(
@@ -254,6 +255,7 @@ fun SchermataInAttesa(casa: Casa) {
             Modifier
                 .widthIn(max = 560.dp)
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
@@ -287,6 +289,10 @@ fun SchermataInAttesa(casa: Casa) {
             TextButton(onClick = { casa.smettiDiAspettare() }, modifier = Modifier.fillMaxWidth()) {
                 Text(Frasi.t("ingresso_app.attesa.annulla"))
             }
+            TextButton(onClick = { dettagli = !dettagli }, modifier = Modifier.fillMaxWidth()) {
+                Text(Frasi.t("app_ui.diagnostica"))
+            }
+            if (dettagli) ContenutoDiagnostica(casa)
         }
     }
 }

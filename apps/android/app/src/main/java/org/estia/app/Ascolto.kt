@@ -43,6 +43,7 @@ data class Cambiamenti(val conversazioni: Set<String>, val tutte: Boolean)
 class Ascolto(
     private val ambito: CoroutineScope,
     private val sessioni: suspend () -> Sessioni,
+    private val annota: (String, Throwable) -> Unit,
     private val dentro: suspend () -> Unit,
 ) {
     private val _cambiamenti = MutableSharedFlow<Cambiamenti>(
@@ -89,6 +90,7 @@ class Ascolto(
                 throw e
             } catch (e: ErroreNucleo.Casa) {
                 if (e.message?.startsWith("casa 404") != true) {
+                    annota("attesa delle novità", e)
                     _collegato.value = false
                     delay(pausa)
                     pausa = (pausa * 2).coerceAtMost(PAUSA_MASSIMA)
@@ -107,8 +109,10 @@ class Ascolto(
             } catch (e: ErroreNucleo.DispositivoInAttesa) {
                 // Non è la rete: il sì arriva da un altro dispositivo, e lo
                 // dicono le schermate. Si riprova con calma.
+                annota("attesa delle novità", e)
                 delay(10_000)
             } catch (e: Exception) {
+                annota("attesa delle novità", e)
                 _collegato.value = false
                 delay(pausa)
                 pausa = (pausa * 2).coerceAtMost(PAUSA_MASSIMA)
@@ -144,7 +148,11 @@ data class InUscita(
  * scritta, e non si perde se si chiude la conversazione. Ciò che non parte
  * resta, segnato, finché chi l'ha scritto non lo riprova o lo scarta.
  */
-class Posta(private val ambito: CoroutineScope, private val sessioni: suspend () -> Sessioni) {
+class Posta(
+    private val ambito: CoroutineScope,
+    private val sessioni: suspend () -> Sessioni,
+    private val annota: (String, Throwable) -> Unit,
+) {
     private val _inUscita = MutableStateFlow<List<InUscita>>(emptyList())
     val inUscita: StateFlow<List<InUscita>> = _inUscita.asStateFlow()
 
@@ -197,6 +205,7 @@ class Posta(private val ambito: CoroutineScope, private val sessioni: suspend ()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            annota("invio di un messaggio", e)
             _inUscita.update { elenco -> elenco.map { if (it.id == id) it.copy(fallito = true) else it } }
         }
     }

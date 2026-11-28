@@ -122,6 +122,7 @@ fun Messaggi(casa: Casa, modifier: Modifier = Modifier, onAperta: (Boolean) -> U
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            casa.annota("elenco dei messaggi", e)
             StatoElenco.Errore
         }
     }

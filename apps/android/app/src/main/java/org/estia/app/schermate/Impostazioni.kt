@@ -132,6 +132,7 @@ fun Impostazioni(
     val utente by casa.utente.collectAsState()
     val istanza by casa.istanza.collectAsState()
     val inAlto by casa.inAlto.collectAsState()
+    val inciampi by casa.inciampi.collectAsState()
     var chiediConferma by remember { mutableStateOf(false) }
     var avviso by remember { mutableStateOf<String?>(null) }
     // Gli altri dispositivi che aspettano un sì, e se questo lo aspetta ancora.
@@ -228,6 +229,14 @@ fun Impostazioni(
                 MaterialTheme.colorScheme.onSurfaceVariant,
                 onClick = { onPagina(Pagine.NAVIGAZIONE) },
                 valore = Frasi.t(if (inAlto == "cerca") "nav.cerca" else "nav.notifiche"),
+            )
+            Divisore()
+            RigaImpostazione(
+                Frasi.t("app_ui.diagnostica"),
+                Icons.Filled.Build,
+                MaterialTheme.colorScheme.onSurfaceVariant,
+                onClick = { onPagina(Pagine.DIAGNOSTICA) },
+                valore = if (inciampi.isEmpty()) null else inciampi.size.toString(),
             )
         }
 

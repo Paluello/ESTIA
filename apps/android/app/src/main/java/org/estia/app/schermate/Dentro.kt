@@ -325,6 +325,7 @@ fun Dentro(casa: Casa) {
                     tappa == Pagine.RICHIESTE -> SchermataRichieste(casa, persone, onIndietro = ::indietro, modifier = pieno)
                     tappa == Pagine.INVITO -> SchermataInvito(casa, onIndietro = ::indietro, modifier = pieno)
                     tappa == Pagine.NAVIGAZIONE -> SchermataNavigazione(casa, onIndietro = ::indietro, modifier = pieno)
+                    tappa == Pagine.DIAGNOSTICA -> SchermataDiagnostica(casa, onIndietro = ::indietro, modifier = pieno)
                     tappa == Pagine.DISPOSITIVI -> ElencoDispositivi(casa, onIndietro = ::indietro, onCambiato = {}, modifier = pieno)
                     tappa == Pagine.DAL_PANNELLO_RETE -> PaginaDalPannello(Frasi.t("app_ui.rete_estia"), ::indietro, pieno)
                     tappa == Pagine.DAL_PANNELLO_BACKUP -> PaginaDalPannello(Frasi.t("app_ui.backup"), ::indietro, pieno)

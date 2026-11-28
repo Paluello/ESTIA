@@ -1534,5 +1534,7 @@
   "app_ui.invito.come": "Whoever gets it installs ESTIA, then scans the QR code or pastes this code into the “Join link” field.",
   "app_ui.invito.messaggio": "I'm inviting you to my Home on ESTIA. Install the app, open it and paste this code into the “Join link” field:\n\n{codice}",
   "invito.app.titolo": "Invite code for the app",
-  "invito.app.nota": "Anyone who can't scan the QR code (say, because you send it in a chat) copies this code and pastes it into the ESTIA app, in the “Join link” field."
+  "invito.app.nota": "Anyone who can't scan the QR code (say, because you send it in a chat) copies this code and pastes it into the ESTIA app, in the “Join link” field.",
+  "app_ui.diagnostica": "Diagnostics",
+  "app_ui.diagnostica.spiega": "What this phone knows about its home, and the latest errors. If something's wrong, copy it and send it to whoever is helping you: it has no passwords or messages in it."
 }

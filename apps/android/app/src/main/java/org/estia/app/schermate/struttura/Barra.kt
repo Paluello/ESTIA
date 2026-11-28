@@ -179,6 +179,7 @@ object Pagine {
     const val CASA = "casa"
     const val INVITO = "invito"
     const val NAVIGAZIONE = "navigazione"
+    const val DIAGNOSTICA = "diagnostica"
     const val DISPOSITIVI = "dispositivi"
     const val RICHIESTE = "richieste"
     const val PRESENZA = "presenza"
