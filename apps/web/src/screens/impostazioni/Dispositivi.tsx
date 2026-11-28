@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { api } from "../../api.js";
+import { AggiungiDispositivo } from "../../components/AggiungiDispositivo.js";
 import { useAvvisi } from "../../avvisi.js";
 import { t, useT } from "../../lingua.js";
 import { useSignedIn } from "../../state.js";
@@ -73,6 +74,8 @@ export function Dispositivi(): React.ReactElement {
 
   return (
     <Sezione chiave="dispositivi" scopo={t("dispositivi.scopo")}>
+      <AggiungiDispositivo />
+
       <div className="card card--flush">
         <h2 className="gruppo">{t("dispositivi.da_dove")}</h2>
         {sessioni.length === 0 && <p className="empty-inline">{t("dispositivi.nessuno")}</p>}

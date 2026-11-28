@@ -190,9 +190,14 @@ export function Profilo(): React.ReactElement {
     switch (chi.relazione) {
       case "sei_tu":
         return (
-          <Link className="btn btn--secondary" to="/modifica-profilo">
-            {t("profilo.modifica")}
-          </Link>
+          <div className="cluster">
+            <Link className="btn btn--secondary" to="/modifica-profilo">
+              {t("profilo.modifica")}
+            </Link>
+            <Link className="btn btn--secondary" to="/impostazioni/dispositivi">
+              {t("aggiungi_dispositivo.titolo")}
+            </Link>
+          </div>
         );
       case "seguito":
         if (remoto && chi.leggibile === false) {

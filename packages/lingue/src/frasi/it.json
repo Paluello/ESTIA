@@ -1417,5 +1417,21 @@
   "app_dispositivi.revocato": "Revocato: non legge più le tue conversazioni.",
   "app_dispositivi.revoca.errore": "Il dispositivo non è stato revocato. Riprova.",
   "app_dispositivi.lavoro.approvo": "Lo faccio entrare nelle conversazioni…",
-  "app_dispositivi.lavoro.revoco": "Lo tolgo dalle conversazioni…"
+  "app_dispositivi.lavoro.revoco": "Lo tolgo dalle conversazioni…",
+  "aggiungi_dispositivo.titolo": "Aggiungi un dispositivo",
+  "aggiungi_dispositivo.spiegazione": "Per entrare dal telefono o da un altro computer con l'app ESTIA. Il dispositivo nuovo diventa tuo: niente nome utente né password da scrivere.",
+  "aggiungi_dispositivo.mostra": "Mostra il codice QR",
+  "aggiungi_dispositivo.preparo": "Preparo il codice…",
+  "aggiungi_dispositivo.qr": "Il codice QR per collegare un dispositivo nuovo",
+  "aggiungi_dispositivo.passo1": "Apri l'app ESTIA sul dispositivo nuovo.",
+  "aggiungi_dispositivo.passo2": "Inquadra questo codice con la fotocamera del telefono, oppure incolla nell'app il collegamento qui sotto.",
+  "aggiungi_dispositivo.passo3": "Per leggere le chat, il dispositivo nuovo ti chiederà un sì da qui: lo trovi in Impostazioni → Chat.",
+  "aggiungi_dispositivo.scade": "Vale ancora {tempo}, una volta sola.",
+  "aggiungi_dispositivo.link": "Collegamento d'ingresso",
+  "aggiungi_dispositivo.avviso": "Chi ha questo collegamento entra come te: mandalo solo a te stesso, e non lasciarlo in giro.",
+  "aggiungi_dispositivo.chiudi": "Annulla il codice",
+  "aggiungi_dispositivo.errore": "Non riesco a preparare il codice. Riprova fra poco.",
+  "aggiungi_dispositivo.rete_spenta": "Per collegare un'app serve la rete di ESTIA accesa su questa Casa: è quella che fa arrivare il telefono fin qui anche da fuori casa.",
+  "aggiungi_dispositivo.accendi_rete": "Accendi la rete",
+  "aggiungi_dispositivo.scorciatoia": "Collega il telefono o un altro computer"
 }
