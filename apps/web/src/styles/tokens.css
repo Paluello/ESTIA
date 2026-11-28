@@ -1,60 +1,319 @@
 /*
- * I token: i valori che tutto il resto usa e nessun componente reinventa.
+ * ESTIA — token proposti («la casa con la luce accesa»).
  *
- * Due regole li governano.
+ * Sostituisce apps/web/src/styles/tokens.css. I NOMI DI OGGI RESTANO TUTTI:
+ * ogni variabile che components.css, layout.css e base.css leggono è ancora
+ * qui, con lo stesso ruolo. Cambiano i valori; si aggiungono token nuovi; tre
+ * token che il CSS usava senza che esistessero (--radius-xs, --radius-pill,
+ * --motion-slow) adesso sono dichiarati. La mappa completa è in
+ * note-implementazione.md.
  *
- * **I nomi dicono il ruolo, non il colore.** `--accent` resta `--accent` il
- * giorno che smette di essere terracotta; `--arancione` andrebbe rinominato in
- * quaranta file.
+ * Le due regole di oggi valgono ancora: i nomi dicono il ruolo e non il
+ * colore, e il contrasto è misurato. Questo file è generato da uno script che
+ * calcola ogni coppia e si ferma se una scende sotto soglia (4.5:1 testo,
+ * 3:1 bordi dei controlli, anelli di fuoco e grafiche: WCAG 2.1 AA, 1.4.3 e
+ * 1.4.11). I rapporti misurati:
  *
- * **Il contrasto è verificato, non stimato.** Ogni coppia che porta testo ha
- * accanto il suo rapporto misurato: WCAG 2.1 AA chiede 4.5:1 per il testo
- * normale e 3:1 per i bordi dei controlli e le grafiche significative (1.4.11).
- * Dove il margine è stretto esiste una variante apposta — è il motivo per cui
- * `--accent-text` è separato da `--accent`: l'accento pieno su sfondo dà 4.54:1,
- * che passa e non avanza niente.
+ * Tema chiaro
+ *   text                 su bg               15.23:1  (soglia 4.5)
+ *   text                 su surface-2        13.97:1  (soglia 4.5)
+ *   text                 su accent-bg        13.87:1  (soglia 4.5)
+ *   text                 su accent-rete-bg   13.50:1  (soglia 4.5)
+ *   text-soft            su bg                6.19:1  (soglia 4.5)
+ *   text-soft            su surface           6.46:1  (soglia 4.5)
+ *   text-soft            su surface-2         5.68:1  (soglia 4.5)
+ *   text-soft            su surface-3         5.04:1  (soglia 4.5)
+ *   border-strong        su surface           4.54:1  (soglia 3)
+ *   border-strong        su bg                4.35:1  (soglia 3)
+ *   border-strong        su surface-2         3.99:1  (soglia 3)
+ *   on-accent            su accent            9.06:1  (soglia 4.5)
+ *   accent-text          su bg                6.63:1  (soglia 4.5)
+ *   accent-text          su surface           6.92:1  (soglia 4.5)
+ *   accent-text          su accent-bg         6.03:1  (soglia 4.5)
+ *   accent-text          su surface-2         6.08:1  (soglia 4.5)
+ *   accent-strong        su bg                4.62:1  (soglia 3)
+ *   accent-strong        su surface           4.82:1  (soglia 3)
+ *   accent-strong        su accent-bg         4.21:1  (soglia 3)
+ *   on-accent-rete       su accent-rete       6.45:1  (soglia 4.5)
+ *   accent-rete-text     su bg                7.84:1  (soglia 4.5)
+ *   accent-rete-text     su accent-rete-bg    6.95:1  (soglia 4.5)
+ *   accent-rete-text     su surface-2         7.19:1  (soglia 4.5)
+ *   accent-rete-strong   su bg                6.18:1  (soglia 3)
+ *   accent-rete-strong   su accent-rete-bg    5.47:1  (soglia 3)
+ *   danger               su bg                6.46:1  (soglia 4.5)
+ *   danger               su surface           6.75:1  (soglia 4.5)
+ *   danger               su danger-bg         5.79:1  (soglia 4.5)
+ *   ok                   su bg                6.08:1  (soglia 4.5)
+ *   ok                   su surface           6.35:1  (soglia 4.5)
+ *   ok                   su ok-bg             5.45:1  (soglia 4.5)
+ *   like                 su bg                4.94:1  (soglia 3)
+ *   like                 su surface           5.16:1  (soglia 3)
+ *   focus                su bg                6.63:1  (soglia 3)
+ *   focus                su surface           6.92:1  (soglia 3)
+ *   chrome-text          su chrome           10.72:1  (soglia 4.5)
+ *   chrome-soft          su chrome            6.77:1  (soglia 4.5)
+ *   chrome-text          su chrome-rete      10.69:1  (soglia 4.5)
+ *   chrome-soft          su chrome-rete       6.75:1  (soglia 4.5)
+ *   avatar-1-text        su avatar-1-bg       6.56:1  (soglia 4.5)
+ *   avatar-2-text        su avatar-2-bg       7.71:1  (soglia 4.5)
+ *   avatar-3-text        su avatar-3-bg       7.37:1  (soglia 4.5)
+ *   avatar-4-text        su avatar-4-bg       6.81:1  (soglia 4.5)
+ *   avatar-5-text        su avatar-5-bg       7.38:1  (soglia 4.5)
+ *   avatar-6-text        su avatar-6-bg       6.54:1  (soglia 4.5)
+ *
+ * Tema scuro
+ *   text                 su bg               15.80:1  (soglia 4.5)
+ *   text                 su surface-2        12.87:1  (soglia 4.5)
+ *   text                 su accent-bg        12.48:1  (soglia 4.5)
+ *   text                 su accent-rete-bg   13.61:1  (soglia 4.5)
+ *   text-soft            su bg                8.04:1  (soglia 4.5)
+ *   text-soft            su surface           7.45:1  (soglia 4.5)
+ *   text-soft            su surface-2         6.55:1  (soglia 4.5)
+ *   text-soft            su surface-3         5.41:1  (soglia 4.5)
+ *   border-strong        su surface           5.27:1  (soglia 3)
+ *   border-strong        su bg                5.69:1  (soglia 3)
+ *   border-strong        su surface-2         4.63:1  (soglia 3)
+ *   on-accent            su accent            9.93:1  (soglia 4.5)
+ *   accent-text          su bg               10.08:1  (soglia 4.5)
+ *   accent-text          su surface           9.33:1  (soglia 4.5)
+ *   accent-text          su accent-bg         7.96:1  (soglia 4.5)
+ *   accent-text          su surface-2         8.21:1  (soglia 4.5)
+ *   accent-strong        su bg               10.08:1  (soglia 3)
+ *   accent-strong        su surface           9.33:1  (soglia 3)
+ *   accent-strong        su accent-bg         7.96:1  (soglia 3)
+ *   on-accent-rete       su accent-rete       8.18:1  (soglia 4.5)
+ *   accent-rete-text     su bg                8.36:1  (soglia 4.5)
+ *   accent-rete-text     su accent-rete-bg    7.20:1  (soglia 4.5)
+ *   accent-rete-text     su surface-2         6.81:1  (soglia 4.5)
+ *   accent-rete-strong   su bg                8.36:1  (soglia 3)
+ *   accent-rete-strong   su accent-rete-bg    7.20:1  (soglia 3)
+ *   danger               su bg                7.41:1  (soglia 4.5)
+ *   danger               su surface           6.87:1  (soglia 4.5)
+ *   danger               su danger-bg         7.06:1  (soglia 4.5)
+ *   ok                   su bg                9.21:1  (soglia 4.5)
+ *   ok                   su surface           8.53:1  (soglia 4.5)
+ *   ok                   su ok-bg             8.24:1  (soglia 4.5)
+ *   like                 su bg                7.07:1  (soglia 3)
+ *   like                 su surface           6.55:1  (soglia 3)
+ *   focus                su bg               10.08:1  (soglia 3)
+ *   focus                su surface           9.33:1  (soglia 3)
+ *   chrome-text          su chrome           16.58:1  (soglia 4.5)
+ *   chrome-soft          su chrome            8.44:1  (soglia 4.5)
+ *   chrome-text          su chrome-rete      16.21:1  (soglia 4.5)
+ *   chrome-soft          su chrome-rete       8.25:1  (soglia 4.5)
+ *   avatar-1-text        su avatar-1-bg       8.05:1  (soglia 4.5)
+ *   avatar-2-text        su avatar-2-bg       7.64:1  (soglia 4.5)
+ *   avatar-3-text        su avatar-3-bg       7.14:1  (soglia 4.5)
+ *   avatar-4-text        su avatar-4-bg       7.26:1  (soglia 4.5)
+ *   avatar-5-text        su avatar-5-bg       7.07:1  (soglia 4.5)
+ *   avatar-6-text        su avatar-6-bg       8.26:1  (soglia 4.5)
+ *
+ * Tre cose da sapere prima di usarlo.
+ *
+ * 1. L'accento Casa è CHIARO (ocra): come fondo vuole testo scuro
+ *    (--on-accent), e NON regge come primo piano su fondo chiaro (1.9:1).
+ *    Dove oggi `var(--accent)` colora un bordo, un'icona o una barra laterale
+ *    serve `--accent-strong`. L'elenco delle righe è nelle note.
+ * 2. `--accent-strong` è nuovo: l'accento quando è un segno e non un fondo.
+ * 3. `--chrome*` è nuovo: la superficie scura di navigazione (colonna del PC).
+ *    Sopra si scrive con --chrome-text e --chrome-soft, mai con --text.
  */
 
+/* ============================ Colore: di giorno ============================ */
 :root {
   color-scheme: light dark;
-
-  /* ---- Colore: superfici ----
-     Neutri puri: bianco e grigi, senza cast caldo. */
-  --bg: #ffffff;
+  --bg: #fbfaf6;
   --surface: #ffffff;
-  --surface-2: #f4f4f4;
-  --surface-3: #e8e8e8;
+  --surface-2: #f3f0e8;
+  --surface-3: #e7e3d8;
+  --border: #e4e0d4;
+  --border-strong: #7a766a;
+  --text: #1b2420;
+  --text-soft: #59605b;
+  --accent: #edb03a;
+  --accent-strong: #9a6800;
+  --accent-text: #7a5200;
+  --accent-bg: #fbefcb;
+  --on-accent: #221803;
+  --accent-rete: #2f6480;
+  --accent-rete-strong: #2f6480;
+  --accent-rete-text: #24546d;
+  --accent-rete-bg: #e4eef3;
+  --on-accent-rete: #ffffff;
+  --danger: #a6322a;
+  --danger-bg: #fbeae7;
+  --ok: #2a6b4c;
+  --ok-bg: #e3f1e8;
+  --like: #c2402f;
+  --focus: #7a5200;
+  --chrome: #1f3a30;
+  --chrome-rete: #1d3848;
+  --chrome-text: #eef0ea;
+  --chrome-soft: #b4c4bb;
+  --avatar-1-bg: #f6e3b4;
+  --avatar-1-text: #6b4700;
+  --avatar-2-bg: #d5e6da;
+  --avatar-2-text: #1f4a39;
+  --avatar-3-bg: #d7e5ee;
+  --avatar-3-text: #204a62;
+  --avatar-4-bg: #f3d9cf;
+  --avatar-4-text: #7d2f1e;
+  --avatar-5-bg: #e4ddf0;
+  --avatar-5-text: #4a3a75;
+  --avatar-6-bg: #e3e6c8;
+  --avatar-6-text: #4a5216;
+  --shadow-1: 0 1px 2px rgb(40 32 12 / 8%);
+  --shadow-2: 0 2px 6px rgb(40 32 12 / 8%), 0 18px 40px rgb(40 32 12 / 12%);
+  --scrim: rgb(27 36 32 / 45%);
+}
 
-  /* Il bordo tenue separa, quello forte identifica un controllo: 1.4.11 chiede
-     3:1 al confine di un campo, e --border da solo non ci arriva. */
-  --border: #e5e5e5;
-  --border-strong: #757575; /* 4.6:1 su --surface */
+/* ============================ Colore: di sera ============================ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111715;
+    --surface: #171f1c;
+    --surface-2: #202a26;
+    --surface-3: #2c3833;
+    --border: #2a3531;
+    --border-strong: #87938c;
+    --text: #eef0ea;
+    --text-soft: #a5afa9;
+    --accent: #f0b84a;
+    --accent-strong: #f0b84a;
+    --accent-text: #f0b84a;
+    --accent-bg: #33290f;
+    --on-accent: #1f1603;
+    --accent-rete: #7db8d4;
+    --accent-rete-strong: #7db8d4;
+    --accent-rete-text: #7db8d4;
+    --accent-rete-bg: #12262f;
+    --on-accent-rete: #0b1a21;
+    --danger: #ee8a7f;
+    --danger-bg: #2a1512;
+    --ok: #84c7a0;
+    --ok-bg: #12241a;
+    --like: #f0836f;
+    --focus: #f0b84a;
+    --chrome: #0c110f;
+    --chrome-rete: #0a141a;
+    --chrome-text: #eef0ea;
+    --chrome-soft: #a5afa9;
+    --avatar-1-bg: #3b2e0e;
+    --avatar-1-text: #ebc56e;
+    --avatar-2-bg: #173326;
+    --avatar-2-text: #93cfab;
+    --avatar-3-bg: #162f3d;
+    --avatar-3-text: #8fc0de;
+    --avatar-4-bg: #3c1d15;
+    --avatar-4-text: #eba18d;
+    --avatar-5-bg: #2a2240;
+    --avatar-5-text: #bba9e4;
+    --avatar-6-bg: #2b3010;
+    --avatar-6-text: #c6cf85;
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 40%);
+    --shadow-2: 0 2px 6px rgb(0 0 0 / 40%), 0 18px 40px rgb(0 0 0 / 45%);
+    --scrim: rgb(0 0 0 / 60%);
+  }
+}
 
-  /* ---- Colore: testo ---- */
-  --text: #0a0a0a; /* 19.3:1 su --bg */
-  --text-soft: #5c5c5c; /* 7.0:1 su --bg */
+/* Forzatura dal menù Aspetto: vince sul prefers-color-scheme. */
+[data-aspetto="chiaro"] {
+  color-scheme: light;
+  --bg: #fbfaf6;
+  --surface: #ffffff;
+  --surface-2: #f3f0e8;
+  --surface-3: #e7e3d8;
+  --border: #e4e0d4;
+  --border-strong: #7a766a;
+  --text: #1b2420;
+  --text-soft: #59605b;
+  --accent: #edb03a;
+  --accent-strong: #9a6800;
+  --accent-text: #7a5200;
+  --accent-bg: #fbefcb;
+  --on-accent: #221803;
+  --accent-rete: #2f6480;
+  --accent-rete-strong: #2f6480;
+  --accent-rete-text: #24546d;
+  --accent-rete-bg: #e4eef3;
+  --on-accent-rete: #ffffff;
+  --danger: #a6322a;
+  --danger-bg: #fbeae7;
+  --ok: #2a6b4c;
+  --ok-bg: #e3f1e8;
+  --like: #c2402f;
+  --focus: #7a5200;
+  --chrome: #1f3a30;
+  --chrome-rete: #1d3848;
+  --chrome-text: #eef0ea;
+  --chrome-soft: #b4c4bb;
+  --avatar-1-bg: #f6e3b4;
+  --avatar-1-text: #6b4700;
+  --avatar-2-bg: #d5e6da;
+  --avatar-2-text: #1f4a39;
+  --avatar-3-bg: #d7e5ee;
+  --avatar-3-text: #204a62;
+  --avatar-4-bg: #f3d9cf;
+  --avatar-4-text: #7d2f1e;
+  --avatar-5-bg: #e4ddf0;
+  --avatar-5-text: #4a3a75;
+  --avatar-6-bg: #e3e6c8;
+  --avatar-6-text: #4a5216;
+  --shadow-1: 0 1px 2px rgb(40 32 12 / 8%);
+  --shadow-2: 0 2px 6px rgb(40 32 12 / 8%), 0 18px 40px rgb(40 32 12 / 12%);
+  --scrim: rgb(27 36 32 / 45%);
+}
 
-  /* ---- Colore: accento della modalità Istanza ---- */
-  --accent: #b4552d; /* fondo dei pulsanti */
-  --accent-text: #97441f; /* 6.1:1 su --bg — per link e testo */
-  --accent-bg: #f6e7df;
-  --on-accent: #ffffff; /* 4.9:1 su --accent */
+[data-aspetto="scuro"] {
+  color-scheme: dark;
+  --bg: #111715;
+  --surface: #171f1c;
+  --surface-2: #202a26;
+  --surface-3: #2c3833;
+  --border: #2a3531;
+  --border-strong: #87938c;
+  --text: #eef0ea;
+  --text-soft: #a5afa9;
+  --accent: #f0b84a;
+  --accent-strong: #f0b84a;
+  --accent-text: #f0b84a;
+  --accent-bg: #33290f;
+  --on-accent: #1f1603;
+  --accent-rete: #7db8d4;
+  --accent-rete-strong: #7db8d4;
+  --accent-rete-text: #7db8d4;
+  --accent-rete-bg: #12262f;
+  --on-accent-rete: #0b1a21;
+  --danger: #ee8a7f;
+  --danger-bg: #2a1512;
+  --ok: #84c7a0;
+  --ok-bg: #12241a;
+  --like: #f0836f;
+  --focus: #f0b84a;
+  --chrome: #0c110f;
+  --chrome-rete: #0a141a;
+  --chrome-text: #eef0ea;
+  --chrome-soft: #a5afa9;
+  --avatar-1-bg: #3b2e0e;
+  --avatar-1-text: #ebc56e;
+  --avatar-2-bg: #173326;
+  --avatar-2-text: #93cfab;
+  --avatar-3-bg: #162f3d;
+  --avatar-3-text: #8fc0de;
+  --avatar-4-bg: #3c1d15;
+  --avatar-4-text: #eba18d;
+  --avatar-5-bg: #2a2240;
+  --avatar-5-text: #bba9e4;
+  --avatar-6-bg: #2b3010;
+  --avatar-6-text: #c6cf85;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 40%);
+  --shadow-2: 0 2px 6px rgb(0 0 0 / 40%), 0 18px 40px rgb(0 0 0 / 45%);
+  --scrim: rgb(0 0 0 / 60%);
+}
 
-  /* ---- Colore: accento della modalità Rete ----
-     Freddo di proposito: la lente si riconosce prima di leggerla. */
-  --accent-rete: #2b6b7a;
-  --accent-rete-text: #1d5563; /* 7.6:1 su --bg */
-  --accent-rete-bg: #e6f0f2;
-  --on-accent-rete: #ffffff; /* 6.0:1 su --accent-rete */
-
-  /* ---- Colore: stati ---- */
-  --danger: #a3352c; /* 6.3:1 su --bg */
-  --danger-bg: #fbeae8;
-  --ok: #2f6f4f; /* 5.5:1 su --bg */
-  --ok-bg: #e6f1eb;
-  --focus: #97441f;
-
-  /* ---- Spazio: base 4 ---- */
+/* ============================ Tutto ciò che non è colore ============================ */
+:root {
+  /* ---- Spazio: base 4, invariato ---- */
   --s-1: 0.25rem;
   --s-2: 0.5rem;
   --s-3: 0.75rem;
@@ -66,8 +325,23 @@
   --s-12: 3rem;
   --s-16: 4rem;
 
-  /* ---- Tipografia ---- */
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Nuovi, semantici: si usano al posto del numero dove il ruolo è questo. */
+  --gutter: var(--s-5); /* margine di pagina sul telefono: 20px */
+  --gutter-wide: 1.75rem; /* margine di colonna dal punto di rottura 600 in su: 28px */
+  --touch: 2.75rem; /* 44px: il bersaglio minimo. In rem: cresce col testo */
+
+  /* Le aree sicure, con il ripiego a zero per i browser senza tacca.
+     Valgono solo se index.html dichiara viewport-fit=cover (lo fa già). */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  /* ---- Tipografia ----
+     Due famiglie, impacchettate nell'app (woff2 variabili, OFL): nessuna
+     richiesta esce dall'istanza. Lo stack di sistema resta come ripiego. */
+  --font: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Besley", Georgia, "Times New Roman", serif; /* nuovo: titoli e nomi delle Case */
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --t-xs: 0.75rem;
   --t-sm: 0.8125rem;
@@ -78,28 +352,33 @@
   --t-2xl: 1.75rem;
   --t-3xl: 2.125rem;
   --leading: 1.5;
-  --leading-tight: 1.2;
+  --leading-snug: 1.4; /* nuovo: bolle di chat, righe di elenco */
+  --leading-tight: 1.15; /* era 1.2: Besley regge un'interlinea più stretta */
+  --weight-regular: 400; /* nuovi: tre pesi al posto dei cinque di oggi */
+  --weight-medium: 600;
+  --weight-bold: 700;
+  --tracking-display: -0.012em; /* nuovo: solo sui titoli in --font-display */
 
-  /* ---- Forma ---- */
-  /* Nessuna curvatura sopra gli 8px per ciò che ha angoli: è il cap di card,
-     bottoni, campi, superfici premute. Fa eccezione solo la lente, che resta
-     una pillola con --radius-full come i cerchi veri: facce, punti, badge. */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 8px;
+  /* ---- Forma ----
+     Il raggio dice che cos'è una cosa: etichette 8, controlli 14, schede e
+     bolle 20, fogli 28. Le persone sono cerchi, le Case quadrati smussati. */
+  --radius-xs: 6px; /* ora esiste: l'angolo «di coda» della bolla */
+  --radius-sm: 8px; /* era 6 */
+  --radius-md: 14px; /* era 8 */
+  --radius-lg: 20px; /* era 8 */
+  --radius-xl: 28px; /* nuovo: fogli dal basso, QR */
   --radius-full: 999px;
-  --radius-control: 8px;
+  --radius-pill: var(--radius-full); /* ora esiste: alias, così il CSS di oggi funziona */
+  --radius-control: 14px; /* era 8 */
+  --radius-casa: 24%; /* nuovo: la piastrella di una Casa, a ogni misura */
 
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 6%);
-  --shadow-2: 0 1px 2px rgb(0 0 0 / 6%), 0 8px 24px rgb(0 0 0 / 8%);
-
-  /* ---- Movimento ----
-     Azzerato più in basso sotto prefers-reduced-motion. */
+  /* ---- Movimento ---- */
   --motion-fast: 120ms;
-  --motion: 200ms;
-  --ease: cubic-bezier(0.2, 0, 0.2, 1);
+  --motion: 220ms; /* era 200 */
+  --motion-slow: 1400ms; /* ora esiste: la pulsazione d'attesa */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
 
-  /* ---- Livelli ---- */
+  /* ---- Livelli: invariati ---- */
   --z-nav: 20;
   --z-sticky: 30;
   --z-fab: 40;
@@ -108,351 +387,335 @@
   /* ---- Misure di layout ---- */
   --col-feed: 600px;
   --col-detail: 680px;
-  --sidebar: 240px;
-  --rail: 56px;
-  --tabbar: 56px;
-  /* La barra alta è alta quanto il suo pezzo più alto — il segmented, 54px —
-     più il padding verticale (2 × --s-2). Dichiararla più bassa del vero
-     faceva partire il contenuto sotto la barra, incollato al bordo. */
-  --topbar: 70px;
-
-  /* L'altezza di una riga di menù o di elenco: la misura unica con cui una
-     voce si riconosce uguale nella sidebar, nelle impostazioni e nei menù.
-     Cambia qui, cambia ovunque. */
+  --sidebar: 252px; /* era 240 */
+  --rail: 64px; /* era 56: un bersaglio da 44 più 10 di margine per lato */
+  --aside: 340px; /* nuovo: la colonna di contesto, da 1200px in su */
+  --tabbar: 64px; /* era 56: icona in pillola da 30 più etichetta */
+  --topbar: 70px; /* invariato finché la lente non viene ridisegnata (PR 4) */
   --menu-row: 52px;
-
-  /* La voce di navigazione (sidebar) è più stretta di una riga di contenuto:
-     porta solo icona ed etichetta, non ha note da leggere. */
-  --nav-item: 40px;
-
-  /* Il punto di rottura: 600 (sidebar desktop). */
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #000000;
-    --surface: #0a0a0a;
-    --surface-2: #171717;
-    --surface-3: #262626;
-
-    --border: #2a2a2a;
-    --border-strong: #8a8a8a; /* 5.9:1 su --surface */
-
-    --text: #f5f5f5; /* 18.9:1 su --bg */
-    --text-soft: #a3a3a3; /* 8.6:1 su --bg */
-
-    --accent: #e0844f;
-    --accent-text: #e0844f; /* 7.0:1 su --bg: qui non serve una variante */
-    --accent-bg: #2a1a12;
-    /* Su un accento chiaro il testo bianco crolla a 2.8:1. Va scuro. */
-    --on-accent: #0a0a0a; /* 8.0:1 su --accent */
-
-    --accent-rete: #5fb3c9;
-    --accent-rete-text: #5fb3c9; /* 8.0:1 su --bg */
-    --accent-rete-bg: #0c181c;
-    --on-accent-rete: #0a0a0a; /* 9.0:1 su --accent-rete */
-
-    --danger: #e08278;
-    --danger-bg: #1f1210;
-    --ok: #7fc09a;
-    --ok-bg: #0e1812;
-    --focus: #e0844f;
-
-    --shadow-1: 0 1px 2px rgb(0 0 0 / 30%);
-    --shadow-2: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 25%);
-  }
-}
-
-/* Forzatura dal menù Aspetto: vince sul prefers-color-scheme. */
-[data-aspetto="chiaro"] {
-  color-scheme: light;
-  --bg: #ffffff;
-  --surface: #ffffff;
-  --surface-2: #f4f4f4;
-  --surface-3: #e8e8e8;
-  --border: #e5e5e5;
-  --border-strong: #757575;
-  --text: #0a0a0a;
-  --text-soft: #5c5c5c;
-  --accent: #b4552d;
-  --accent-text: #97441f;
-  --accent-bg: #f6e7df;
-  --on-accent: #ffffff;
-  --accent-rete: #2b6b7a;
-  --accent-rete-text: #1d5563;
-  --accent-rete-bg: #e6f0f2;
-  --on-accent-rete: #ffffff;
-  --danger: #a3352c;
-  --danger-bg: #fbeae8;
-  --ok: #2f6f4f;
-  --ok-bg: #e6f1eb;
-  --focus: #97441f;
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 6%);
-  --shadow-2: 0 1px 2px rgb(0 0 0 / 6%), 0 8px 24px rgb(0 0 0 / 8%);
-}
-
-[data-aspetto="scuro"] {
-  color-scheme: dark;
-  --bg: #000000;
-  --surface: #0a0a0a;
-  --surface-2: #171717;
-  --surface-3: #262626;
-  --border: #2a2a2a;
-  --border-strong: #8a8a8a;
-  --text: #f5f5f5;
-  --text-soft: #a3a3a3;
-  --accent: #e0844f;
-  --accent-text: #e0844f;
-  --accent-bg: #2a1a12;
-  --on-accent: #0a0a0a;
-  --accent-rete: #5fb3c9;
-  --accent-rete-text: #5fb3c9;
-  --accent-rete-bg: #0c181c;
-  --on-accent-rete: #0a0a0a;
-  --danger: #e08278;
-  --danger-bg: #1f1210;
-  --ok: #7fc09a;
-  --ok-bg: #0e1812;
-  --focus: #e0844f;
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 30%);
-  --shadow-2: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 25%);
+  --nav-item: 46px; /* era 40, sotto i 44 */
+  --list-row: 76px; /* nuovo: riga di elenco con avatar (chat, notifiche) */
 }
 
 /*
- * Preferenze personali (ADR 0024): contrasto e palette sulla radice.
- * Catalogo chiuso — ogni coppia Istanza/Rete è misurata; niente color picker.
- *
- * Ordine obbligatorio: prima le palette (scrivono --accent e --accent-rete),
- * poi [data-modo="rete"] (rimappa --accent sulla coppia rete), poi
- * [data-neutro]. Se la palette venisse dopo la lente, in Rete resterebbe
- * il colore Istanza.
+ * Preferenze personali (ADR 0024). Ordine obbligatorio, come oggi: contrasto,
+ * poi palette, poi [data-modo], poi [data-neutro].
  */
-
 [data-contrasto="alto"] {
-  --surface-2: #ececec;
-  --surface-3: #d4d4d4;
-  --border: #adadad;
-  --border-strong: #000000; /* 21:1 su --surface */
-  --text: #000000; /* 21:1 su --bg */
-  --text-soft: #1a1a1a; /* 16.1:1 su --bg */
+  --surface-2: #ece8dc;
+  --surface-3: #d6d0c0;
+  --border: #a8a294;
+  --border-strong: #000000;
+  --text: #000000;
+  --text-soft: #1f2622;
+  --accent-strong: #5c3d00;
+  --accent-text: #5c3d00;
+  --accent-rete-strong: #173c4f;
+  --accent-rete-text: #173c4f;
+  --focus: #000000;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-aspetto="chiaro"])[data-contrasto="alto"] {
-    --surface-2: #1a1a1a;
-    --surface-3: #2e2e2e;
-    --border: #5a5a5a;
-    --border-strong: #ffffff; /* 21:1 su --bg */
+    --surface-2: #1e2824;
+    --surface-3: #33403a;
+    --border: #5c6a63;
+    --border-strong: #ffffff;
     --text: #ffffff;
-    --text-soft: #e8e8e8; /* 17.4:1 su --bg */
+    --text-soft: #e4e9e4;
+    --focus: #ffffff;
   }
 }
 
 [data-aspetto="scuro"][data-contrasto="alto"] {
-  --surface-2: #1a1a1a;
-  --surface-3: #2e2e2e;
-  --border: #5a5a5a;
+  --surface-2: #1e2824;
+  --surface-3: #33403a;
+  --border: #5c6a63;
   --border-strong: #ffffff;
   --text: #ffffff;
-  --text-soft: #e8e8e8;
+  --text-soft: #e4e9e4;
+  --focus: #ffffff;
 }
 
 [data-aspetto="chiaro"][data-contrasto="alto"] {
-  --surface-2: #ececec;
-  --surface-3: #d4d4d4;
-  --border: #adadad;
+  --surface-2: #ece8dc;
+  --surface-3: #d6d0c0;
+  --border: #a8a294;
   --border-strong: #000000;
   --text: #000000;
-  --text-soft: #1a1a1a;
+  --text-soft: #1f2622;
+  --accent-strong: #5c3d00;
+  --accent-text: #5c3d00;
+  --accent-rete-strong: #173c4f;
+  --accent-rete-text: #173c4f;
+  --focus: #000000;
 }
 
-/* Palette terracotta = default in :root — niente override. */
-
+/*
+ * Palette. La predefinita («lume»: ocra e ardesia) sta in :root e non ha
+ * override: nel contratto di oggi è ancora l'id "terracotta", che non mette
+ * nessun attributo. Le altre aggiungono i due token nuovi.
+ */
 [data-palette="ambra-acqua"] {
-  --accent: #b87a1a; /* 4.6:1 su --bg chiaro */
-  --accent-text: #8f5c0a; /* 6.2:1 su --bg */
-  --accent-bg: #f8edd9;
-  --on-accent: #ffffff; /* 4.7:1 su --accent */
-  --accent-rete: #1a7a8c;
-  --accent-rete-text: #0f5c6a; /* 7.1:1 su --bg */
-  --accent-rete-bg: #e3f2f5;
-  --on-accent-rete: #ffffff; /* 5.5:1 su --accent-rete */
-  --focus: #8f5c0a;
-}
-
-[data-palette="rosso-petrolio"] {
-  --accent: #c42a2a; /* 5.3:1 su --bg chiaro */
-  --accent-text: #9a1f1f; /* 7.0:1 su --bg */
-  --accent-bg: #fce8e8;
-  --on-accent: #ffffff; /* 5.4:1 su --accent */
-  --accent-rete: #1a5f6e;
-  --accent-rete-text: #134a56; /* 8.2:1 su --bg */
-  --accent-rete-bg: #e4eef0;
-  --on-accent-rete: #ffffff; /* 7.0:1 su --accent-rete */
-  --focus: #9a1f1f;
-}
-
-[data-palette="neutro"] {
-  --accent: var(--text);
-  --accent-text: var(--text);
-  --accent-bg: var(--surface-2);
-  --on-accent: var(--bg);
-  --accent-rete: var(--text);
-  --accent-rete-text: var(--text);
-  --accent-rete-bg: var(--surface-2);
-  --on-accent-rete: var(--bg);
-  --focus: var(--text);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-aspetto="chiaro"])[data-palette="ambra-acqua"] {
-    --accent: #e0a84a;
-    --accent-text: #e0a84a; /* 8.0:1 su --bg scuro */
-    --accent-bg: #2a2110;
-    --on-accent: #0a0a0a; /* 9.5:1 su --accent */
-    --accent-rete: #4db8c9;
-    --accent-rete-text: #4db8c9; /* 8.4:1 su --bg */
-    --accent-rete-bg: #0c1c20;
-    --on-accent-rete: #0a0a0a;
-    --focus: #e0a84a;
-  }
-
-  :root:not([data-aspetto="chiaro"])[data-palette="rosso-petrolio"] {
-    --accent: #e85a5a;
-    --accent-text: #e85a5a; /* 6.2:1 su --bg scuro */
-    --accent-bg: #2a1212;
-    --on-accent: #0a0a0a; /* 8.1:1 su --accent */
-    --accent-rete: #4a9fb0;
-    --accent-rete-text: #4a9fb0; /* 7.0:1 su --bg */
-    --accent-rete-bg: #0c181c;
-    --on-accent-rete: #0a0a0a;
-    --focus: #e85a5a;
-  }
-}
-
-[data-aspetto="scuro"][data-palette="ambra-acqua"] {
-  --accent: #e0a84a;
-  --accent-text: #e0a84a;
-  --accent-bg: #2a2110;
-  --on-accent: #0a0a0a;
-  --accent-rete: #4db8c9;
-  --accent-rete-text: #4db8c9;
-  --accent-rete-bg: #0c1c20;
-  --on-accent-rete: #0a0a0a;
-  --focus: #e0a84a;
-}
-
-[data-aspetto="scuro"][data-palette="rosso-petrolio"] {
-  --accent: #e85a5a;
-  --accent-text: #e85a5a;
-  --accent-bg: #2a1212;
-  --on-accent: #0a0a0a;
-  --accent-rete: #4a9fb0;
-  --accent-rete-text: #4a9fb0;
-  --accent-rete-bg: #0c181c;
-  --on-accent-rete: #0a0a0a;
-  --focus: #e85a5a;
-}
-
-[data-aspetto="chiaro"][data-palette="ambra-acqua"] {
-  --accent: #b87a1a;
+  --accent: #9c6610;
+  --accent-strong: #8f5c0a;
   --accent-text: #8f5c0a;
   --accent-bg: #f8edd9;
   --on-accent: #ffffff;
   --accent-rete: #1a7a8c;
+  --accent-rete-strong: #1a7a8c;
   --accent-rete-text: #0f5c6a;
   --accent-rete-bg: #e3f2f5;
   --on-accent-rete: #ffffff;
   --focus: #8f5c0a;
 }
 
-[data-aspetto="chiaro"][data-palette="rosso-petrolio"] {
+@media (prefers-color-scheme: dark) {
+  :root:not([data-aspetto="chiaro"])[data-palette="ambra-acqua"] {
+    --accent: #e0a84a;
+    --accent-strong: #e0a84a;
+    --accent-text: #e0a84a;
+    --accent-bg: #2a2110;
+    --on-accent: #0a0a0a;
+    --accent-rete: #4db8c9;
+    --accent-rete-strong: #4db8c9;
+    --accent-rete-text: #4db8c9;
+    --accent-rete-bg: #0c1c20;
+    --on-accent-rete: #0a0a0a;
+    --focus: #e0a84a;
+  }
+}
+
+[data-aspetto="scuro"][data-palette="ambra-acqua"] {
+  --accent: #e0a84a;
+  --accent-strong: #e0a84a;
+  --accent-text: #e0a84a;
+  --accent-bg: #2a2110;
+  --on-accent: #0a0a0a;
+  --accent-rete: #4db8c9;
+  --accent-rete-strong: #4db8c9;
+  --accent-rete-text: #4db8c9;
+  --accent-rete-bg: #0c1c20;
+  --on-accent-rete: #0a0a0a;
+  --focus: #e0a84a;
+}
+
+[data-aspetto="chiaro"][data-palette="ambra-acqua"] {
+  --accent: #9c6610;
+  --accent-strong: #8f5c0a;
+  --accent-text: #8f5c0a;
+  --accent-bg: #f8edd9;
+  --on-accent: #ffffff;
+  --accent-rete: #1a7a8c;
+  --accent-rete-strong: #1a7a8c;
+  --accent-rete-text: #0f5c6a;
+  --accent-rete-bg: #e3f2f5;
+  --on-accent-rete: #ffffff;
+  --focus: #8f5c0a;
+}
+
+[data-palette="rosso-petrolio"] {
   --accent: #c42a2a;
+  --accent-strong: #c42a2a;
   --accent-text: #9a1f1f;
   --accent-bg: #fce8e8;
   --on-accent: #ffffff;
   --accent-rete: #1a5f6e;
+  --accent-rete-strong: #1a5f6e;
   --accent-rete-text: #134a56;
   --accent-rete-bg: #e4eef0;
   --on-accent-rete: #ffffff;
   --focus: #9a1f1f;
 }
 
-/*
- * I campioni della scelta palette (ADR 0024).
- *
- * Vivono qui e non in `components.css` per una ragione che si vede solo di
- * notte: la palette **cambia con il tema**, e un campione scritto accanto al
- * componente resta al valore chiaro anche quando l'app è scura. Chi sceglie di
- * notte sceglierebbe su un'anteprima falsa.
- *
- * E non possono essere `--accent`: sulla pagina Aspetto la lente resta accesa,
- * quindi in Rete `--accent` è già il colore dell'altra superficie. Qui servono
- * le due coppie ferme, quelle che la palette promette.
- *
- * Sono decorativi (`aria-hidden`): il nome della palette sta scritto accanto,
- * e la selezione non è affidata al colore.
- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-aspetto="chiaro"])[data-palette="rosso-petrolio"] {
+    --accent: #ec6c6c;
+    --accent-strong: #ec6c6c;
+    --accent-text: #ec6c6c;
+    --accent-bg: #2a1212;
+    --on-accent: #0a0a0a;
+    --accent-rete: #4a9fb0;
+    --accent-rete-strong: #4a9fb0;
+    --accent-rete-text: #4a9fb0;
+    --accent-rete-bg: #0c181c;
+    --on-accent-rete: #0a0a0a;
+    --focus: #ec6c6c;
+  }
+}
 
+[data-aspetto="scuro"][data-palette="rosso-petrolio"] {
+  --accent: #ec6c6c;
+  --accent-strong: #ec6c6c;
+  --accent-text: #ec6c6c;
+  --accent-bg: #2a1212;
+  --on-accent: #0a0a0a;
+  --accent-rete: #4a9fb0;
+  --accent-rete-strong: #4a9fb0;
+  --accent-rete-text: #4a9fb0;
+  --accent-rete-bg: #0c181c;
+  --on-accent-rete: #0a0a0a;
+  --focus: #ec6c6c;
+}
+
+[data-aspetto="chiaro"][data-palette="rosso-petrolio"] {
+  --accent: #c42a2a;
+  --accent-strong: #c42a2a;
+  --accent-text: #9a1f1f;
+  --accent-bg: #fce8e8;
+  --on-accent: #ffffff;
+  --accent-rete: #1a5f6e;
+  --accent-rete-strong: #1a5f6e;
+  --accent-rete-text: #134a56;
+  --accent-rete-bg: #e4eef0;
+  --on-accent-rete: #ffffff;
+  --focus: #9a1f1f;
+}
+
+/* «coccio»: la terracotta di oggi, per chi vuole tenerla. Inerte finché
+   il contratto (PALETTE in packages/contracts) non la elenca. */
+
+[data-palette="coccio"] {
+  --accent: #b4552d;
+  --accent-strong: #b4552d;
+  --accent-text: #97441f;
+  --accent-bg: #f6e7df;
+  --on-accent: #ffffff;
+  --accent-rete: #2b6b7a;
+  --accent-rete-strong: #2b6b7a;
+  --accent-rete-text: #1d5563;
+  --accent-rete-bg: #e6f0f2;
+  --on-accent-rete: #ffffff;
+  --focus: #97441f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-aspetto="chiaro"])[data-palette="coccio"] {
+    --accent: #e0844f;
+    --accent-strong: #e0844f;
+    --accent-text: #e0844f;
+    --accent-bg: #2a1a12;
+    --on-accent: #0a0a0a;
+    --accent-rete: #5fb3c9;
+    --accent-rete-strong: #5fb3c9;
+    --accent-rete-text: #5fb3c9;
+    --accent-rete-bg: #0c181c;
+    --on-accent-rete: #0a0a0a;
+    --focus: #e0844f;
+  }
+}
+
+[data-aspetto="scuro"][data-palette="coccio"] {
+  --accent: #e0844f;
+  --accent-strong: #e0844f;
+  --accent-text: #e0844f;
+  --accent-bg: #2a1a12;
+  --on-accent: #0a0a0a;
+  --accent-rete: #5fb3c9;
+  --accent-rete-strong: #5fb3c9;
+  --accent-rete-text: #5fb3c9;
+  --accent-rete-bg: #0c181c;
+  --on-accent-rete: #0a0a0a;
+  --focus: #e0844f;
+}
+
+[data-aspetto="chiaro"][data-palette="coccio"] {
+  --accent: #b4552d;
+  --accent-strong: #b4552d;
+  --accent-text: #97441f;
+  --accent-bg: #f6e7df;
+  --on-accent: #ffffff;
+  --accent-rete: #2b6b7a;
+  --accent-rete-strong: #2b6b7a;
+  --accent-rete-text: #1d5563;
+  --accent-rete-bg: #e6f0f2;
+  --on-accent-rete: #ffffff;
+  --focus: #97441f;
+}
+
+[data-palette="neutro"] {
+  --accent: var(--text);
+  --accent-strong: var(--text);
+  --accent-text: var(--text);
+  --accent-bg: var(--surface-2);
+  --on-accent: var(--bg);
+  --accent-rete: var(--text);
+  --accent-rete-strong: var(--text);
+  --accent-rete-text: var(--text);
+  --accent-rete-bg: var(--surface-2);
+  --on-accent-rete: var(--bg);
+  --focus: var(--text);
+}
+
+/* I campioni della scelta palette: cambiano con il tema, come oggi.
+   --sw-terracotta-* resta il nome dell'id predefinito e mostra i colori nuovi. */
 :root {
-  --sw-terracotta-istanza: #b4552d;
-  --sw-terracotta-rete: #2b6b7a;
-  --sw-ambra-acqua-istanza: #b87a1a;
+  --sw-terracotta-istanza: #edb03a;
+  --sw-terracotta-rete: #2f6480;
+  --sw-ambra-acqua-istanza: #9c6610;
   --sw-ambra-acqua-rete: #1a7a8c;
   --sw-rosso-petrolio-istanza: #c42a2a;
   --sw-rosso-petrolio-rete: #1a5f6e;
+  --sw-coccio-istanza: #b4552d;
+  --sw-coccio-rete: #2b6b7a;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --sw-terracotta-istanza: #e0844f;
-    --sw-terracotta-rete: #5fb3c9;
+    --sw-terracotta-istanza: #f0b84a;
+    --sw-terracotta-rete: #7db8d4;
     --sw-ambra-acqua-istanza: #e0a84a;
     --sw-ambra-acqua-rete: #4db8c9;
-    --sw-rosso-petrolio-istanza: #e85a5a;
+    --sw-rosso-petrolio-istanza: #ec6c6c;
     --sw-rosso-petrolio-rete: #4a9fb0;
+    --sw-coccio-istanza: #e0844f;
+    --sw-coccio-rete: #5fb3c9;
   }
 }
 
-/* Le due forzature, nello stesso ordine del resto del file: vengono dopo la
-   media query e con la stessa specificità, quindi vincono. */
 [data-aspetto="chiaro"] {
-  --sw-terracotta-istanza: #b4552d;
-  --sw-terracotta-rete: #2b6b7a;
-  --sw-ambra-acqua-istanza: #b87a1a;
+  --sw-terracotta-istanza: #edb03a;
+  --sw-terracotta-rete: #2f6480;
+  --sw-ambra-acqua-istanza: #9c6610;
   --sw-ambra-acqua-rete: #1a7a8c;
   --sw-rosso-petrolio-istanza: #c42a2a;
   --sw-rosso-petrolio-rete: #1a5f6e;
+  --sw-coccio-istanza: #b4552d;
+  --sw-coccio-rete: #2b6b7a;
 }
 
 [data-aspetto="scuro"] {
-  --sw-terracotta-istanza: #e0844f;
-  --sw-terracotta-rete: #5fb3c9;
+  --sw-terracotta-istanza: #f0b84a;
+  --sw-terracotta-rete: #7db8d4;
   --sw-ambra-acqua-istanza: #e0a84a;
   --sw-ambra-acqua-rete: #4db8c9;
-  --sw-rosso-petrolio-istanza: #e85a5a;
+  --sw-rosso-petrolio-istanza: #ec6c6c;
   --sw-rosso-petrolio-rete: #4a9fb0;
+  --sw-coccio-istanza: #e0844f;
+  --sw-coccio-rete: #5fb3c9;
 }
 
 /*
- * La modalità Rete ripinta l'accento e nient'altro.
- * Dopo le palette, e con specificità ≥ aspetto+palette: altrimenti in
- * chiaro/scuro forzato resterebbe il colore Istanza anche in Rete.
+ * La lente. Come oggi: un attributo sulla radice e ogni componente che usa
+ * --accent si sposta senza saperlo. In più si spostano --accent-strong e la
+ * superficie di navigazione.
  */
 [data-modo="rete"],
 [data-modo="rete"][data-aspetto],
 [data-modo="rete"][data-palette],
 [data-modo="rete"][data-aspetto][data-palette] {
   --accent: var(--accent-rete);
+  --accent-strong: var(--accent-rete-strong);
   --accent-text: var(--accent-rete-text);
   --accent-bg: var(--accent-rete-bg);
   --on-accent: var(--on-accent-rete);
+  --chrome: var(--chrome-rete);
   --focus: var(--accent-rete-text);
 }
 
 /*
- * Nelle impostazioni (tranne Aspetto) la lente non decide: accento = testo.
- * Specificità alta: deve vincere su modo e palette insieme.
+ * Nelle impostazioni la lente non decide: accento = testo. Invariato, con il
+ * token nuovo aggiunto.
  */
 [data-neutro],
 [data-neutro][data-modo],
@@ -462,20 +725,20 @@
 [data-neutro][data-aspetto][data-palette],
 [data-neutro][data-aspetto][data-modo][data-palette] {
   --accent: var(--text);
+  --accent-strong: var(--text);
   --accent-text: var(--text);
   --accent-bg: var(--surface-2);
   --on-accent: var(--bg);
   --focus: var(--text);
 }
 
-/*
- * Durante il cambio lente i colori seguono, invece di scattare: riduce la
- * sensazione di «sfarfallio» quando si torna all'istanza.
- */
+/* Durante il cambio lente i colori seguono, invece di scattare. */
 [data-modo-transit] .btn,
 [data-modo-transit] .tabbar__item,
 [data-modo-transit] .sidebar__item,
 [data-modo-transit] .segmented__option,
+[data-modo-transit] .topbar,
+[data-modo-transit] .sidebar,
 [data-modo-transit] a {
   transition:
     color var(--motion) var(--ease),
@@ -487,5 +750,8 @@
   :root {
     --motion-fast: 0ms;
     --motion: 0ms;
+    /* La pulsazione non si accorcia a zero (lampeggerebbe): le animazioni
+       infinite si fermano in base.css con animation: none. */
+    --motion-slow: 0ms;
   }
 }

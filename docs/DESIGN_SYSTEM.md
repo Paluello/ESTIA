@@ -78,9 +78,16 @@ fermo al valore chiaro farebbe scegliere su un'anteprima falsa.
   fuori scala.
 - **Tipografia** — otto misure, da `--t-xs` a `--t-3xl`, in `rem`, così l'utente
   che ingrandisce il testo di sistema ottiene un'interfaccia più grande.
-  Interlinea 1.5 per il corpo, 1.2 per i titoli. Stack di sistema, nessun font
-  scaricato.
-- **Forma** — quattro raggi e due sole ombre. Se serve una terza ombra, quasi
+  Interlinea 1.5 per il corpo, 1.15 per i titoli. Due caratteri, serviti dalla
+  Casa (`apps/web/src/fonts`, SIL OFL 1.1, compatibile con AGPL-3.0): **Besley**
+  per i titoli (`--font-display`, solo da 17 px e peso 600) e **Atkinson
+  Hyperlegible Next** per tutto il resto (`--font`). Nessuna richiesta a terzi.
+- **Colore** — l'accento è l'ocra, chiaro: come **fondo** usa `--accent` con
+  sopra `--on-accent`; come **segno** (bordi, barre, icone, anelli) usa
+  `--accent-strong`, perché l'ocra su chiaro non arriva a 3:1. La colonna del
+  PC sta su `--chrome`.
+- **Forma** — raggi da `--radius-xs` a `--radius-xl` (le persone tonde, le Case
+  quadrate con `--radius-casa`) e due sole ombre. Se serve una terza ombra, quasi
   sempre serviva un bordo.
 - **Movimento** — due durate e una sola curva. Sotto
   `prefers-reduced-motion: reduce` diventano zero, e le animazioni si fermano.
@@ -354,8 +361,8 @@ loro esiste una risposta migliore:
   segnaposto un `<svg>` vuoto con `viewBox`, che è un attributo e non stile
   (`MediaImage`).
 
-**Niente font esterni.** `font-src 'self'`: stack di sistema, oppure un file
-dentro la build. Sulla rete di casa lo stack di sistema è anche il più veloce.
+**Niente font esterni.** `font-src 'self'`: i due caratteri sono file dentro la
+build, mai un foglio di Google. Sulla rete di casa lo stack di sistema è anche il più veloce.
 
 **Niente dipendenze di stile.** Nessuna libreria di CSS, di componenti o di
 icone: `AGENTS.md` chiede una verifica di licenza per ognuna, e nessuna di queste

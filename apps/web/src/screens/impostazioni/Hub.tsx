@@ -89,6 +89,20 @@ export function SettingsNav(): React.ReactElement {
       </header>
 
       <div className="stack">
+        {/* La cosa che si cerca di più da qui, in cima e non dentro un gruppo:
+            senza, il telefono non si collega e il resto non serve. */}
+        {termine === "" && (
+          <div className="list-block list-block--in-evidenza">
+            <ListRow
+              active={pathname === "/impostazioni/dispositivi"}
+              icon="plus"
+              note={t("aggiungi_dispositivo.scorciatoia")}
+              title={t("aggiungi_dispositivo.titolo")}
+              to="/impostazioni/dispositivi"
+            />
+          </div>
+        )}
+
         <search className="split-layout__search">
           <label className="only-screen-reader" htmlFor="cerca-impostazioni">
             {t("impostazioni.cerca")}

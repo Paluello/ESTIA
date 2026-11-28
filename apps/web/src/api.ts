@@ -3,6 +3,7 @@ import type {
   AdoptCommunityRelay,
   CommunityRelaysView,
   ErrorResponse,
+  IngressoEmessoView,
   BackupArchiveView,
   ConnectedInstanceView,
   ConnectionView,
@@ -189,6 +190,10 @@ export const api = {
 
   sessions: (token: string): Promise<{ sessions: SessionView[] }> =>
     request("/api/v1/auth/sessions", { token }),
+
+  /** Un codice d'ingresso e il QR per collegare un'app nuova a questo account (ADR 0044 §5). */
+  emettiIngresso: (token: string): Promise<IngressoEmessoView> =>
+    request("/api/v1/dispositivi/ingressi", { method: "POST", token }),
 
   revokeSession: (token: string, id: string): Promise<void> =>
     request(`/api/v1/auth/sessions/${id}`, { method: "DELETE", token }),

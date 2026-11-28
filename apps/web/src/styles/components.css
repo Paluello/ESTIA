@@ -33,8 +33,27 @@
 }
 
 .btn:disabled {
-  opacity: 0.5;
   cursor: default;
+}
+
+/* L'ocra su calce non arriva a 3:1: un filo più scuro in basso dà al
+   pulsante principale un bordo che si vede (1.4.11). */
+.btn:not(.btn--secondary, .btn--quiet, .btn--danger, .btn--icon) {
+  box-shadow: inset 0 -2px 0 var(--accent-strong);
+}
+
+/* Con l'accento chiaro l'opacità darebbe un giallo pallido illeggibile: uno
+   stato spento deve sembrare spento, non rotto. */
+.btn:not(.btn--secondary, .btn--quiet, .btn--danger, .btn--icon):disabled {
+  background: var(--surface-3);
+  color: var(--text-soft);
+  box-shadow: none;
+}
+
+.btn--secondary:disabled,
+.btn--quiet:disabled,
+.btn--danger:disabled {
+  opacity: 0.5;
 }
 
 .btn--secondary {
@@ -225,7 +244,7 @@
   inline-size: 1.15rem;
   block-size: 1.15rem;
   margin-block-start: 0.15em;
-  accent-color: var(--accent);
+  accent-color: var(--accent-strong);
   cursor: pointer;
 }
 
@@ -305,7 +324,7 @@ button.row:hover {
 
 .row--active {
   background: var(--accent-bg);
-  box-shadow: inset 3px 0 0 var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent-strong);
 }
 
 a.row--active:hover,
@@ -388,7 +407,7 @@ button.row--active:hover {
   inline-size: var(--avatar-size, 40px);
   block-size: var(--avatar-size, 40px);
   border-radius: var(--radius-full);
-  font-weight: 650;
+  font-weight: var(--weight-medium);
   font-size: 0.42em;
   letter-spacing: 0.02em;
   overflow: hidden;
@@ -420,55 +439,28 @@ button.row--active:hover {
 }
 
 .avatar--c0 {
-  background: #f6e2d7;
-  color: #8a3f1c;
+  background: var(--avatar-1-bg);
+  color: var(--avatar-1-text);
 }
 .avatar--c1 {
-  background: #dfeee4;
-  color: #235c40;
+  background: var(--avatar-2-bg);
+  color: var(--avatar-2-text);
 }
 .avatar--c2 {
-  background: #dde8f3;
-  color: #1f4f7a;
+  background: var(--avatar-3-bg);
+  color: var(--avatar-3-text);
 }
 .avatar--c3 {
-  background: #e8e1f2;
-  color: #543b7d;
+  background: var(--avatar-4-bg);
+  color: var(--avatar-4-text);
 }
 .avatar--c4 {
-  background: #f3e9d2;
-  color: #6d551b;
+  background: var(--avatar-5-bg);
+  color: var(--avatar-5-text);
 }
 .avatar--c5 {
-  background: #d9ecef;
-  color: #17565f;
-}
-
-@media (prefers-color-scheme: dark) {
-  .avatar--c0 {
-    background: #3a2419;
-    color: #eaa079;
-  }
-  .avatar--c1 {
-    background: #182d21;
-    color: #92cfa9;
-  }
-  .avatar--c2 {
-    background: #16283a;
-    color: #8dbde4;
-  }
-  .avatar--c3 {
-    background: #261e38;
-    color: #b9a6e0;
-  }
-  .avatar--c4 {
-    background: #2f2712;
-    color: #d6bd77;
-  }
-  .avatar--c5 {
-    background: #122b2f;
-    color: #7fc9d4;
-  }
+  background: var(--avatar-6-bg);
+  color: var(--avatar-6-text);
 }
 
 /* ============================ Etichette e avvisi ============================ */
@@ -821,7 +813,7 @@ button.row--active:hover {
 
 .tabs__tab[aria-selected="true"] {
   color: var(--text);
-  border-block-end-color: var(--accent);
+  border-block-end-color: var(--accent-strong);
 }
 
 /* ============================ Attesa e vuoto ============================ */
@@ -883,7 +875,10 @@ button.row--active:hover {
 
 .empty__title {
   color: var(--text);
-  font-weight: 650;
+  font-family: var(--font-display);
+  font-size: var(--t-lg);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-display);
   margin-block-end: var(--s-2);
 }
 
@@ -892,10 +887,8 @@ button.row--active:hover {
   place-items: center;
   inline-size: 56px;
   block-size: 56px;
-  margin-block-end: var(--s-3);
-  border-radius: var(--radius-full);
-  background: var(--surface-2);
-  color: var(--text-soft);
+  margin-block-end: var(--s-2);
+  color: var(--accent-text);
 }
 
 /* Lo scheletro di un post: sta già dentro una card, quindi niente bordo proprio. */
@@ -918,7 +911,7 @@ button.row--active:hover {
 }
 
 .sheet::backdrop {
-  background: rgb(15 13 11 / 55%);
+  background: var(--scrim);
 }
 
 .sheet--pieno {
@@ -954,7 +947,7 @@ button.row--active:hover {
 }
 
 .sheet--piccolo::backdrop {
-  background: rgb(15 13 11 / 28%);
+  background: var(--scrim);
 }
 
 .sheet__head {
@@ -979,7 +972,7 @@ button.row--active:hover {
 .sheet__head--compose .sheet__title {
   flex: none;
   font-size: var(--t-base);
-  font-weight: 650;
+  font-weight: var(--weight-medium);
   text-align: center;
 }
 
@@ -1023,7 +1016,7 @@ button.row--active:hover {
   word-break: break-all;
   overflow-wrap: anywhere;
   background: var(--surface-2);
-  border: 1px dashed var(--accent);
+  border: 1px dashed var(--accent-strong);
   border-radius: var(--radius-md);
   margin-block: var(--s-3) var(--s-4);
 }
@@ -1209,7 +1202,7 @@ button.row--active:hover {
 }
 
 .post__author {
-  font-weight: 650;
+  font-weight: var(--weight-medium);
 }
 
 a.post__author,
@@ -1309,8 +1302,8 @@ a.post__author:hover {
 }
 
 .post__action[aria-pressed="true"] svg {
-  fill: var(--accent);
-  stroke: var(--accent);
+  fill: var(--like);
+  stroke: var(--like);
 }
 
 .post__comments {
@@ -1479,7 +1472,7 @@ a.post__author:hover {
 
 .composer--modal .composer__nome {
   font-size: var(--t-md);
-  font-weight: 650;
+  font-weight: var(--weight-medium);
   line-height: 1.2;
 }
 
@@ -1847,8 +1840,8 @@ a.post__author:hover {
 }
 
 .lightbox__action[aria-pressed="true"] svg {
-  fill: #ff6b6b;
-  stroke: #ff6b6b;
+  fill: var(--like);
+  stroke: var(--like);
 }
 
 /* Gli allegati in preparazione, dentro il composer. */
@@ -1882,8 +1875,9 @@ a.post__author:hover {
 .gruppo {
   margin: 0;
   padding: var(--s-3) var(--s-4);
+  font-family: var(--font);
   font-size: var(--t-md);
-  font-weight: 650;
+  font-weight: var(--weight-medium);
   color: var(--text-soft);
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -2089,7 +2083,7 @@ a.post__author:hover {
   text-transform: none;
   letter-spacing: normal;
   font-size: var(--t-base);
-  font-weight: 650;
+  font-weight: var(--weight-medium);
   color: var(--text);
 }
 
@@ -2100,7 +2094,7 @@ a.post__author:hover {
   text-transform: none;
   letter-spacing: normal;
   font-size: var(--t-base);
-  font-weight: 650;
+  font-weight: var(--weight-medium);
   color: var(--text);
 }
 
@@ -2192,7 +2186,7 @@ a.post__author:hover {
  * vera quando le righe nuove sono due su trenta, e non tocca il testo.
  */
 .attivita__voce--nuova {
-  box-shadow: inset 3px 0 0 var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent-strong);
 }
 
 .attivita__link {
@@ -2336,7 +2330,7 @@ a.post__author:hover {
 }
 
 .attivita__altrove strong {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /*
@@ -2671,7 +2665,7 @@ a.post__author:hover {
 .chat-bubble__reply {
   background: var(--surface-2);
   color: var(--text);
-  border-inline-start: 3px solid var(--accent);
+  border-inline-start: 3px solid var(--accent-strong);
   padding: 6px 10px;
   border-radius: var(--radius-sm);
   margin-block-end: var(--s-2);
@@ -2833,7 +2827,7 @@ a.post__author:hover {
   padding: var(--s-2) var(--s-3);
   margin-block-end: var(--s-2);
   background: var(--surface-2);
-  border-inline-start: 3px solid var(--accent);
+  border-inline-start: 3px solid var(--accent-strong);
   border-radius: var(--radius-sm);
   font-size: var(--t-sm);
 }
@@ -2993,7 +2987,7 @@ a.post__author:hover {
 }
 
 .feed-progress__item-icon--loading {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .feed-progress__item-icon--ok {
@@ -3172,7 +3166,7 @@ a.post__author:hover {
 .avviso-istanza__titolo {
   margin: 0 0 var(--s-1);
   font-size: var(--t-md);
-  font-weight: 650;
+  font-weight: var(--weight-medium);
   color: var(--text);
 }
 
@@ -3184,4 +3178,284 @@ a.post__author:hover {
 .avviso-istanza__replica {
   padding-block-start: var(--s-3);
   border-block-start: 1px solid var(--border);
+}
+
+/* «Aggiungi un dispositivo» (ADR 0044 §5). Il QR sta su bianco anche in tema
+   scuro, con la sua zona di quiete: una fotocamera lo legge solo così. */
+.aggiungi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.aggiungi__titolo {
+  margin: 0;
+}
+
+.aggiungi__testa p {
+  margin: var(--s-1) 0 0;
+}
+
+.aggiungi__codice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.qr-quiete {
+  align-self: center;
+  padding: var(--s-3);
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl, 28px);
+}
+
+.aggiungi__passi {
+  margin: 0;
+  padding-inline-start: 1.4em;
+  display: grid;
+  gap: var(--s-2);
+}
+
+.aggiungi__scade {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.list-block--in-evidenza .list-row,
+.list-block--in-evidenza a {
+  background: var(--accent-bg);
+}
+
+/* ============================ Chat, come sul telefono ============================
+   Gli schemi d'uso delle chat che tutti conoscono (le stesse delle app native):
+   elenco con avatar, ora e non letti; nuvolette raggruppate per persona, con la
+   coda solo sull'ultima; un separatore per giorno; il campo che cresce e il
+   pulsante d'invio tondo. Le regole qui sopra restano la base; queste vengono
+   dopo e vincono. */
+
+.conversazione {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  inline-size: 100%;
+  min-block-size: var(--list-row, 76px);
+  padding: var(--s-2) var(--s-4);
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.conversazione:hover {
+  background: var(--surface-2);
+}
+
+.conversazione--attiva {
+  background: var(--accent-bg);
+  box-shadow: inset 3px 0 0 var(--accent-strong);
+}
+
+.conversazione .avatar {
+  --avatar-size: 52px;
+  flex-shrink: 0;
+}
+
+.conversazione__corpo {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-block: var(--s-1);
+  border-block-end: 1px solid var(--border);
+}
+
+.conversazione__riga {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+
+.conversazione__nome {
+  flex: 1;
+  min-inline-size: 0;
+  font-weight: var(--weight-bold);
+}
+
+.conversazione__ora {
+  flex-shrink: 0;
+  font-size: var(--t-xs);
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.conversazione--nuova .conversazione__ora {
+  color: var(--accent-text);
+  font-weight: var(--weight-bold);
+}
+
+.conversazione__nota {
+  flex: 1;
+  min-inline-size: 0;
+  font-size: var(--t-md);
+  color: var(--text-soft);
+}
+
+.conversazione__non-letti {
+  flex-shrink: 0;
+  min-inline-size: 1.4rem;
+  padding: 0 0.45rem;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--t-xs);
+  font-weight: var(--weight-bold);
+  line-height: 1.4rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-messages {
+  gap: 2px;
+  padding: var(--s-3) var(--s-3) var(--s-4);
+  background-color: var(--surface-2);
+  /* Una trama leggera, come la carta da parati di una chat: si vede solo se ci
+     si fa caso, e non pesa sul contrasto delle nuvolette. */
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--accent-strong) 14%, transparent) 1px,
+    transparent 1.2px
+  );
+  background-size: 22px 22px;
+}
+
+.chat-row {
+  margin-block-start: var(--s-2);
+}
+
+.chat-row--continua {
+  margin-block-start: 0;
+}
+
+.chat-giorno {
+  position: sticky;
+  inset-block-start: var(--s-2);
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  margin: var(--s-3) 0 var(--s-1);
+}
+
+.chat-giorno span {
+  padding: 0.2rem 0.75rem;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(6px);
+  color: var(--text-soft);
+  font-size: var(--t-sm);
+  font-weight: var(--weight-medium);
+  box-shadow: var(--shadow-1);
+}
+
+.chat-bubble {
+  max-inline-size: min(82%, 34rem);
+  padding: 6px 10px 6px 12px;
+  border-radius: var(--radius-lg);
+  font-size: var(--t-base);
+  line-height: var(--leading-snug, 1.4);
+  box-shadow: 0 1px 1px rgb(0 0 0 / 8%);
+}
+
+.chat-bubble--me {
+  background: var(--accent-bg);
+  color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--accent-strong) 22%, transparent);
+  border-end-end-radius: var(--radius-xs);
+}
+
+.chat-bubble--them {
+  background: var(--surface);
+  border-color: transparent;
+  border-end-start-radius: var(--radius-xs);
+}
+
+/* La coda solo sull'ultima nuvoletta di fila: le altre restano tonde. */
+.chat-row--seguito .chat-bubble--me {
+  border-end-end-radius: var(--radius-lg);
+}
+
+.chat-row--seguito .chat-bubble--them {
+  border-end-start-radius: var(--radius-lg);
+}
+
+.chat-row--continua .chat-bubble--me {
+  border-start-end-radius: var(--radius-sm);
+}
+
+.chat-row--continua .chat-bubble--them {
+  border-start-start-radius: var(--radius-sm);
+}
+
+.chat-bubble--me .chat-bubble__meta,
+.chat-bubble--me .chat-status--read {
+  color: var(--accent-text);
+}
+
+.chat-bubble--me .chat-bubble__reply {
+  background: color-mix(in srgb, var(--accent-strong) 12%, transparent);
+  color: var(--text);
+}
+
+.chat-bubble--me .chat-bubble__reply-author,
+.chat-bubble--me .chat-bubble__reply-text {
+  color: inherit;
+}
+
+.chat-composer-container {
+  padding: var(--s-2) var(--s-3);
+  padding-block-end: max(var(--s-2), var(--safe-bottom, 0px));
+}
+
+.chat-composer {
+  align-items: flex-end;
+}
+
+.chat-composer__campo {
+  min-block-size: 46px;
+  max-block-size: 160px;
+  padding-block: 11px;
+  padding-inline: var(--s-4);
+  border-radius: 23px;
+  resize: none;
+  line-height: 1.4;
+  overflow-y: auto;
+}
+
+.chat-composer__invia {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 46px;
+  block-size: 46px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: inset 0 -2px 0 var(--accent-strong);
+  cursor: pointer;
+  transition: transform var(--motion-fast) var(--ease);
+}
+
+.chat-composer__invia:disabled {
+  background: var(--surface-3);
+  color: var(--text-soft);
+  box-shadow: none;
+  cursor: default;
+}
+
+.chat-composer__invia:not(:disabled):active {
+  transform: scale(0.92);
 }

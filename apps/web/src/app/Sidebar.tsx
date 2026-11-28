@@ -65,7 +65,7 @@ export function Sidebar(): React.ReactElement {
                       ? t("nav.notifiche_nuove", { voce: destinazione.etichetta, n: nuove })
                       : destinazione.etichetta
                   }
-                  className="sidebar__item"
+                  className={`sidebar__item ${destinazione.to === "/scrivi" ? "sidebar__item--scrivi" : ""}`}
                   end={destinazione.esatta}
                   key={destinazione.to}
                   title={destinazione.etichetta}
