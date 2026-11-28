@@ -1,14 +1,14 @@
 import type { MissingSource, PostView } from "@estia/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { api } from "../api.js";
 import { t, useT } from "../lingua.js";
 import { FeedProgress, type SourceLoadingState } from "../components/FeedProgress.js";
 import { PostCard } from "../components/PostCard.js";
-import { useSignedIn } from "../state.js";
+import { useApp, useSignedIn } from "../state.js";
 import type { Modo } from "../modo.js";
-import { Alert, Button, EmptyState, SkeletonPost } from "../ui/index.js";
+import { Alert, Avatar, Button, EmptyState, Piastrella, SkeletonPost } from "../ui/index.js";
 
 import { soloIlFresco, unisci } from "./feed-memoria.js";
 
@@ -371,6 +371,8 @@ export function Home(): React.ReactElement {
 
   return (
     <main className="column column--feed">
+      {modo === "istanza" && <InsegnaDellaCasa />}
+
       {error !== undefined && (
         <div className="feed-pad">
           <Alert tone="error">{error}</Alert>
@@ -442,5 +444,30 @@ export function Home(): React.ReactElement {
         </div>
       )}
     </main>
+  );
+}
+
+/**
+ * L'insegna in cima al feed della Casa: di chi è questa casa, e chi legge
+ * quello che ci scrivi. Sotto, l'invito a scrivere, che apre «Scrivi».
+ */
+function InsegnaDellaCasa(): React.ReactElement {
+  const { t, tn } = useT();
+  const { instance } = useApp();
+  const { user } = useSignedIn();
+  return (
+    <div className="insegna">
+      <div className="insegna__casa">
+        <Piastrella chiave={instance.publicKey} size={44} />
+        <div className="insegna__testo">
+          <h1 className="insegna__nome">{instance.name}</h1>
+          <p className="insegna__chi">{tn("insegna.chi_legge", instance.memberCount)}</p>
+        </div>
+      </div>
+      <Link className="insegna__scrivi" to="/scrivi">
+        <Avatar displayName={user.displayName} size="sm" username={user.username} />
+        <span>{t("insegna.scrivi")}</span>
+      </Link>
+    </div>
   );
 }

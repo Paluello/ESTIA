@@ -1436,5 +1436,8 @@
   "aggiungi_dispositivo.scorciatoia": "Link your phone or another computer",
   "tempo.oggi": "Today",
   "tempo.ieri_maiuscolo": "Yesterday",
-  "messaggi.in_fondo": "Jump to the latest messages"
+  "messaggi.in_fondo": "Jump to the latest messages",
+  "insegna.chi_legge.one": "Only the people who live here read you: {n} person",
+  "insegna.chi_legge.other": "Only the {n} people of this home read you",
+  "insegna.scrivi": "What do you want to tell home?"
 }
