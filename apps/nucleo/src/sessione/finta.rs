@@ -138,6 +138,8 @@ struct Mondo {
     senza_sfida: bool,
     sorpasso: Option<Depositata>,
     casa_che_ordina_spenta: bool,
+    /// Fin dove ha letto ognuno, per conversazione.
+    visti: HashMap<(String, String), String>,
 }
 
 impl Mondo {
@@ -175,6 +177,7 @@ impl Mondo {
             non_letti: 0,
             creata_il: "2026-11-28T09:00:00.000Z".into(),
             ultimo_messaggio_il: None,
+            letta_fino_a: None,
         })
     }
 
@@ -716,8 +719,16 @@ impl Istanza for VistaFinta {
 
     async fn conversazione(&self, id: &str) -> Esito<ConversazioneVista> {
         let mondo = self.mondo();
-        mondo.richiedi_membro(id, &self.io())?;
-        mondo.vista(id)
+        let io = self.io();
+        mondo.richiedi_membro(id, &io)?;
+        let mut vista = mondo.vista(id)?;
+        vista.letta_fino_a = mondo
+            .visti
+            .iter()
+            .filter(|((c, chi), _)| c == id && *chi != io)
+            .map(|(_, fino)| fino.clone())
+            .max();
+        Ok(vista)
     }
 
     async fn crea_diretta(&self, con: &PersonaDaInvitare) -> Esito<ConversazioneVista> {
@@ -1038,6 +1049,33 @@ impl Istanza for VistaFinta {
             return Err(no(404, "messaggio_inesistente"));
         }
         Ok(())
+    }
+
+    async fn segna_letta(&self, id: &str, fino_a: &str) -> Esito<()> {
+        let mut mondo = self.mondo();
+        let io = self.io();
+        mondo.richiedi_membro(id, &io)?;
+        let visto = mondo.visti.entry((id.to_string(), io)).or_default();
+        if fino_a > visto.as_str() {
+            *visto = fino_a.to_string();
+        }
+        Ok(())
+    }
+
+    async fn novita(&self, _dopo: Option<&str>, _attesa: u32) -> Esito<crate::istanza::Novita> {
+        // Senza campanello: ogni domanda dice «rileggi le tue».
+        let mondo = self.mondo();
+        let io = self.io();
+        Ok(crate::istanza::Novita {
+            cursore: mondo.seq.to_string(),
+            conversazioni: mondo
+                .conversazioni
+                .iter()
+                .filter(|(_, c)| c.membri.contains(&io))
+                .map(|(id, _)| id.clone())
+                .collect(),
+            tutte: false,
+        })
     }
 }
 

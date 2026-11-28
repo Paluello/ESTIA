@@ -1687,3 +1687,37 @@ fn chi_abita_altrove_porta_la_sua_casa_nell_id() {
     assert_eq!(membro_di(&qui, "casa-mia"), "anna@casa-mia");
     assert_eq!(membro_di(&altrove, "casa-mia"), "bruno@ab12");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn la_lettura_di_bruno_arriva_ad_anna_e_l_elenco_ha_l_anteprima() {
+    let (_istanza, anna, bruno, conv) = in_due().await;
+    let scritto = anna.scrive(&conv, "ciao Bruno").await;
+
+    // L'anteprima dell'elenco è l'ultimo messaggio visto su questo telefono.
+    let elenco = anna.motore.conversazioni().await.unwrap();
+    assert_eq!(
+        elenco[0].ultimo.as_ref().and_then(|m| m.testo.clone()),
+        Some("ciao Bruno".into())
+    );
+    assert_eq!(anna.aggiorna(&conv).await.letta_fino_a, None);
+
+    // Bruno apre, legge, e segna: Anna lo vede al giro dopo.
+    let giro = bruno.aggiorna(&conv).await;
+    let ultimo = giro.nuovi.last().unwrap();
+    assert_eq!(ultimo.testo.as_deref(), Some("ciao Bruno"));
+    bruno
+        .motore
+        .segna_letta(conv.clone(), ultimo.creato_il.clone())
+        .await
+        .unwrap();
+    assert_eq!(
+        anna.aggiorna(&conv).await.letta_fino_a,
+        Some(scritto.creato_il.clone())
+    );
+    // E per Bruno, che l'ha letto lui, non c'è nessuno che abbia letto i suoi.
+    assert_eq!(bruno.aggiorna(&conv).await.letta_fino_a, None);
+
+    // Le novità dicono quali conversazioni rileggere.
+    let novita = anna.motore.novita(None, 0).await.unwrap();
+    assert_eq!(novita.conversazioni, vec![conv]);
+}

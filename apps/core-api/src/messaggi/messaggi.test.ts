@@ -183,6 +183,66 @@ describe("le conversazioni (M6)", () => {
     });
   });
 
+  it("l'attesa delle novità si sveglia alla voce e alla lettura, e solo per chi è dentro", async () => {
+    await withMessaggiRig(async ({ app, aliceToken, bobToken, bobId, luciaToken }) => {
+      const conv = await conversazioneConBob(app, aliceToken, bobId);
+      const novita = async (token: string, dopo?: string, attesa = 0) => {
+        const query = new URLSearchParams({ attesa: String(attesa) });
+        if (dopo !== undefined) query.set("dopo", dopo);
+        const res = await app.inject({
+          headers: bearer(token),
+          method: "GET",
+          url: `/api/v1/conversazioni/novita?${query.toString()}`,
+        });
+        expect(res.statusCode).toBe(200);
+        return res.json() as { cursore: string; conversazioni: string[]; tutte: boolean };
+      };
+
+      // Senza cursore: subito, con «rileggi tutto».
+      const primo = await novita(bobToken);
+      expect(primo.tutte).toBe(true);
+      const diLucia = await novita(luciaToken);
+
+      // Bob aspetta; Alice scrive; Bob si sveglia prima dello scadere.
+      const scrittaIl = new Date().toISOString();
+      const attesa = novita(bobToken, primo.cursore, 20);
+      await new Promise((r) => setTimeout(r, 50));
+      const inizio = Date.now();
+      await app.inject({
+        headers: bearer(aliceToken),
+        method: "POST",
+        payload: { voci: [{ busta: "VOCE_OPACA", chiaveN: 1, createdAt: scrittaIl, id: "m1" }] },
+        url: `/api/v1/conversazioni/${conv.id}/archivio`,
+      });
+      const sveglia = await attesa;
+      expect(Date.now() - inizio).toBeLessThan(2_000);
+      expect(sveglia).toMatchObject({ conversazioni: [conv.id], tutte: false });
+
+      // Lucia non è nella conversazione: per lei niente.
+      expect((await novita(luciaToken, diLucia.cursore)).conversazioni).toEqual([]);
+
+      // Bob legge: è Alice a svegliarsi, per la doppia spunta. Rileggere la
+      // stessa cosa non suona di nuovo.
+      const diAlice = await novita(aliceToken, sveglia.cursore);
+      expect(diAlice.conversazioni).toEqual([]);
+      const segna = () =>
+        app.inject({
+          headers: bearer(bobToken),
+          method: "POST",
+          payload: { finoA: scrittaIl },
+          url: `/api/v1/conversazioni/${conv.id}/visto`,
+        });
+      await segna();
+      const letta = await novita(aliceToken, diAlice.cursore);
+      expect(letta.conversazioni).toEqual([conv.id]);
+      await segna();
+      expect((await novita(aliceToken, letta.cursore)).conversazioni).toEqual([]);
+
+      // Un cursore che non è di questo avvio: rileggi tutto.
+      expect((await novita(bobToken, "altro.3")).tutte).toBe(true);
+    });
+  });
+
   it("elimina un'intera conversazione, e solo chi ne fa parte", async () => {
     await withMessaggiRig(async ({ app, aliceToken, bobToken, bobId, luciaToken }) => {
       const conv = await conversazioneConBob(app, aliceToken, bobId);

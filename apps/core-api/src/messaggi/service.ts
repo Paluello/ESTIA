@@ -21,6 +21,7 @@ import {
 import type { CodiceErrore } from "@estia/lingue";
 
 import { DomainError } from "../errors.js";
+import { Campanello } from "./campanello.js";
 import { casaValida, idDiVoce, istanteValido, nomeValido } from "./forma.js";
 import { codificaCursore, decodificaCursore } from "./repository.js";
 import type { UserRepository } from "../identity/repository.js";
@@ -414,6 +415,11 @@ export class MessaggiService {
   #chiPuoScrivere: ChiPuoScrivere | undefined;
   /** Quando si è chiesta la composizione l'ultima volta, per conversazione. Solo in memoria. */
   readonly #ultimeComposizioni = new Map<string, number>();
+  /**
+   * Suona a ogni cambiamento di una conversazione, perché chi aspetta con
+   * `novita` lo sappia subito invece che al giro dopo. Mai il contenuto.
+   */
+  readonly campanello = new Campanello();
 
   constructor(options: MessaggiServiceOptions) {
     this.repo = options.repository;
@@ -477,6 +483,7 @@ export class MessaggiService {
         createdAt,
         membri: [callerId, recipientUserId],
       });
+      this.campanello.suona(conv.id);
     }
 
     const membri = this.repo.getMembers(conv.id);
@@ -906,6 +913,7 @@ export class MessaggiService {
       tipo: "gruppo",
     });
     this.repo.avanzaVersioneComposizione(conv.id);
+    this.campanello.suona(conv.id);
     void this.#annunciaComposizione(conv.id).catch(() => undefined);
 
     return { conversazione: this.#vista(callerId, conv.id) };
@@ -1112,6 +1120,7 @@ export class MessaggiService {
     }
 
     this.repo.avanzaVersioneComposizione(conversazioneId);
+    this.campanello.suona(conversazioneId);
   }
 
   /**
@@ -1645,6 +1654,7 @@ export class MessaggiService {
     // (ADR 0043 §3). Senza attendere: la spinta serve a non aspettare, e se
     // non arriva la recupera la prossima richiesta (ADR 0042 §4.1).
     if (scritte > 0) {
+      this.campanello.suona(conversazioneId);
       void this.#spingi(
         conversazioneId,
         voci.map((v) => v.id),
@@ -1798,12 +1808,16 @@ export class MessaggiService {
       return false;
     }
 
-    return this.repo.inserisciSegnapostiSpinti(
+    const inseriti = this.repo.inserisciSegnapostiSpinti(
       spinta.conversazioneId,
       spinta.remoteKey,
       spinta.voci,
       this.now(),
     );
+    if (inseriti) {
+      this.campanello.suona(spinta.conversazioneId);
+    }
+    return inseriti;
   }
 
   #creaDaAnnuncio(spinta: {
@@ -1849,6 +1863,7 @@ export class MessaggiService {
       membri,
       tipo: membri.length > 2 ? "gruppo" : "diretta",
     });
+    this.campanello.suona(spinta.conversazioneId);
 
     return true;
   }
@@ -1974,6 +1989,7 @@ export class MessaggiService {
     if (!this.repo.ritiraVoce(conversazioneId, callerId, voceId)) {
       throw new DomainError("messaggio_inesistente", 404);
     }
+    this.campanello.suona(conversazioneId);
   }
 
   /**
@@ -2247,6 +2263,7 @@ export class MessaggiService {
     if (!accettato) {
       throw commitSuperato();
     }
+    this.campanello.suona(conversazioneId);
 
     // Un Welcome per qualcuno di un'altra casa: quella casa deve sapere che la
     // conversazione esiste, o il suo membro non saprebbe dove cercarlo. È
@@ -2539,6 +2556,10 @@ export class MessaggiService {
       void this.#annunciaComposizione(record.conversazioneId).catch(() => undefined);
     }
 
+    if (accettato) {
+      this.campanello.suona(record.conversazioneId);
+    }
+
     return accettato ? { id } : "indietro";
   }
 
@@ -2654,7 +2675,21 @@ export class MessaggiService {
 
   markRead(callerId: string, conversazioneId: string, finoA: string): void {
     this.#richiediMembro(conversazioneId, callerId);
-    this.repo.markRead(conversazioneId, callerId, finoA);
+    // Chi ha scritto vede la doppia spunta senza aspettare il giro dopo. Solo
+    // se il cursore è andato avanti: chi rilegge la stessa cosa non suona, o
+    // il proprio campanello lo sveglierebbe in un giro senza fine.
+    if (this.repo.markRead(conversazioneId, callerId, finoA)) {
+      this.campanello.suona(conversazioneId);
+    }
+  }
+
+  /**
+   * L'attesa lunga: risponde appena una conversazione di chi chiede cambia, o
+   * allo scadere di `ms` con niente. È ciò che rende la consegna immediata
+   * senza che l'app rilegga di continuo.
+   */
+  novita(callerId: string, dopo: string | undefined, ms: number) {
+    return this.campanello.attendi(dopo, (id) => this.repo.isMember(id, callerId), ms);
   }
 
   deleteConversazione(callerId: string, conversazioneId: string): void {
