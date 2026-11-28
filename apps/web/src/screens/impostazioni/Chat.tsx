@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api } from "../../api.js";
 import { useAvvisi } from "../../avvisi.js";
 import { t, tc, tn, useT } from "../../lingua.js";
+import { FRASE_MINIMA } from "../../mls/dispositivo.js";
 import { ripristina, salvaCopia as salvaCopiaMls } from "../../mls/motore.js";
 import { useSignedIn } from "../../state.js";
 import { Alert, Button, TextField } from "../../ui/index.js";
@@ -43,8 +44,8 @@ export function Chat(): React.ReactElement {
 
   const salvaCopia = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
-    if (fraseSegreta.trim().length < 8) {
-      mostraErrore(null, t("chat_chiavi.frase_corta", { n: 8 }));
+    if (fraseSegreta.trim().length < FRASE_MINIMA) {
+      mostraErrore(null, t("chat_chiavi.frase_corta", { n: FRASE_MINIMA }));
       return;
     }
     setInLavorazione(true);
@@ -176,13 +177,13 @@ export function Chat(): React.ReactElement {
             hint={t("chat_chiavi.frase.aiuto")}
             label={t("chat_chiavi.frase.etichetta")}
             onChange={(e) => setFraseSegreta(e.target.value)}
-            placeholder={t("comune.password_minimo", { n: 8 })}
+            placeholder={t("comune.password_minimo", { n: FRASE_MINIMA })}
             type="password"
             value={fraseSegreta}
           />
           <div className="button-group">
             <Button
-              disabled={inLavorazione || fraseSegreta.length < 8}
+              disabled={inLavorazione || fraseSegreta.trim().length < FRASE_MINIMA}
               type="submit"
               variant="primary"
             >
