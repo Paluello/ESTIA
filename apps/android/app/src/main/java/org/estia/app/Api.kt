@@ -126,6 +126,30 @@ suspend fun Casa.segui(instanceKey: String, username: String) =
         },
     )
 
+/** Tende la mano (ADR 0053). `instanceKey` è «locale» per un vicino di casa. */
+suspend fun Casa.tendiLaMano(instanceKey: String, username: String): Stretta =
+    chiedi(
+        Stretta.serializer(),
+        "POST",
+        "/api/v1/strette",
+        buildJsonObject {
+            put("instanceKey", instanceKey)
+            put("username", username)
+        },
+    )
+
+/** Ritira la mano: scioglie la stretta, o ritira una mano ancora tesa. */
+suspend fun Casa.sciogliLaStretta(instanceKey: String, username: String): Stretta =
+    chiedi(
+        Stretta.serializer(),
+        "POST",
+        "/api/v1/strette/sciogli",
+        buildJsonObject {
+            put("instanceKey", instanceKey)
+            put("username", username)
+        },
+    )
+
 suspend fun Casa.smettiDiSeguire(id: String) = fai("DELETE", "/api/v1/profile/follows/${e(id)}")
 
 suspend fun Casa.accettaSeguace(id: String) = fai("POST", "/api/v1/profile/followers/${e(id)}/accetta")

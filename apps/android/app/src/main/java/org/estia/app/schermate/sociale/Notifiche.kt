@@ -108,6 +108,8 @@ private fun cosa(n: Notifica): String {
         "risposta_post" -> Frasi.t("notifiche.risposta_post")
         "risposta_commento" -> Frasi.t("notifiche.risposta_commento")
         "follow_richiesta" -> Frasi.t("notifiche.follow_richiesta")
+        "stretta_tesa" -> Frasi.t("notifiche.stretta_tesa")
+        "stretta_fatta" -> Frasi.t("notifiche.stretta_fatta")
         else -> Frasi.t("notifiche.follow_nuovo")
     }
 }
@@ -315,6 +317,7 @@ private fun Riga(n: Notifica, modo: Modo, lavoro: String?, onTocco: (() -> Unit)
             val (icona, colore) = when (n.tipo) {
                 "cuore_post", "cuore_commento" -> Icons.Filled.Favorite to Lenti.cuore()
                 "risposta_post", "risposta_commento" -> IconeSociali.Commento to Lenti.segno(Modo.Casa)
+                "stretta_tesa", "stretta_fatta" -> IconeSociali.Mano to Lenti.segno(Modo.Rete)
                 else -> Icons.Filled.Person to Lenti.segno(Modo.Rete)
             }
             Box(

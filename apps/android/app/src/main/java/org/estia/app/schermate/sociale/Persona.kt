@@ -80,6 +80,10 @@ import org.estia.app.schermate.struttura.InterruttoreLente
 import org.estia.app.schermate.StatoCarico
 import org.estia.app.segui
 import org.estia.app.smettiDiSeguire
+import org.estia.app.Stretta
+import org.estia.app.ErroreCasa
+import org.estia.app.tendiLaMano
+import org.estia.app.sciogliLaStretta
 import org.estia.app.togliSeguace
 
 private fun presenzaBreve(presenza: String?): String? = when (presenza) {
@@ -255,6 +259,9 @@ fun SchermataPersona(
                             onElenco = { if (tu) elencoAperto = it },
                             casaLocale = istanza?.let { (it.name?.takeIf { n -> n.isNotBlank() } ?: nomeDiQuesta(casa)) to it.publicKey },
                             onApriCasa = onApriCasa,
+                            stretta = {
+                                p.stretta?.let { BloccoStretta(casa, chiave, chi.username, p.displayName, it) }
+                            },
                         )
                     }
                     // Chi chiede di seguirti: si decide da qui, come sul web.
@@ -365,6 +372,8 @@ private fun Testa(
     onElenco: (Int) -> Unit,
     casaLocale: Pair<String, String?>?,
     onApriCasa: () -> Unit,
+    /** La stretta di mano, sotto il nome (ADR 0053). */
+    stretta: @Composable () -> Unit = {},
 ) {
     val tu = p.relazione == "sei_tu"
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -405,6 +414,7 @@ private fun Testa(
             }
             Volto(p.displayName, p.username, 76.dp)
         }
+        if (!tu) stretta()
         if (p.bio.isNotBlank()) Text(p.bio, style = MaterialTheme.typography.bodyLarge)
         if (p.remoto == null) {
             val da = meseEAnno(p.createdAt)?.let { Frasi.t("profilo.da_quando", mapOf("quando" to it)) }
@@ -449,6 +459,87 @@ private fun Testa(
             "in_attesa" -> FilledTonalButton(onClick = {}, enabled = false, modifier = pieno) { Text(Frasi.t("profilo.richiesta_in_attesa")) }
             else -> Button(onClick = onSegui, enabled = lavoro == null, modifier = pieno) {
                 Text(Frasi.t(if (lavoro == "segui") "profilo.mando_richiesta" else "profilo.segui"))
+            }
+        }
+    }
+}
+
+/**
+ * La stretta di mano con questa persona (ADR 0053). Tre gradini: si segue, ci
+ * si segue a vicenda, ci si stringe la mano. Solo l'ultimo apre la chat fra
+ * Case diverse e i gruppi. Chi abita la stessa Casa ha la stretta di base.
+ */
+@Composable
+private fun BloccoStretta(casa: Casa, chiave: String, username: String, nome: String, iniziale: Stretta) {
+    var stretta by remember(chiave, username) { mutableStateOf(iniziale) }
+    var lavoro by remember { mutableStateOf(false) }
+    var errore by remember { mutableStateOf<String?>(null) }
+    val ambito = rememberCoroutineScope()
+    fun fai(gesto: suspend () -> Stretta) {
+        if (lavoro) return
+        lavoro = true
+        errore = null
+        ambito.launch {
+            try {
+                stretta = gesto()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ErroreCasa) {
+                errore = if (e.codice == "serve_follow_reciproco") {
+                    Frasi.t("errori.serve_follow_reciproco")
+                } else {
+                    Frasi.t("comune.non_ha_funzionato")
+                }
+            } catch (e: Exception) {
+                errore = Frasi.t("comune.non_ha_funzionato")
+            } finally {
+                lavoro = false
+            }
+        }
+    }
+    val chi = mapOf("nome" to nome)
+    val testo = when (stretta.stato) {
+        "stretta" -> stretta.il?.let { meseEAnno(it) }?.let { Frasi.t("stretta.stretta_da", mapOf("quando" to it)) } ?: Frasi.t("stretta.stretta")
+        "tesa" -> Frasi.t("stretta.tesa", chi)
+        "ricevuta" -> Frasi.t("stretta.ricevuta", chi)
+        "possibile" -> if (stretta.base) null else Frasi.t("stretta.possibile")
+        else -> Frasi.t("stretta.nessuna")
+    }
+    val fatta = stretta.stato == "stretta" || stretta.base
+    Surface(
+        color = if (fatta) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(IconeSociali.Mano, contentDescription = null, modifier = Modifier.size(22.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (stretta.base && stretta.stato != "stretta") {
+                    Text(Frasi.t("stretta.base"), style = MaterialTheme.typography.titleSmall)
+                }
+                testo?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                errore?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            }
+            when (stretta.stato) {
+                "possibile", "ricevuta" -> if (stretta.base) {
+                    OutlinedButton(onClick = { fai { casa.tendiLaMano(chiave, username) } }, enabled = !lavoro) {
+                        Text(Frasi.t("stretta.stringi"))
+                    }
+                } else {
+                    Button(onClick = { fai { casa.tendiLaMano(chiave, username) } }, enabled = !lavoro) {
+                        Text(Frasi.t("stretta.stringi"))
+                    }
+                }
+                "tesa" -> OutlinedButton(onClick = { fai { casa.sciogliLaStretta(chiave, username) } }, enabled = !lavoro) {
+                    Text(Frasi.t("stretta.ritira"))
+                }
+                "stretta" -> TextButton(onClick = { fai { casa.sciogliLaStretta(chiave, username) } }, enabled = !lavoro) {
+                    Text(Frasi.t("stretta.sciogli"))
+                }
             }
         }
     }

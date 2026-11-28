@@ -123,6 +123,21 @@ data class PaginaPersona(
     val pubblico: Boolean? = null,
     val remoto: CasaDiPersona? = null,
     val leggibile: Boolean? = null,
+    /** La stretta di mano con chi guarda (ADR 0053). Assente sul proprio profilo. */
+    val stretta: Stretta? = null,
+)
+
+/**
+ * La stretta di mano (`StrettaView`): `nessuna`, `possibile` (vi seguite, o
+ * abitate la stessa Casa), `tesa` (l'ho tesa io), `ricevuta` (l'ha tesa lui),
+ * `stretta`. `base` vuol dire stessa Casa: la mano è già stretta.
+ */
+@Serializable
+data class Stretta(
+    val stato: String = "nessuna",
+    val base: Boolean = false,
+    val il: String? = null,
+    val diPersona: Boolean = false,
 )
 
 @Serializable
