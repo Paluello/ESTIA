@@ -117,12 +117,14 @@ final class Casa: ObservableObject {
 
     private var attesa: Task<Void, Never>?
 
-    /// Riprova ogni venti secondi finché la fase resta «in attesa».
+    /// Riprova finché la fase resta «in attesa».
     private func aspetta() {
         attesa?.cancel()
         attesa = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(20))
+                // Ogni cinque secondi: chi aspetta guarda il telefono, e il
+                // sì deve vedersi subito. La domanda è piccola.
+                try? await Task.sleep(for: .seconds(5))
                 guard let self, self.fase == .inAttesa else { return }
                 await self.controllaRichiesta()
             }

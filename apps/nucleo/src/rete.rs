@@ -281,6 +281,36 @@ impl Rete {
         bail!("la Casa non accetta la connessione")
     }
 
+    /// Una domanda su una connessione nuova, chiusa subito dopo: per chi
+    /// aspetta il sì dell'amministratore. La Casa chiude le connessioni delle
+    /// chiavi che non conosce ancora, e una connessione nata prima del sì non
+    /// deve poter far sembrare che il sì non sia arrivato.
+    pub async fn chiedi_da_capo(&self, casa: &Casa, intestazione: IntestazioneRichiesta) -> Result<Risposta> {
+        let cornice = incornicia(&intestazione)?;
+        let connessione = self.collega(casa, ALPN_DISPOSITIVO).await?;
+        let esito = async {
+            let (mut invio, mut ricezione) = connessione.open_bi().await.context("stream rifiutato")?;
+            invio.write_all(&cornice).await?;
+            invio.finish()?;
+            let grezzo = tokio::time::timeout(
+                ATTESA_RISPOSTA,
+                ricezione.read_to_end(4 + TETTO_INTESTAZIONE + TETTO_CORPO_RISPOSTA),
+            )
+            .await
+            .map_err(|_| anyhow!("la Casa non ha risposto entro il tempo"))?
+            .context("risposta interrotta")?;
+            let (testa, corpo): (IntestazioneRisposta, _) = scomponi(&grezzo)?;
+            Ok(Risposta {
+                stato: testa.stato,
+                intestazioni: testa.intestazioni,
+                corpo: corpo.to_vec(),
+            })
+        }
+        .await;
+        connessione.close(0u32.into(), b"");
+        esito
+    }
+
     /// Dimentica la connessione, per esempio quando la Casa cambia.
     /// Non aspetta: se una domanda sta ancora bussando a una Casa che non
     /// risponde, uscire non deve restare in fila dietro di lei.

@@ -203,12 +203,12 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
 
     private var attesa: Job? = null
 
-    /** Riprova ogni venti secondi finché la fase resta «in attesa». */
+    /** Riprova ogni cinque secondi finché la fase resta «in attesa»: il sì deve vedersi subito. */
     private fun aspetta() {
         attesa?.cancel()
         attesa = viewModelScope.launch {
             while (_fase.value == Fase.InAttesa) {
-                delay(20_000)
+                delay(5_000)
                 controllaRichiesta()
             }
         }
