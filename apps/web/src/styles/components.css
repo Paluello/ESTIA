@@ -1901,6 +1901,31 @@ a.post__author:hover {
   margin-block-end: 0;
 }
 
+/* La stretta di mano (ADR 0053): una riga sotto il nome, con il suo gesto. */
+.stretta {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin-block-start: var(--s-3);
+  padding: var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-soft);
+}
+
+.stretta strong {
+  color: var(--text);
+}
+
+.stretta--fatta {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.stretta__errore {
+  color: var(--danger);
+}
+
 .persona__bio {
   margin-block: var(--s-3);
   white-space: pre-wrap;

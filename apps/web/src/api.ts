@@ -42,6 +42,9 @@ import type {
   FederationView,
   FollowRequest,
   FollowsView,
+  StrettaRequest,
+  StrettaView,
+  StretteView,
   ProfileSearchResult,
   ProfileView,
   UpdateProfileRequest,
@@ -487,6 +490,15 @@ export const api = {
 
   segnaNotificheViste: (token: string, lente: NotificaLente): Promise<NotificheNuove> =>
     request("/api/v1/notifiche/viste", { body: { lente }, method: "POST", token }),
+
+  /** Le mie strette di mano fuori dalla base ([ADR 0053]). Le vedo solo io. */
+  strette: (token: string): Promise<StretteView> => request("/api/v1/strette", { token }),
+
+  tendiLaMano: (token: string, body: StrettaRequest): Promise<StrettaView> =>
+    request("/api/v1/strette", { body, method: "POST", token }),
+
+  sciogliLaStretta: (token: string, body: StrettaRequest): Promise<StrettaView> =>
+    request("/api/v1/strette/sciogli", { body, method: "POST", token }),
 
   follows: (token: string): Promise<FollowsView> => request("/api/v1/profile/follows", { token }),
 

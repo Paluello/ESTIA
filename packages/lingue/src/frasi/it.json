@@ -1540,5 +1540,16 @@
   "app_ui.diagnostica": "Diagnostica",
   "app_ui.diagnostica.spiega": "Che cosa sa questo telefono della sua Casa, e gli ultimi errori. Se qualcosa non va, copialo e mandalo a chi ti aiuta: non contiene password né messaggi.",
   "errori.stretta_con_te_stesso": "Non puoi stringere la mano a te stesso.",
-  "errori.serve_follow_reciproco": "Per stringervi la mano dovete seguirvi a vicenda."
+  "errori.serve_follow_reciproco": "Per stringervi la mano dovete seguirvi a vicenda.",
+  "stretta.base": "Abitate la stessa Casa: la mano è già stretta.",
+  "stretta.stretta": "Vi siete stretti la mano.",
+  "stretta.stretta_da": "Vi siete stretti la mano a {quando}.",
+  "stretta.tesa": "Hai teso la mano a {nome}. Quando la stringe, potrete scrivervi.",
+  "stretta.ricevuta": "{nome} ti tende la mano. Stringila per scrivervi e stare negli stessi gruppi.",
+  "stretta.possibile": "Vi seguite a vicenda. Stringetevi la mano per scrivervi e stare negli stessi gruppi.",
+  "stretta.nessuna": "Per stringervi la mano dovete seguirvi a vicenda.",
+  "stretta.stringi": "Stringi la mano",
+  "stretta.ritira": "Ritira la mano",
+  "stretta.sciogli": "Sciogli",
+  "stretta.prima_di_scrivere": "prima stringetevi la mano"
 }

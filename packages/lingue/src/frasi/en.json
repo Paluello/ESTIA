@@ -1540,5 +1540,16 @@
   "app_ui.diagnostica": "Diagnostics",
   "app_ui.diagnostica.spiega": "What this phone knows about its home, and the latest errors. If something's wrong, copy it and send it to whoever is helping you: it has no passwords or messages in it.",
   "errori.stretta_con_te_stesso": "You can't shake hands with yourself.",
-  "errori.serve_follow_reciproco": "To shake hands you need to follow each other."
+  "errori.serve_follow_reciproco": "To shake hands you need to follow each other.",
+  "stretta.base": "You live in the same Home: you've already shaken hands.",
+  "stretta.stretta": "You've shaken hands.",
+  "stretta.stretta_da": "You shook hands in {quando}.",
+  "stretta.tesa": "You held out your hand to {nome}. Once they take it, you can write to each other.",
+  "stretta.ricevuta": "{nome} is holding out their hand. Take it to write to each other and share groups.",
+  "stretta.possibile": "You follow each other. Shake hands to write to each other and share groups.",
+  "stretta.nessuna": "To shake hands you need to follow each other.",
+  "stretta.stringi": "Shake hands",
+  "stretta.ritira": "Take back your hand",
+  "stretta.sciogli": "Undo",
+  "stretta.prima_di_scrivere": "shake hands first"
 }
