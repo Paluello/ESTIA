@@ -3,6 +3,9 @@
 
 package org.estia.app.schermate
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -22,8 +25,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import org.estia.app.Casa
@@ -41,19 +47,27 @@ private val schede = listOf(
 @Composable
 fun Dentro(casa: Casa) {
     var scelta by rememberSaveable { mutableIntStateOf(0) }
+    // Dentro una conversazione la barra si toglie: sotto c'è il campo per scrivere.
+    var inConversazione by remember { mutableStateOf(false) }
     Scaffold(
         // I margini di sistema li prendono le barre in alto di ogni scheda.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            NavigationBar {
-                schede.forEachIndexed { indice, scheda ->
-                    val etichetta = Frasi.t(scheda.frase)
-                    NavigationBarItem(
-                        selected = scelta == indice,
-                        onClick = { scelta = indice },
-                        icon = { Icon(if (scelta == indice) scheda.piena else scheda.vuota, contentDescription = null) },
-                        label = { Text(etichetta) },
-                    )
+            AnimatedVisibility(
+                visible = !(scelta == 1 && inConversazione),
+                enter = expandVertically(expandFrom = Alignment.Top),
+                exit = shrinkVertically(shrinkTowards = Alignment.Top),
+            ) {
+                NavigationBar {
+                    schede.forEachIndexed { indice, scheda ->
+                        val etichetta = Frasi.t(scheda.frase)
+                        NavigationBarItem(
+                            selected = scelta == indice,
+                            onClick = { scelta = indice },
+                            icon = { Icon(if (scelta == indice) scheda.piena else scheda.vuota, contentDescription = null) },
+                            label = { Text(etichetta) },
+                        )
+                    }
                 }
             }
         },
@@ -61,7 +75,7 @@ fun Dentro(casa: Casa) {
         val modificatore = Modifier.padding(margini).consumeWindowInsets(margini)
         when (scelta) {
             0 -> Bacheca(casa, modificatore)
-            1 -> Messaggi(casa, modificatore)
+            1 -> Messaggi(casa, modificatore, onAperta = { inConversazione = it })
             else -> Profilo(casa, modificatore)
         }
     }

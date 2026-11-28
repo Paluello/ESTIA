@@ -181,6 +181,19 @@ pub struct ConversazioneVista {
     pub non_letti: u32,
     pub creata_il: String,
     pub ultimo_messaggio_il: Option<String>,
+    /// Fin dove hanno letto gli altri di questa casa (`peerVistoFinoA`).
+    pub letta_fino_a: Option<String>,
+}
+
+/// Che cosa è cambiato dopo un cursore (`GET /api/v1/conversazioni/novita`).
+#[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
+pub struct Novita {
+    /// Da ripassare alla domanda dopo.
+    pub cursore: String,
+    /// Le conversazioni da rileggere.
+    pub conversazioni: Vec<String>,
+    /// Il cursore non valeva più: si rilegge tutto.
+    pub tutte: bool,
 }
 
 /// Una persona da cercare: di questa casa, o di un'altra.
@@ -321,6 +334,11 @@ pub trait Istanza: Send + Sync + 'static {
     /// Il ritiro (ADR 0043 §2): via una voce propria dalla propria casa,
     /// `DELETE …/archivio/:voce`. Una voce che non c'è, o d'altri, è un 404.
     fn ritira_voce(&self, id: &str, voce: &str) -> impl Future<Output = Esito<()>> + Send;
+    /// Il segno di lettura fino a un istante.
+    fn segna_letta(&self, id: &str, fino_a: &str) -> impl Future<Output = Esito<()>> + Send;
+    /// L'attesa lunga: torna appena cambia qualcosa, o dopo `attesa` secondi.
+    fn novita(&self, dopo: Option<&str>, attesa: u32)
+        -> impl Future<Output = Esito<Novita>> + Send;
 }
 
 /// Un deposito che la fila rifiuta perché **qualcuno è arrivato prima** sulla
@@ -543,6 +561,8 @@ struct ConversazioneJson {
     rimossi: Vec<String>,
     #[serde(default)]
     congelata: bool,
+    #[serde(default)]
+    peer_visto_fino_a: Option<String>,
 }
 
 impl From<ConversazioneJson> for ConversazioneVista {
@@ -559,8 +579,16 @@ impl From<ConversazioneJson> for ConversazioneVista {
             non_letti: c.non_letti,
             creata_il: c.created_at,
             ultimo_messaggio_il: c.ultimo_messaggio.map(|u| u.created_at),
+            letta_fino_a: c.peer_visto_fino_a,
         }
     }
+}
+
+#[derive(Deserialize)]
+struct NovitaJson {
+    cursore: String,
+    conversazioni: Vec<String>,
+    tutte: bool,
 }
 
 #[derive(Deserialize)]
@@ -1024,6 +1052,30 @@ impl<F: Filo> Istanza for IstanzaSuCasa<F> {
         self.chiedi("DELETE", della_conversazione(id, &coda), None)
             .await?;
         Ok(())
+    }
+
+    async fn segna_letta(&self, id: &str, fino_a: &str) -> Esito<()> {
+        self.chiedi(
+            "POST",
+            della_conversazione(id, "/visto"),
+            Some(json!({ "finoA": fino_a })),
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn novita(&self, dopo: Option<&str>, attesa: u32) -> Esito<Novita> {
+        let mut percorso = format!("/api/v1/conversazioni/novita?attesa={attesa}");
+        if let Some(dopo) = dopo {
+            percorso.push_str("&dopo=");
+            percorso.push_str(&componente(dopo));
+        }
+        let n = leggi::<NovitaJson>(&self.chiedi("GET", percorso, None).await?)?;
+        Ok(Novita {
+            cursore: n.cursore,
+            conversazioni: n.conversazioni,
+            tutte: n.tutte,
+        })
     }
 }
 

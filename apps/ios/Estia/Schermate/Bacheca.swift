@@ -90,7 +90,8 @@ struct Iniziale: View {
     let nome: String
     let chiave: String
 
-    private static let colori: [(Color, Color)] = [
+    /// Fondo e lettera, chiaro e scuro: toni caldi che stanno accanto all'ocra.
+    static let colori: [(Color, Color)] = [
         (Color(chiaro: 0xF6E3B4, scuro: 0x3B2E0E), Color(chiaro: 0x6B4700, scuro: 0xEBC56E)),
         (Color(chiaro: 0xD5E6DA, scuro: 0x173326), Color(chiaro: 0x1F4A39, scuro: 0x93CFAB)),
         (Color(chiaro: 0xD7E5EE, scuro: 0x162F3D), Color(chiaro: 0x204A62, scuro: 0x8FC0DE)),
@@ -99,7 +100,7 @@ struct Iniziale: View {
         (Color(chiaro: 0xE3E6C8, scuro: 0x2B2F12), Color(chiaro: 0x4A5216, scuro: 0xC9D08A)),
     ]
 
-    private static func indice(_ chiave: String) -> Int {
+    static func indice(_ chiave: String) -> Int {
         var somma = 0
         for scalare in chiave.unicodeScalars {
             somma = (somma &* 31 &+ Int(scalare.value)) & 0xFFFF

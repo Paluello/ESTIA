@@ -38,6 +38,12 @@ import { requireAuth } from "../identity/auth.js";
 import type { IdentityService } from "../identity/service.js";
 import type { MessaggiService } from "./service.js";
 
+/**
+ * Il tetto dell'attesa lunga, in secondi: sotto i 60 dell'app e i 120 del filo
+ * dei dispositivi, e sotto i tempi a cui un proxy davanti al web chiude.
+ */
+export const ATTESA_NOVITA_MAX_S = 25;
+
 export function registerMessaggiRoutes(
   app: FastifyInstance,
   services: { messaggi: MessaggiService; identity: IdentityService },
@@ -68,6 +74,51 @@ export function registerMessaggiRoutes(
       const conversazioni = services.messaggi.listConversazioni(caller.user.id);
       return { conversazioni };
     },
+  );
+
+  /**
+   * L'attesa lunga delle novità: risponde appena cambia qualcosa in una
+   * conversazione di chi chiede (una voce, un segnaposto da un'altra casa, un
+   * handshake, una lettura, chi c'è), o dopo `attesa` secondi con niente. Dice
+   * soltanto quali conversazioni: il contenuto si legge con le rotte di sempre.
+   * Senza `dopo`, o con un cursore di prima di un riavvio, risponde subito con
+   * `tutte`.
+   */
+  app.get<{
+    Querystring: { dopo?: string; attesa?: number };
+    Reply: { cursore: string; conversazioni: string[]; tutte: boolean };
+  }>(
+    "/api/v1/conversazioni/novita",
+    {
+      preHandler: asMember,
+      schema: {
+        querystring: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            dopo: { type: "string", maxLength: 64 },
+            attesa: { type: "integer", minimum: 0, maximum: ATTESA_NOVITA_MAX_S },
+          },
+        },
+        response: {
+          200: {
+            type: "object",
+            required: ["cursore", "conversazioni", "tutte"],
+            properties: {
+              cursore: { type: "string" },
+              conversazioni: { type: "array", items: { type: "string" } },
+              tutte: { type: "boolean" },
+            },
+          },
+        },
+      },
+    },
+    async (request) =>
+      services.messaggi.novita(
+        request.caller!.user.id,
+        request.query.dopo,
+        (request.query.attesa ?? ATTESA_NOVITA_MAX_S) * 1000,
+      ),
   );
 
   /** Crea o recupera una conversazione 1:1. */

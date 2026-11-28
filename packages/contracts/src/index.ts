@@ -2910,7 +2910,8 @@ export interface ConversazioneView {
   ordinataQui: boolean;
   /**
    * Fin dove ha letto l'altra persona, in una conversazione diretta con
-   * qualcuno di questa casa. `null` se non ha ancora letto, o se abita
+   * qualcuno di questa casa; in un gruppo, il più avanti fra gli altri membri
+   * di questa casa. `null` se non ha ancora letto nessuno, o se abita
    * altrove: il cursore di lettura sta nella casa di chi legge, e non
    * attraversa.
    */

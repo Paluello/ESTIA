@@ -20,6 +20,9 @@ enum Tema {
     static let sopraAccento = Color(chiaro: 0x221803, scuro: 0x1F1603)
     static let pericolo = Color(chiaro: 0xA6322A, scuro: 0xEE8A7F)
     static let sfondoPericolo = Color(chiaro: 0xFBEAE7, scuro: 0x2A1512)
+    /// La nuvoletta di chi scrive: l'ocra schiarito, perché sopra ci stiano
+    /// il testo e la doppia spunta in `testoAccento`.
+    static let nuvolaMia = Color(chiaro: 0xF7E6C1, scuro: 0x3A2F17)
 
     /// Besley solo per i titoli, a 17 punti o più e peso 600.
     static func titolo(_ dimensione: CGFloat = 28, relativo: Font.TextStyle = .largeTitle) -> Font {

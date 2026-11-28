@@ -147,6 +147,14 @@ pub struct Conversazione {
     pub ordinata_qui: bool,
     /// La casa che la ordinava è persa: si legge e basta (ADR 0042 §3).
     pub congelata: bool,
+    /// Fin dove hanno letto gli altri (in un gruppo, il più avanti), se
+    /// abitano in questa casa: i propri messaggi fin lì hanno la doppia
+    /// spunta. Il cursore di chi abita altrove non attraversa.
+    pub letta_fino_a: Option<String>,
+    /// L'ultimo messaggio aperto su questo dispositivo in questa vita
+    /// dell'app, per l'anteprima dell'elenco. Solo in memoria: il testo in
+    /// chiaro non si scrive da nessuna parte.
+    pub ultimo: Option<Messaggio>,
 }
 
 /// Come si è aperta una conversazione su questo dispositivo. Tre esiti, e la
@@ -237,6 +245,9 @@ pub struct Aggiornamento {
     pub estranei: Vec<String>,
     /// Chi è fra i membri e non ha ancora un dispositivo nel gruppo cifrato.
     pub assenti: Vec<String>,
+    /// Fin dove hanno letto gli altri di questa casa: vedi
+    /// [`Conversazione::letta_fino_a`].
+    pub letta_fino_a: Option<String>,
 }
 
 #[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
@@ -302,6 +313,8 @@ struct Aperta {
     /// Lo stato con cui ogni riga è già stata consegnata all'app.
     consegnati: HashMap<String, StatoMessaggio>,
     foglie_allineate_il: Option<Instant>,
+    /// L'ultimo messaggio dell'ultima pagina, per l'anteprima.
+    ultimo: Option<Messaggio>,
 }
 
 /* ---------- il registro, dall'istanza ---------- */
@@ -1471,6 +1484,13 @@ impl<I: Istanza> Motore<I> {
             ultimo_messaggio_il: vista.ultimo_messaggio_il.clone(),
             ordinata_qui: vista.ordinata_qui,
             congelata: vista.congelata,
+            letta_fino_a: vista.letta_fino_a.clone(),
+            ultimo: self
+                .aperte
+                .lock()
+                .unwrap()
+                .get(&vista.id)
+                .and_then(|a| a.ultimo.clone()),
         }
     }
 
@@ -1701,6 +1721,7 @@ impl<I: Istanza> Motore<I> {
             non_rispondono: Vec::new(),
             estranei: Vec::new(),
             assenti: Vec::new(),
+            letta_fino_a: None,
         };
 
         // Di un gruppo si chiede ogni volta chi c'è: è la domanda a cui la
@@ -1761,7 +1782,9 @@ impl<I: Istanza> Motore<I> {
         let pagina = self.pagina(id, None).await?;
         let nuovi = {
             let mut aperte = self.aperte.lock().unwrap();
-            let consegnati = &mut aperte.entry(conversazione.clone()).or_default().consegnati;
+            let aperta = aperte.entry(conversazione.clone()).or_default();
+            aperta.ultimo = pagina.messaggi.last().cloned();
+            let consegnati = &mut aperta.consegnati;
             let in_pagina: HashSet<&str> = pagina.messaggi.iter().map(|m| m.id.as_str()).collect();
             consegnati.retain(|id, _| in_pagina.contains(id.as_str()));
             pagina
@@ -1784,6 +1807,7 @@ impl<I: Istanza> Motore<I> {
             non_rispondono: pagina.non_rispondono,
             estranei: confronto.estranei,
             assenti: confronto.assenti,
+            letta_fino_a: vista.letta_fino_a,
         })
     }
 
@@ -1840,14 +1864,29 @@ impl<I: Istanza> Motore<I> {
         let contenuto = scrivi_contenuto(&testo, risponde.as_deref(), None);
         self.deposita_voce(id, contenuto, &messaggio.id, &messaggio.creato_il)
             .await?;
-        self.aperte
-            .lock()
-            .unwrap()
-            .entry(conversazione)
-            .or_default()
-            .consegnati
-            .insert(messaggio.id.clone(), StatoMessaggio::Letto);
+        {
+            let mut aperte = self.aperte.lock().unwrap();
+            let aperta = aperte.entry(conversazione).or_default();
+            aperta
+                .consegnati
+                .insert(messaggio.id.clone(), StatoMessaggio::Letto);
+            aperta.ultimo = Some(messaggio.clone());
+        }
         Ok(messaggio)
+    }
+
+    /// Il segno di lettura: questa persona ha visto fin qui (`creato_il`
+    /// dell'ultimo messaggio mostrato). Non passa dalla fila: non tocca MLS.
+    pub async fn segna_letta(&self, conversazione: String, fino_a: String) -> Esito<()> {
+        self.istanza.segna_letta(&conversazione, &fino_a).await
+    }
+
+    /// L'attesa lunga delle novità: torna appena cambia qualcosa in una
+    /// conversazione di questa persona, o dopo `attesa` secondi (al più 25).
+    /// Non passa dalla fila, perché aspetta: un giro o un invio intanto
+    /// vanno avanti.
+    pub async fn novita(&self, dopo: Option<String>, attesa: u32) -> Esito<crate::istanza::Novita> {
+        self.istanza.novita(dopo.as_deref(), attesa.min(25)).await
     }
 
     /// Chi è nella conversazione per la Casa, e con quanti dispositivi è nel
@@ -2298,6 +2337,29 @@ impl Sessioni {
 
     /// I dispositivi di questa persona, con chi aspetta un sì, e il codice
     /// di ciascuno da confrontare. Aggiorna anche [`Io::approvato`].
+    /// Il segno di lettura fino a `fino_a` (il `creato_il` dell'ultimo
+    /// messaggio mostrato): chi ha scritto vede la doppia spunta.
+    pub async fn segna_letta(
+        &self,
+        conversazione: String,
+        fino_a: String,
+    ) -> Result<(), ErroreNucleo> {
+        self.motore.segna_letta(conversazione, fino_a).await
+    }
+
+    /// Aspetta le novità: torna appena cambia qualcosa (un messaggio, una
+    /// lettura, chi c'è) in una conversazione di questa persona, o dopo
+    /// `attesa` secondi (al più 25) con niente. Si chiama in un giro continuo
+    /// finché la schermata è aperta, ripassando il `cursore` ricevuto. Non
+    /// tiene la fila: un invio intanto parte subito.
+    pub async fn novita(
+        &self,
+        dopo: Option<String>,
+        attesa: u32,
+    ) -> Result<crate::istanza::Novita, ErroreNucleo> {
+        self.motore.novita(dopo, attesa).await
+    }
+
     pub async fn dispositivi(&self) -> Result<Vec<MioDispositivo>, ErroreNucleo> {
         self.motore.dispositivi().await
     }
