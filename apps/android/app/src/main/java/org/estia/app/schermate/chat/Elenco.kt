@@ -213,7 +213,7 @@ internal fun ElencoConversazioni(
                 conversazioni.isEmpty() && stato == StatoElenco.Carico ->
                     Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
                 conversazioni.isEmpty() && stato == StatoElenco.Errore ->
-                    Avviso(Frasi.t("comune.non_ha_funzionato"), "")
+                    Avviso(Frasi.t("app_chat.errore_elenco"), Frasi.t("comune.non_ha_funzionato"))
                 conversazioni.isEmpty() -> Avviso(Frasi.t("app_chat.nessuna"), Frasi.t("app_chat.nessuna.testo"))
                 mostrate.isEmpty() -> Avviso(Frasi.t("app_chat.nessuna"), "")
                 else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {

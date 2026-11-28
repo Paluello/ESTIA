@@ -20,6 +20,8 @@ final class ElencoChat: ObservableObject {
     @Published private(set) var conversazioni: [Conversazione] = []
     @Published private(set) var io: Io?
     @Published private(set) var stato: Stato = .carico
+    /// Il motivo dell'ultimo guasto, da mostrare sotto l'avviso.
+    @Published private(set) var dettaglio: String?
 
     /// La conversazione sullo schermo: i suoi giri li fa lei.
     var aperta: String?
@@ -120,6 +122,9 @@ final class ElencoChat: ObservableObject {
             }
             stato = .pronto
         } catch {
+            // Il motivo vero, piccolo sotto l'avviso: senza, un guasto sul
+            // telefono di chi prova non si può capire da lontano.
+            dettaglio = String(describing: error)
             if conversazioni.isEmpty { stato = .errore }
         }
     }
@@ -253,7 +258,17 @@ struct Messaggi: View {
                 .font(Tema.corpo())
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .errore:
-            Avviso(titolo: Frasi.t("feed.errore_lettura"), testo: Frasi.t("comune.non_ha_funzionato"))
+            VStack(spacing: 12) {
+                Avviso(titolo: Frasi.t("app_chat.errore_elenco"), testo: Frasi.t("comune.non_ha_funzionato"))
+                if let dettaglio = elenco.dettaglio {
+                    Text(dettaglio)
+                        .font(Tema.corpo(.caption))
+                        .foregroundStyle(Tema.testoTenue)
+                        .multilineTextAlignment(.center)
+                        .textSelection(.enabled)
+                        .padding(.horizontal, 24)
+                }
+            }
         case .pronto:
             VStack(spacing: 0) {
                 Image(systemName: "bubble.left.and.bubble.right")

@@ -1479,5 +1479,6 @@
   "insegna.chi_legge.one": "Only the people who live here read you: {n} person",
   "insegna.chi_legge.other": "Only the {n} people of this home read you",
   "insegna.scrivi": "What do you want to tell home?",
-  "app_android.profilo.in_estianet": "On EstiaNet"
+  "app_android.profilo.in_estianet": "On EstiaNet",
+  "app_chat.errore_elenco": "I can't read your conversations."
 }
