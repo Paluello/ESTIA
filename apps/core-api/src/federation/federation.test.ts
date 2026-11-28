@@ -672,6 +672,87 @@ describe("un cuore che attraversa davvero", () => {
 });
 
 /**
+ * Le chiavi dei membri (i KeyPackage) a chi le chiede da un'altra casa.
+ * Deciso dal proprietario il 2026-11-28, seguendo ADR 0020 §1: alle collegate
+ * sì; a chi non lo è solo per una persona con cui c'è un follow accettato
+ * (ADR 0030 §1); a una sconosciuta niente, e la scorta non si tocca.
+ */
+describe("chiavi, fra due case", () => {
+  function scortaFinta(seguiti: string[] = []): MessaggiDirectory & { presi: string[] } {
+    const finta = {
+      chiaviDiFirmaDi: () => [],
+      getKeyPackages(username: string) {
+        finta.presi.push(username);
+
+        return [{ blob: `KP_DI_${username}`, id: "dev-1" }];
+      },
+      presi: [] as string[],
+      seguitiFraLoro: (_casa: string, da: string, destinatario: string) =>
+        seguiti.includes(`${da}->${destinatario}`),
+    };
+
+    return finta;
+  }
+
+  const chi = { nome: "anna", prova: "prova-chiavi" };
+
+  it("una casa collegata le ottiene", async () => {
+    await dueCase(async (a, b) => {
+      b.federation.useMessaggi(scortaFinta());
+
+      await a.federation.requestConnection(b.endpoint.ticket ?? "");
+      await b.federation.accept(a.endpoint.endpointId ?? "");
+      await a.federation.requestConnection(b.endpoint.ticket ?? "");
+
+      expect(
+        await a.federation.fetchChiavi(b.endpoint.ticket ?? "", chi, {
+          da: "anna",
+          destinatario: "bruno",
+        }),
+      ).toEqual({ esito: "chiavi", packages: [{ blob: "KP_DI_bruno", id: "dev-1" }] });
+    });
+  }, 30_000);
+
+  it("una sconosciuta non le ottiene, e la scorta non si consuma", async () => {
+    // Revisione interna, 2026-11-27: chiunque non fosse bloccata riceveva un
+    // KeyPackage, cioè la prova che il nome esiste, e ne bruciava uno.
+    await dueCase(async (a, b) => {
+      const scorta = scortaFinta();
+      b.federation.useMessaggi(scorta);
+
+      await a.federation.ping(b.endpoint.ticket ?? "");
+
+      expect(
+        await a.federation.fetchChiavi(b.endpoint.ticket ?? "", chi, {
+          da: "anna",
+          destinatario: "bruno",
+        }),
+      ).toEqual({ esito: "nessuna" });
+      expect(scorta.presi).toEqual([]);
+    });
+  }, 30_000);
+
+  it("senza collegamento, solo per la persona con cui c'è un follow", async () => {
+    await dueCase(async (a, b) => {
+      const scorta = scortaFinta(["anna->bruno"]);
+      b.federation.useMessaggi(scorta);
+
+      await a.federation.ping(b.endpoint.ticket ?? "");
+      const ticket = b.endpoint.ticket ?? "";
+
+      expect(
+        (await a.federation.fetchChiavi(ticket, chi, { da: "anna", destinatario: "bruno" })).esito,
+      ).toBe("chiavi");
+      // Lo stesso follow non apre le chiavi di un altro di qua.
+      expect(
+        await a.federation.fetchChiavi(ticket, chi, { da: "anna", destinatario: "carla" }),
+      ).toEqual({ esito: "nessuna" });
+      expect(scorta.presi).toEqual(["bruno"]);
+    });
+  }, 30_000);
+});
+
+/**
  * Il registro delle chiavi di firma che attraversa ([ADR 0042](../../../../docs/adr/0042-come-mls-attraversa.md) §1).
  *
  * È la prima delle otto operazioni, e quella su cui poggia l'autenticazione

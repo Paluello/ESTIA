@@ -1,6 +1,6 @@
 # ADR 0052 — L'archivio dei gruppi: a che cosa è legata una voce, e da dove viene la chiave nuova
 
-- Stato: **Proposed** — sono tre scelte crittografiche fatte costruendo i gruppi (M8) e la correzione chiesta dalla revisione di sicurezza del 2026-11-27. Il codice che le attua è costruito e provato; **non vanno considerate definitive finché il proprietario non le accetta**. Cambiare la prima dopo vuol dire che le voci scritte nel frattempo si aprono come «di prima»; cambiare la seconda vuol dire che i client vecchi e nuovi derivano catene diverse
+- Stato: **Accepted** — le tre scelte crittografiche, e quelle sul trasloco della PR #29 (copia cifrata dell'archivio nel browser, ripartenza dopo 30 giorni di silenzio), accettate dal proprietario il 2026-11-28. Cambiare la prima da qui in poi vuol dire che le voci scritte nel frattempo si aprono come «di prima»; cambiare la seconda vuol dire che i client vecchi e nuovi derivano catene diverse
 - Data: 2026-11-27
 - Proprietario: progetto ESTIA
 - Dipende da: [ADR 0037](0037-la-cronologia-e-un-archivio-non-una-chiave.md) §3 (la catena d'archivio), [ADR 0038](0038-mls-si-adotta-e-si-comincia-dal-web.md), [ADR 0040](0040-un-membro-ha-piu-di-un-dispositivo.md), [ADR 0042](0042-come-mls-attraversa.md) §3 e §«Aggiunta del 2026-11-27», [ADR 0043](0043-custodia-lato-mittente.md)
