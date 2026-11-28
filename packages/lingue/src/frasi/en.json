@@ -1468,5 +1468,12 @@
   "aggiungi_dispositivo.scorciatoia": "Link your phone or another computer",
   "tempo.oggi": "Today",
   "tempo.ieri_maiuscolo": "Yesterday",
-  "messaggi.in_fondo": "Jump to the latest messages"
+  "messaggi.in_fondo": "Jump to the latest messages",
+  "app_ios.crea.scarta.titolo": "Discard this post?",
+  "app_ios.crea.scarta": "Discard",
+  "app_ios.crea.continua": "Keep writing",
+  "app_ios.profilo.post": "Posts",
+  "app_ios.profilo.foto": "Photos",
+  "app_ios.profilo.seguiti": "following",
+  "app_ios.profilo.follower": "followers"
 }

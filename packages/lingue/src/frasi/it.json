@@ -1468,5 +1468,12 @@
   "aggiungi_dispositivo.scorciatoia": "Collega il telefono o un altro computer",
   "tempo.oggi": "Oggi",
   "tempo.ieri_maiuscolo": "Ieri",
-  "messaggi.in_fondo": "Vai ai messaggi più recenti"
+  "messaggi.in_fondo": "Vai ai messaggi più recenti",
+  "app_ios.crea.scarta.titolo": "Scartare il messaggio?",
+  "app_ios.crea.scarta": "Scarta",
+  "app_ios.crea.continua": "Continua a scrivere",
+  "app_ios.profilo.post": "Post",
+  "app_ios.profilo.foto": "Foto",
+  "app_ios.profilo.seguiti": "seguiti",
+  "app_ios.profilo.follower": "follower"
 }

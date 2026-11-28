@@ -10,26 +10,6 @@ struct Utente: Decodable, Equatable {
     let displayName: String
 }
 
-struct Autore: Decodable, Equatable {
-    let id: String
-    let username: String
-    let displayName: String
-}
-
-struct Post: Decodable, Identifiable, Equatable {
-    let id: String
-    let author: Autore
-    let body: String
-    let createdAt: String
-    let likeCount: Int
-    let commentCount: Int
-}
-
-struct PaginaBacheca: Decodable {
-    let posts: [Post]
-    let nextCursor: String?
-}
-
 enum ErroreCasa: Error {
     /// La Casa ha risposto con uno stato che non è 2xx, e il suo codice d'errore.
     case risposta(stato: Int, codice: String?)
@@ -51,6 +31,9 @@ final class Casa: ObservableObject {
 
     @Published private(set) var fase: Fase = .avvio
     @Published private(set) var utente: Utente?
+    /// Come si chiama la Casa e quanti ci abitano: lo dicono il compositore
+    /// («Lo vedono solo i membri di …») e la ricerca.
+    @Published private(set) var istanza: IstanzaPubblica?
     private var collegamento: Collegamento?
     private var cassaforte: Cassaforte?
     /// Le conversazioni MLS, aperte la prima volta che servono.
@@ -144,17 +127,28 @@ final class Casa: ObservableObject {
         try? await collegamento?.dimenticaCasa()
         sessioni = nil
         utente = nil
+        istanza = nil
+        // Le immagini sono materiale della sessione (ADR 0012): uscendo non
+        // restano in memoria.
+        MemoriaImmagini.condivisa.svuota()
         fase = .ingresso
     }
 
-    /// Una richiesta dell'API dei membri, sul filo verso la Casa.
-    func chiedi<T: Decodable>(_ tipo: T.Type, _ metodo: String, _ percorso: String) async throws -> T {
+    /// Una richiesta dell'API dei membri, sul filo verso la Casa: qualunque
+    /// metodo, con un corpo già fatto. Una risposta che non è 2xx diventa
+    /// `ErroreCasa.risposta`, con il codice che la Casa ha dato.
+    func richiesta(
+        _ metodo: String, _ percorso: String,
+        corpo: Data = Data(), tipoContenuto: String? = nil, accetta: String = "application/json"
+    ) async throws -> RispostaCasa {
         guard let collegamento else { throw ErroreCasa.irraggiungibile }
+        var intestazioni = ["accept": accetta]
+        // Solo con un corpo: Fastify rifiuta un JSON vuoto dichiarato.
+        if let tipoContenuto, !corpo.isEmpty { intestazioni["content-type"] = tipoContenuto }
         let risposta: RispostaCasa
         do {
             risposta = try await collegamento.chiedi(
-                metodo: metodo, percorso: percorso,
-                intestazioni: ["accept": "application/json"], corpo: Data()
+                metodo: metodo, percorso: percorso, intestazioni: intestazioni, corpo: corpo
             )
         } catch {
             throw ErroreCasa.irraggiungibile
@@ -163,7 +157,46 @@ final class Casa: ObservableObject {
             let codice = (try? JSONSerialization.jsonObject(with: risposta.corpo) as? [String: Any])?["code"] as? String
             throw ErroreCasa.risposta(stato: Int(risposta.stato), codice: codice)
         }
+        return risposta
+    }
+
+    /// Una richiesta senza corpo, con la risposta in JSON.
+    func chiedi<T: Decodable>(_ tipo: T.Type, _ metodo: String, _ percorso: String) async throws -> T {
+        let risposta = try await richiesta(metodo, percorso)
         return try JSONDecoder().decode(T.self, from: risposta.corpo)
+    }
+
+    /// Una richiesta con un corpo JSON, e la risposta in JSON.
+    func chiedi<T: Decodable, C: Encodable>(
+        _ tipo: T.Type, _ metodo: String, _ percorso: String, corpo: C
+    ) async throws -> T {
+        let dati = try JSONEncoder().encode(corpo)
+        let risposta = try await richiesta(metodo, percorso, corpo: dati, tipoContenuto: "application/json")
+        return try JSONDecoder().decode(T.self, from: risposta.corpo)
+    }
+
+    /// Una richiesta di cui conta solo che riesca (spesso un 204).
+    func esegui(_ metodo: String, _ percorso: String) async throws {
+        _ = try await richiesta(metodo, percorso)
+    }
+
+    func esegui<C: Encodable>(_ metodo: String, _ percorso: String, corpo: C) async throws {
+        let dati = try JSONEncoder().encode(corpo)
+        _ = try await richiesta(metodo, percorso, corpo: dati, tipoContenuto: "application/json")
+    }
+
+    /// I byte di una risorsa, per esempio un'immagine (`/api/v1/media/…`):
+    /// passano dal filo come tutto il resto, mai da un URL che funzioni da
+    /// solo (ADR 0012).
+    func scarica(_ percorso: String) async throws -> Data {
+        try await richiesta("GET", percorso, accetta: "image/*").corpo
+    }
+
+    /// Un'immagine caricata come corpo intero della richiesta, senza
+    /// multipart: è quello che fa il web (`POST /api/v1/media`, ADR 0011).
+    func caricaImmagine(_ dati: Data, tipo: String) async throws -> MediaCaricato {
+        let risposta = try await richiesta("POST", "/api/v1/media", corpo: dati, tipoContenuto: tipo)
+        return try JSONDecoder().decode(MediaCaricato.self, from: risposta.corpo)
     }
 
     /// Prepara il dispositivo per le conversazioni (identità MLS, chiave di
@@ -176,9 +209,19 @@ final class Casa: ObservableObject {
         return aperte
     }
 
-    private func aggiornaUtente() async {
+    /// Chi sei, di nuovo: dopo l'ingresso, e dopo aver cambiato il nome.
+    func aggiornaUtente() async {
         if let io = try? await chiedi(Utente.self, "GET", "/api/v1/auth/me") {
             utente = io
         }
+        if istanza == nil, let casa = try? await chiedi(IstanzaPubblica.self, "GET", "/api/v1/instance") {
+            istanza = casa
+        }
+    }
+
+    /// Il nome della Casa, o «questa istanza» finché non si sa.
+    var nomeIstanza: String {
+        if let nome = istanza?.name, !nome.isEmpty { return nome }
+        return Frasi.t("comune.questa_istanza")
     }
 }
