@@ -13,6 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -81,6 +82,22 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
 
     /** Un collegamento `estia://ingresso` arrivato da fuori, per la schermata d'ingresso. */
     val collegamentoArrivato = MutableStateFlow<String?>(null)
+
+    /** L'app si vede: l'attesa lunga delle novità gira solo allora. */
+    private val _primoPiano = MutableStateFlow(false)
+    val primoPiano: StateFlow<Boolean> = _primoPiano.asStateFlow()
+
+    /** Le novità delle conversazioni, una sola attesa lunga per tutta l'app. */
+    val ascolto = Ascolto(viewModelScope, ::sessioniPronte) { _fase.first { it == Fase.Dentro } }
+
+    /** I messaggi scritti che stanno partendo, o che non sono partiti. */
+    val posta = Posta(viewModelScope, ::sessioniPronte)
+
+    /** Da `onStart` e `onStop` dell'attività. */
+    fun inPrimoPiano(attivo: Boolean) {
+        _primoPiano.value = attivo
+        if (attivo) ascolto.avvia() else ascolto.ferma()
+    }
 
     init {
         viewModelScope.launch {
@@ -165,8 +182,11 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
 
     fun esci() {
         viewModelScope.launch {
+            ascolto.ferma()
+            posta.svuota()
             runCatching { collegamento?.dimenticaCasa() }
             serraturaSessioni.withLock { sessioni = null }
+            if (_primoPiano.value) ascolto.avvia()
             _utente.value = null
             _fase.value = Fase.Ingresso
         }

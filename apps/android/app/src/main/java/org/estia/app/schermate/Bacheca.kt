@@ -153,7 +153,7 @@ private fun quando(iso: String): String? = runCatching {
     ).toString()
 }.getOrNull()
 
-private val coloriAvatar = listOf(
+internal val coloriAvatar = listOf(
     Color(0xFFF6E3B4) to Color(0xFF6B4700),
     Color(0xFFD5E6DA) to Color(0xFF1F4A39),
     Color(0xFFD7E5EE) to Color(0xFF204A62),
@@ -162,7 +162,7 @@ private val coloriAvatar = listOf(
     Color(0xFFE3E6C8) to Color(0xFF4A5216),
 )
 
-private val coloriAvatarScuri = listOf(
+internal val coloriAvatarScuri = listOf(
     Color(0xFF3B2E0E) to Color(0xFFEBC56E),
     Color(0xFF173326) to Color(0xFF93CFAB),
     Color(0xFF162F3D) to Color(0xFF8FC0DE),

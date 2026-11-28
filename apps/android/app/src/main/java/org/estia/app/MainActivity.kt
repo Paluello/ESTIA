@@ -37,6 +37,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        casa.inPrimoPiano(true)
+    }
+
+    override fun onStop() {
+        casa.inPrimoPiano(false)
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         ricevi(intent)

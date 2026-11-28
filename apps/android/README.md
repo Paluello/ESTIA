@@ -4,12 +4,15 @@ L'app Android di ESTIA in Jetpack Compose e Material 3 ([ADR 0051](../../docs/ad
 
 Per ora fa tre cose: l'ingresso nella Casa con il codice del QR, la bacheca e il profilo, con l'uscita da questo dispositivo.
 
+I messaggi (`schermate/Messaggi.kt` e `schermate/chat/`) seguono i gesti delle chat che si usano già: l'elenco con avatar, ultima riga, ora, non letti e spunta del proprio ultimo messaggio, con la ricerca; la conversazione dal basso, con le nuvolette raggruppate per chi scrive, i giorni, la riga dei non letti, la risposta trascinando la nuvoletta o dal tocco lungo, il tasto per tornare in fondo. Un messaggio compare subito con l'orologio, poi una spunta quando la Casa l'ha preso e due quando l'ha letto qualcuno della stessa Casa; se non parte resta lì, da riprovare o scartare. Le novità non si chiedono a orologio: `Ascolto.kt` tiene un'attesa lunga sola (`novita` del nucleo) finché l'app è in primo piano, e le schermate rileggono soltanto ciò che è cambiato.
+
 Dal profilo si aprono i propri dispositivi ([ADR 0040](../../docs/adr/0040-un-membro-ha-piu-di-un-dispositivo.md), `schermate/Dispositivi.kt`): chi ha il sì, chi lo aspetta con il codice da confrontare, chi è stato revocato; il sì, il no e la revoca con conferma. Finché il telefono aspetta il sì, i messaggi mostrano il suo codice al posto dell'elenco.
 
 ## Che cosa c'è
 
 - `app/src/main/java/org/estia/app/`
   - `Casa.kt`: lo stato dell'app e le richieste alla Casa, sul filo `estia/dispositivo/1`.
+  - `Ascolto.kt`: l'attesa lunga delle novità delle conversazioni e la posta in uscita.
   - `Cassaforte.kt`: il `Deposito` del nucleo. È una chiave AES nell'Android Keystore e i file sigillati in `noBackupFilesDir`.
   - `Frasi.kt`: le frasi di `packages/lingue`, con le stesse regole del web.
   - `aspetto/Tema.kt`: i colori ocra dello studio e i caratteri Besley e Atkinson Hyperlegible Next (OFL 1.1, licenze in `assets/licenze`).
