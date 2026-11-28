@@ -1993,6 +1993,43 @@ export const profileSearchResultSchema = {
 } as const;
 
 /**
+ * Chi abita la Casa, visto da chi ci abita: il nome e il ruolo.
+ *
+ * Serve alle app per la pagina della Casa e per dire a un membro a chi
+ * chiedere quando una funzione è di chi amministra («Per invitare qualcunə
+ * chiedi a…»). Solo per chi è entrato: fuori casa l'elenco non esce, e la
+ * presenza in EstiaNet non c'entra, perché è lo sguardo dei vicini.
+ */
+export interface PersonaDiCasa {
+  username: string;
+  displayName: string;
+  role: UserRole;
+}
+
+export const personaDiCasaSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["username", "displayName", "role"],
+  properties: {
+    username: { type: "string" },
+    displayName: { type: "string" },
+    role: { type: "string", enum: USER_ROLES },
+  },
+} as const;
+
+export interface PersoneDiCasa {
+  /** Prima chi amministra, poi chi modera, poi gli altri; per nome. */
+  persone: PersonaDiCasa[];
+}
+
+export const personeDiCasaSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["persone"],
+  properties: { persone: { type: "array", items: personaDiCasaSchema } },
+} as const;
+
+/**
  * Un follow, visto da chi amministra il proprio profilo.
  *
  * `instanceKey` c'è sempre e non è un dettaglio tecnico: un nome remoto senza

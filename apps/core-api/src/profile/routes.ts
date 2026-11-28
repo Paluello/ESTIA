@@ -6,6 +6,7 @@ import {
   followsViewSchema,
   likeResponseSchema,
   personViewSchema,
+  personeDiCasaSchema,
   profileSearchResultSchema,
   profileViewSchema,
   timelinePageSchema,
@@ -19,6 +20,7 @@ import {
   type FollowsView,
   type LikeResponse,
   type PersonView,
+  type PersoneDiCasa,
   type ProfileSearchResult,
   type ProfileView,
   type Relazione,
@@ -563,6 +565,20 @@ export function registerProfileRoutes(
    * è in EstiaNet, dallo stesso metodo che risponde sul protocollo. Privato o
    * pubblico decide i post sul profilo, non l'elenco (ADR 0018).
    */
+  /**
+   * Chi abita la Casa, per chi ci abita. Le app ne hanno bisogno per la
+   * pagina della Casa e per dire a un membro a chi chiedere una funzione che
+   * è di chi amministra. Fuori casa non esce: non c'è una rotta federata.
+   */
+  app.get<{ Reply: PersoneDiCasa }>(
+    "/api/v1/casa/persone",
+    {
+      preHandler: authenticated,
+      schema: { response: { 200: personeDiCasaSchema, 401: errorResponseSchema }, tags: ["profile"] },
+    },
+    async () => ({ persone: services.profiles.members() }),
+  );
+
   app.get<{ Querystring: { q?: string; ambito?: SearchScope }; Reply: ProfileSearchResult }>(
     "/api/v1/profiles",
     {

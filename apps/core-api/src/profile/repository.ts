@@ -61,6 +61,8 @@ export interface ProfileRepository {
    * screen has not thereby hidden from their own neighbours.
    */
   searchMembers(term: string, limit: number): ProfileRecord[];
+  /** Chi abita la Casa con il suo ruolo: prima chi amministra, poi chi modera. */
+  listMembers(limit: number): Array<{ username: string; displayName: string; role: string }>;
 }
 
 type Row = {
@@ -162,6 +164,20 @@ export class SqliteProfileRepository implements ProfileRepository {
       .all(like, like, limit) as Row[];
 
     return rows.map(toRecord);
+  }
+
+  public listMembers(limit: number): Array<{ username: string; displayName: string; role: string }> {
+    const rows = this.database
+      .prepare(
+        `SELECT username, display_name, role FROM users
+          WHERE deleted_at IS NULL
+          ORDER BY CASE role WHEN 'instance_admin' THEN 0 WHEN 'instance_moderator' THEN 1 ELSE 2 END,
+                   LOWER(display_name), username
+          LIMIT ?`,
+      )
+      .all(limit) as Array<{ username: string; display_name: string; role: string }>;
+
+    return rows.map((r) => ({ displayName: r.display_name, role: r.role, username: r.username }));
   }
 
   public searchPublic(term: string, limit: number): ProfileRecord[] {
