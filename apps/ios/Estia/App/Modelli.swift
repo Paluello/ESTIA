@@ -53,6 +53,20 @@ struct PersoneDiCasa: Decodable {
     let persone: [PersonaDiCasa]
 }
 
+/// Chi ha aperto un invito e chiede di entrare (`JoinRequestView`): entra
+/// solo quando chi amministra dice di sì.
+struct RichiestaIngresso: Decodable, Identifiable, Equatable {
+    let id: String
+    let username: String
+    let displayName: String
+    let message: String
+    let createdAt: String
+}
+
+struct RichiesteIngresso: Decodable {
+    let requests: [RichiestaIngresso]
+}
+
 /// Un invito appena creato: il link da mandare e, a rete accesa, il testo
 /// del QR per l'app.
 struct InvitoCreato: Decodable {

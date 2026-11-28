@@ -50,6 +50,10 @@ import org.estia.app.Frasi
 import org.estia.app.InvitoCreato
 import org.estia.app.aspetto.Piastrella
 import org.estia.app.creaInvito
+import org.estia.app.RichiestaIngresso
+import org.estia.app.decidiIngresso
+import org.estia.app.richiesteIngresso
+import org.estia.app.schermate.sociale.quando
 import org.estia.app.schermate.GruppoImpostazioni
 import org.estia.app.schermate.PaginaSemplice
 import org.estia.app.schermate.sociale.Volto
@@ -89,6 +93,15 @@ fun SchermataCasa(
                 Icon(if (amministra) Icons.Filled.Add else Icons.Filled.Lock, contentDescription = null)
                 Text(Frasi.t("app_ui.invita"), modifier = Modifier.padding(start = 8.dp))
             }
+        }
+        if (casa.amministra) RichiesteDiIngresso(casa, persone)
+        if (persone.daAggiornare) {
+            Text(
+                Frasi.t("app_ui.casa.da_aggiornare"),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
         }
         if (persone.persone.isNotEmpty()) {
             GruppoImpostazioni(Frasi.t("app_ui.persone.other", mapOf("n" to "${persone.persone.size}"))) {
@@ -251,5 +264,83 @@ fun PaginaDalPannello(titolo: String, onIndietro: () -> Unit, modifier: Modifier
                 textAlign = TextAlign.Center,
             )
         }
+    }
+}
+
+/** Chi ha aperto un invito e aspetta: solo chi amministra lo vede, e decide qui. */
+@Composable
+fun RichiesteDiIngresso(casa: Casa, persone: PersoneDellaCasa) {
+    val ambito = rememberCoroutineScope()
+    var richieste by remember { mutableStateOf<List<RichiestaIngresso>?>(null) }
+    var lavoro by remember { mutableStateOf<String?>(null) }
+    var esito by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    LaunchedEffect(Unit) { richieste = runCatching { casa.richiesteIngresso() }.getOrDefault(emptyList()) }
+
+    fun decidi(r: RichiestaIngresso, si: Boolean) {
+        if (lavoro != null) return
+        lavoro = (if (si) "si:" else "no:") + r.id
+        ambito.launch {
+            try {
+                casa.decidiIngresso(r.id, si)
+                esito = (if (si) Frasi.t("inviti.entrato", mapOf("nome" to r.displayName)) else Frasi.t("inviti.rifiutata")) to false
+                richieste = richieste.orEmpty().filter { it.id != r.id }
+                persone.carica(casa)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                esito = Frasi.t("inviti.non_ha_funzionato") to true
+            } finally {
+                lavoro = null
+            }
+        }
+    }
+
+    GruppoImpostazioni(Frasi.t("inviti.chi_ha_chiesto")) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            esito?.let { (testo, guasto) ->
+                Text(testo, color = if (guasto) MaterialTheme.colorScheme.error else org.estia.app.aspetto.Lenti.bene())
+            }
+            val elenco = richieste
+            when {
+                elenco == null -> Text(Frasi.t("comune.carico"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                elenco.isEmpty() -> Text(
+                    Frasi.t("inviti.nessuno_aspetta"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                else -> elenco.forEach { r ->
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Volto(r.displayName, r.username, 40.dp)
+                            Column {
+                                Text(r.displayName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "@${r.username} · " + Frasi.t("inviti.ha_chiesto", mapOf("quando" to (quando(r.createdAt) ?: ""))),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        if (r.message.isNotBlank()) Text("«${r.message}»", style = MaterialTheme.typography.bodyMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { decidi(r, true) }, enabled = lavoro == null) {
+                                Text(Frasi.t(if (lavoro == "si:${r.id}") "inviti.apro" else "inviti.fai_entrare"))
+                            }
+                            OutlinedButton(onClick = { decidi(r, false) }, enabled = lavoro == null) {
+                                Text(Frasi.t(if (lavoro == "no:${r.id}") "inviti.rifiuto_richiesta" else "profilo.rifiuta"))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Le richieste d'ingresso in una pagina, dalle Impostazioni. */
+@Composable
+fun SchermataRichieste(casa: Casa, persone: PersoneDellaCasa, onIndietro: () -> Unit, modifier: Modifier = Modifier) {
+    PaginaSemplice(Frasi.t("inviti.chi_ha_chiesto"), onIndietro, modifier) {
+        RichiesteDiIngresso(casa, persone)
     }
 }

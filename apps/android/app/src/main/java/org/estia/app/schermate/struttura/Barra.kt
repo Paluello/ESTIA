@@ -180,6 +180,7 @@ object Pagine {
     const val INVITO = "invito"
     const val NAVIGAZIONE = "navigazione"
     const val DISPOSITIVI = "dispositivi"
+    const val RICHIESTE = "richieste"
     const val PRESENZA = "presenza"
     const val DAL_PANNELLO_RETE = "pannello|rete"
     const val DAL_PANNELLO_BACKUP = "pannello|backup"
@@ -207,11 +208,18 @@ class PersoneDellaCasa {
     var persone by mutableStateOf<List<PersonaDiCasa>>(emptyList())
         private set
 
+    /** La Casa non conosce ancora la rotta: va aggiornata. */
+    var daAggiornare by mutableStateOf(false)
+        private set
+
     suspend fun carica(casa: Casa) {
         try {
             persone = casa.personeDiCasa()
+            daAggiornare = false
         } catch (e: CancellationException) {
             throw e
+        } catch (e: org.estia.app.ErroreCasa) {
+            if (e.stato == 404) daAggiornare = true
         } catch (e: Exception) {
             // Senza nomi la frase resta gentile: «chiedi a chi amministra».
         }

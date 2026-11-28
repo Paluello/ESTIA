@@ -48,6 +48,7 @@ import org.estia.app.schermate.struttura.PaginaDalPannello
 import org.estia.app.schermate.struttura.PersoneDellaCasa
 import org.estia.app.schermate.struttura.SchermataCasa
 import org.estia.app.schermate.struttura.SchermataInvito
+import org.estia.app.schermate.struttura.SchermataRichieste
 import org.estia.app.schermate.struttura.SchermataNavigazione
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
@@ -321,6 +322,7 @@ fun Dentro(casa: Casa) {
                         onIndietro = ::indietro,
                     )
                     tappa == Pagine.CASA -> SchermataCasa(casa, persone, onIndietro = ::indietro, onPagina = ::apri, modifier = pieno)
+                    tappa == Pagine.RICHIESTE -> SchermataRichieste(casa, persone, onIndietro = ::indietro, modifier = pieno)
                     tappa == Pagine.INVITO -> SchermataInvito(casa, onIndietro = ::indietro, modifier = pieno)
                     tappa == Pagine.NAVIGAZIONE -> SchermataNavigazione(casa, onIndietro = ::indietro, modifier = pieno)
                     tappa == Pagine.DISPOSITIVI -> ElencoDispositivi(casa, onIndietro = ::indietro, onCambiato = {}, modifier = pieno)

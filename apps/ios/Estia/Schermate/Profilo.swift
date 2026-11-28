@@ -125,6 +125,12 @@ struct SchermataImpostazioni: View {
                     SchermataInvito()
                 }
                 rigaAmministrazione(
+                    titolo: Frasi.t("inviti.chi_ha_chiesto"), simbolo: "person.crop.circle.badge.questionmark",
+                    colore: Tema.bene, azione: Frasi.t("app_ui.solo_admin.accogliere")
+                ) {
+                    SchermataRichieste()
+                }
+                rigaAmministrazione(
                     titolo: Frasi.t("app_ui.rete_estia"), simbolo: "point.3.connected.trianglepath.dotted",
                     colore: Tema.testoRete, azione: Frasi.t("app_ui.solo_admin.rete")
                 ) {

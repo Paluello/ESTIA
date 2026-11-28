@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -212,6 +213,8 @@ fun Impostazioni(
             )
             Divisore()
             Amministrazione(Frasi.t("app_ui.invita"), Icons.Filled.Add, Lenti.segno(org.estia.app.Modo.Casa), Frasi.t("app_ui.solo_admin.invitare"), Pagine.INVITO)
+            Divisore()
+            Amministrazione(Frasi.t("inviti.chi_ha_chiesto"), Icons.Filled.Person, Lenti.bene(), Frasi.t("app_ui.solo_admin.accogliere"), Pagine.RICHIESTE)
             Divisore()
             Amministrazione(Frasi.t("app_ui.rete_estia"), IconeSociali.Rete, Lenti.segno(org.estia.app.Modo.Rete), Frasi.t("app_ui.solo_admin.rete"), Pagine.DAL_PANNELLO_RETE)
             Divisore()

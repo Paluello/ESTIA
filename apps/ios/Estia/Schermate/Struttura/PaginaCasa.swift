@@ -38,9 +38,18 @@ struct SchermataCasa: View {
                 .listRowBackground(Color.clear)
             }
 
+            if casa.amministra {
+                RichiesteDiIngresso()
+            }
+
             Section(Frasi.t("app_ui.casa.chi_abita")) {
                 if persone.persone.isEmpty && !persone.letto {
                     ProgressView().frame(maxWidth: .infinity)
+                }
+                if persone.daAggiornare {
+                    Text(Frasi.t("app_ui.casa.da_aggiornare"))
+                        .font(Tema.corpo(.subheadline))
+                        .foregroundStyle(Tema.testoTenue)
                 }
                 ForEach(persone.persone) { p in
                     NavigationLink(value: RiferimentoPersona(username: p.username, instanceKey: nil)) {
@@ -183,5 +192,111 @@ struct SchermataInvito: View {
         } catch {
             errore = Frasi.errore(error, ripiego: Frasi.t("comune.non_ha_funzionato"))
         }
+    }
+}
+
+/// Chi ha aperto un invito e aspetta di entrare: solo chi amministra lo vede,
+/// e decide qui. Un invito non fa entrare nessuno da solo.
+struct RichiesteDiIngresso: View {
+    @EnvironmentObject private var casa: Casa
+    @EnvironmentObject private var persone: PersoneDellaCasa
+    @State private var richieste: [RichiestaIngresso] = []
+    @State private var letto = false
+    @State private var lavoro: String?
+    @State private var esito: String?
+    @State private var guasto = false
+
+    var body: some View {
+        Section {
+            if let esito {
+                Text(esito)
+                    .font(Tema.corpo(.subheadline))
+                    .foregroundStyle(guasto ? Tema.pericolo : Tema.bene)
+            }
+            if richieste.isEmpty {
+                if letto {
+                    Text(Frasi.t("inviti.nessuno_aspetta"))
+                        .font(Tema.corpo(.subheadline))
+                        .foregroundStyle(Tema.testoTenue)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity)
+                }
+            }
+            ForEach(richieste) { r in
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 12) {
+                        Avatar(nome: r.displayName, chiave: r.username, lato: 40)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(r.displayName)
+                                .font(Tema.corpo(.body, peso: .semibold))
+                                .foregroundStyle(Tema.testo)
+                            Text("@\(r.username) · " + Frasi.t("inviti.ha_chiesto", ["quando": QuandoPost.breve(r.createdAt)]))
+                                .font(Tema.corpo(.footnote))
+                                .foregroundStyle(Tema.testoTenue)
+                        }
+                    }
+                    if !r.message.isEmpty {
+                        Text("«\(r.message)»")
+                            .font(Tema.corpo(.subheadline))
+                            .foregroundStyle(Tema.testo)
+                    }
+                    HStack(spacing: 8) {
+                        Button(lavoro == "si:" + r.id ? Frasi.t("inviti.apro") : Frasi.t("inviti.fai_entrare")) {
+                            Task { await decidi(r, si: true) }
+                        }
+                        .modifier(PulsantePieno())
+                        Button(lavoro == "no:" + r.id ? Frasi.t("inviti.rifiuto_richiesta") : Frasi.t("profilo.rifiuta")) {
+                            Task { await decidi(r, si: false) }
+                        }
+                        .modifier(PulsanteChiaro())
+                    }
+                    .font(Tema.corpo(.footnote, peso: .semibold))
+                    .controlSize(.small)
+                    .disabled(lavoro != nil)
+                }
+                .padding(.vertical, 4)
+            }
+        } header: {
+            Text(Frasi.t("inviti.chi_ha_chiesto"))
+        }
+        .listRowBackground(Tema.superficie)
+        .task { await leggi() }
+    }
+
+    private func leggi() async {
+        if let lette = try? await casa.chiedi(RichiesteIngresso.self, "GET", "/api/v1/admin/join-requests?status=pending") {
+            richieste = lette.requests
+        }
+        letto = true
+    }
+
+    private func decidi(_ r: RichiestaIngresso, si: Bool) async {
+        lavoro = (si ? "si:" : "no:") + r.id
+        defer { lavoro = nil }
+        let azione = si ? "approve" : "reject"
+        do {
+            try await casa.esegui("POST", "/api/v1/admin/join-requests/\(Percorso.pezzo(r.id))/\(azione)")
+            esito = si ? Frasi.t("inviti.entrato", ["nome": r.displayName]) : Frasi.t("inviti.rifiutata")
+            guasto = false
+            richieste.removeAll { $0.id == r.id }
+            await persone.carica(casa)
+        } catch {
+            esito = Frasi.errore(error, ripiego: Frasi.t("inviti.non_ha_funzionato"))
+            guasto = true
+        }
+    }
+}
+
+/// Le richieste d'ingresso in una pagina sola, dalle Impostazioni.
+struct SchermataRichieste: View {
+    var body: some View {
+        List {
+            RichiesteDiIngresso()
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(Tema.sfondo)
+        .navigationTitle(Frasi.t("inviti.chi_ha_chiesto"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

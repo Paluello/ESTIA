@@ -177,3 +177,9 @@ suspend fun Casa.creaInvito(): InvitoCreato =
             put("expiresInHours", 168)
         },
     )
+
+suspend fun Casa.richiesteIngresso(): List<RichiestaIngresso> =
+    chiedi(RichiesteIngresso.serializer(), "GET", "/api/v1/admin/join-requests?status=pending").requests
+
+suspend fun Casa.decidiIngresso(id: String, si: Boolean) =
+    fai("POST", "/api/v1/admin/join-requests/${e(id)}/${if (si) "approve" else "reject"}")

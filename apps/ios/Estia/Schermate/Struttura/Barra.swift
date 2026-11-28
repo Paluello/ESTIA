@@ -175,11 +175,17 @@ struct AvvisoAmministrazione: Identifiable {
 final class PersoneDellaCasa: ObservableObject {
     @Published private(set) var persone: [PersonaDiCasa] = []
     @Published private(set) var letto = false
+    /// La Casa non conosce ancora la rotta (un'immagine di prima del
+    /// 28/11/2026): la pagina lo dice invece di mostrare un elenco vuoto.
+    @Published private(set) var daAggiornare = false
 
     func carica(_ casa: Casa) async {
-        if let lette = try? await casa.chiedi(PersoneDiCasa.self, "GET", "/api/v1/casa/persone") {
-            persone = lette.persone
-        }
+        do {
+            persone = try await casa.chiedi(PersoneDiCasa.self, "GET", "/api/v1/casa/persone").persone
+            daAggiornare = false
+        } catch ErroreCasa.risposta(stato: 404, _) {
+            daAggiornare = true
+        } catch {}
         letto = true
     }
 

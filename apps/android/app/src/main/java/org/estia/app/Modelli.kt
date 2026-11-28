@@ -210,3 +210,16 @@ data class PaginaNotifiche(
 
 @Serializable
 data class NotificheNuove(val nuove: Int = 0, val istanza: Int = 0, val rete: Int = 0)
+
+/** Chi ha aperto un invito e chiede di entrare: entra solo con il sì di chi amministra. */
+@Serializable
+data class RichiestaIngresso(
+    val id: String,
+    val username: String,
+    val displayName: String,
+    val message: String = "",
+    val createdAt: String = "",
+)
+
+@Serializable
+data class RichiesteIngresso(val requests: List<RichiestaIngresso> = emptyList())
