@@ -46,8 +46,7 @@ export function direttorioMessaggi(
     depositaHandshake: (record) => messaggi.depositaHandshakeRemoto(record),
     depositaStato: (conversazioneId, remoteKey, tipo, stato) =>
       messaggi.depositaStatoRemoto(conversazioneId, remoteKey, tipo, stato),
-    manoStretta: (remoteKey, da, destinatario) =>
-      messaggi.manoStretta(remoteKey, da, destinatario),
+    manoStretta: (remoteKey, da, destinatario) => messaggi.manoStretta(remoteKey, da, destinatario),
     getKeyPackages(username, tutti) {
       if (tutti === true) {
         return dispositivi

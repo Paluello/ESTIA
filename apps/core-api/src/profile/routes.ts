@@ -160,7 +160,12 @@ export function registerProfileRoutes(
         username: record.username,
         ...(proprio || services.strette === undefined
           ? {}
-          : { stretta: services.strette.stato(caller, { casa: "locale", username: record.username }) }),
+          : {
+              stretta: services.strette.stato(caller, {
+                casa: "locale",
+                username: record.username,
+              }),
+            }),
         // Presenza e follow aperti sono decisioni di chi le prende, non fatti
         // su di lei: compaiono solo a chi guarda sé stesso. `pubblico` invece
         // dice a chi visita che cosa vedrà sul profilo.
@@ -216,7 +221,12 @@ export function registerProfileRoutes(
         ...(relazione === "seguito" ? { leggibile: riga?.grant !== null } : {}),
         ...(services.strette === undefined
           ? {}
-          : { stretta: services.strette.stato(caller, { casa: instanceKey, username: profilo.utente }) }),
+          : {
+              stretta: services.strette.stato(caller, {
+                casa: instanceKey,
+                username: profilo.utente,
+              }),
+            }),
       };
     },
   );

@@ -191,7 +191,10 @@ export class StretteService implements StretteDirectory {
   }
 
   /** La stretta fra un membro di qui e un'altra persona, come la vede lui. */
-  public stato(user: { id: string; username: string }, altra: { casa: string; username: string }): StrettaView {
+  public stato(
+    user: { id: string; username: string },
+    altra: { casa: string; username: string },
+  ): StrettaView {
     const casa = this.#casa(altra.casa);
     const base = casa === LOCALE;
     const riga = this.#strette.find(user.id, casa, altra.username);
