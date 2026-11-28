@@ -111,3 +111,31 @@ export function meseEAnno(valore: string): string {
 export function giornoEMese(istante: Date): string {
   return istante.toLocaleDateString(linguaCorrente(), { day: "numeric", month: "long" });
 }
+
+/** La chiave del giorno locale, per sapere se due istanti stanno nello stesso giorno. */
+export function chiaveDelGiorno(valore: string): string {
+  const istante = new Date(valore);
+  return `${istante.getFullYear()}-${istante.getMonth()}-${istante.getDate()}`;
+}
+
+/**
+ * Il separatore fra i giorni di una conversazione: «Oggi», «Ieri», poi la data.
+ * È il modo in cui si legge una chat sul telefono, e regge senza l'ora.
+ */
+export function giornoInChat(valore: string, adesso: Date = new Date()): string {
+  const chiave = chiaveDelGiorno(valore);
+  if (chiave === chiaveDelGiorno(adesso.toISOString())) {
+    return t("tempo.oggi");
+  }
+  const ieri = new Date(adesso.getTime() - GIORNO);
+  if (chiave === chiaveDelGiorno(ieri.toISOString())) {
+    return t("tempo.ieri_maiuscolo");
+  }
+  const istante = new Date(valore);
+  return istante.toLocaleDateString(linguaCorrente(), {
+    weekday: istante.getTime() > adesso.getTime() - SETTIMANA ? "long" : undefined,
+    day: "numeric",
+    month: "long",
+    ...(istante.getFullYear() === adesso.getFullYear() ? {} : { year: "numeric" }),
+  });
+}

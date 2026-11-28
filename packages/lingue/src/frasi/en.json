@@ -286,7 +286,7 @@
   "feed.mancanti.other": "{n} homes did not answer: their posts are on their own machines, and while they are off — or unreachable — this page is incomplete. Nothing of yours is missing.",
   "feed.mancanti.una": "{casa} did not answer: its posts are on its own machines, and while they are off — or unreachable — this page is incomplete. Nothing of yours is missing.",
   "feed.questa_istanza": "This instance",
-  "feed.vuoto.istanza.crea": "create",
+  "feed.vuoto.istanza.crea": "Write",
   "feed.vuoto.istanza.testo": "Nobody has written anything yet. The first post is written from the {crea} button.",
   "feed.vuoto.istanza.titolo": "Nothing here yet",
   "feed.vuoto.rete.qui": "on this instance",
@@ -681,7 +681,7 @@
   "nav.home": "Home",
   "nav.cerca": "Search",
   "nav.messaggi": "Messages",
-  "nav.crea": "Create",
+  "nav.crea": "Write",
   "nav.notifiche": "Notifications",
   "nav.profilo": "Profile",
   "nav.impostazioni": "Settings",
@@ -1433,5 +1433,8 @@
   "aggiungi_dispositivo.errore": "I can't prepare the code. Try again in a moment.",
   "aggiungi_dispositivo.rete_spenta": "Linking an app needs the ESTIA network switched on for this Casa: it's what lets the phone reach it, even from outside home.",
   "aggiungi_dispositivo.accendi_rete": "Switch the network on",
-  "aggiungi_dispositivo.scorciatoia": "Link your phone or another computer"
+  "aggiungi_dispositivo.scorciatoia": "Link your phone or another computer",
+  "tempo.oggi": "Today",
+  "tempo.ieri_maiuscolo": "Yesterday",
+  "messaggi.in_fondo": "Jump to the latest messages"
 }

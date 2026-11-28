@@ -286,7 +286,7 @@
   "feed.mancanti.other": "{n} case non hanno risposto: i loro post stanno sulle loro macchine, e finché sono spente — o irraggiungibili — questa pagina è incompleta. Non manca niente di tuo.",
   "feed.mancanti.una": "{casa} non ha risposto: i suoi post stanno sulle sue macchine, e finché sono spente — o irraggiungibili — questa pagina è incompleta. Non manca niente di tuo.",
   "feed.questa_istanza": "Questa istanza",
-  "feed.vuoto.istanza.crea": "crea",
+  "feed.vuoto.istanza.crea": "Scrivi",
   "feed.vuoto.istanza.testo": "Nessuno ha ancora scritto niente. Il primo messaggio si scrive dal pulsante {crea}.",
   "feed.vuoto.istanza.titolo": "Qui non c'è ancora niente",
   "feed.vuoto.rete.qui": "su questa istanza",
@@ -669,7 +669,7 @@
   "comune.qualcosa_non_ha_funzionato": "Qualcosa non ha funzionato.",
   "comune.torna_indietro": "Torna indietro",
   "api.immagine_non_caricata": "Non sono riuscito a caricare l'immagine.",
-  "modo.istanza": "Istanza",
+  "modo.istanza": "Casa",
   "modo.rete": "Rete",
   "modo.etichetta": "Che cosa stai guardando",
   "nav.etichetta": "Sezioni",
@@ -681,7 +681,7 @@
   "nav.home": "Home",
   "nav.cerca": "Cerca",
   "nav.messaggi": "Messaggi",
-  "nav.crea": "Crea",
+  "nav.crea": "Scrivi",
   "nav.notifiche": "Notifiche",
   "nav.profilo": "Profilo",
   "nav.impostazioni": "Impostazioni",
@@ -1433,5 +1433,8 @@
   "aggiungi_dispositivo.errore": "Non riesco a preparare il codice. Riprova fra poco.",
   "aggiungi_dispositivo.rete_spenta": "Per collegare un'app serve la rete di ESTIA accesa su questa Casa: è quella che fa arrivare il telefono fin qui anche da fuori casa.",
   "aggiungi_dispositivo.accendi_rete": "Accendi la rete",
-  "aggiungi_dispositivo.scorciatoia": "Collega il telefono o un altro computer"
+  "aggiungi_dispositivo.scorciatoia": "Collega il telefono o un altro computer",
+  "tempo.oggi": "Oggi",
+  "tempo.ieri_maiuscolo": "Ieri",
+  "messaggi.in_fondo": "Vai ai messaggi più recenti"
 }
