@@ -16,6 +16,8 @@ COPY packages/config/package.json packages/config/package.json
 COPY packages/contracts/package.json packages/contracts/package.json
 COPY packages/lingue/package.json packages/lingue/package.json
 COPY packages/testing/package.json packages/testing/package.json
+# pnpm legge le patch (patchedDependencies) già durante l'install.
+COPY patches patches
 
 RUN pnpm install --frozen-lockfile
 
