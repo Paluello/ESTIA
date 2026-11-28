@@ -37,6 +37,10 @@ final class Ascolto: ObservableObject {
     private static let rileggiTuttoOgni: Duration = .seconds(60)
     /// Il tetto dell'attesa lunga che il nucleo accetta.
     private static let attesa: UInt32 = 25
+    /// Con una Casa senza la rotta delle novità: ogni quanto si rilegge, e
+    /// dopo quanto si riprova la rotta (la Casa può essersi aggiornata).
+    private static let giroSenzaRotta: Duration = .seconds(4)
+    private static let riprovaLaRottaDopo: Duration = .seconds(300)
 
     /// Il giro continuo. Si ferma quando il `Task` che lo porta viene
     /// cancellato: la domanda in corso finisce da sé entro 25 secondi, e la
@@ -68,6 +72,18 @@ final class Ascolto: ObservableObject {
                     // Una Casa che risponde subito con niente non deve far
                     // girare il telefono a vuoto.
                     try? await Task.sleep(for: .seconds(2))
+                }
+            } catch let ErroreNucleo.Casa(message) where message.hasPrefix("casa 404") {
+                // Una Casa di prima dell'attesa lunga: la rotta non c'è. Non è
+                // la rete, e non si dice «in collegamento»: si torna a
+                // rileggere a giri brevi, e ogni tanto si riprova la rotta.
+                if Task.isCancelled { return }
+                collegato = true
+                cursore = nil
+                let fino = ContinuousClock.now + Self.riprovaLaRottaDopo
+                while !Task.isCancelled, ContinuousClock.now < fino {
+                    cambi.send(Cambio(conversazioni: [], tutte: true))
+                    try? await Task.sleep(for: Self.giroSenzaRotta)
                 }
             } catch ErroreNucleo.DispositivoInAttesa {
                 // Non è la rete: il dispositivo aspetta il sì, e lo dice già

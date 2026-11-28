@@ -87,6 +87,23 @@ class Ascolto(
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: ErroreNucleo.Casa) {
+                if (e.message?.startsWith("casa 404") != true) {
+                    _collegato.value = false
+                    delay(pausa)
+                    pausa = (pausa * 2).coerceAtMost(PAUSA_MASSIMA)
+                    continue
+                }
+                // Una Casa di prima dell'attesa lunga: la rotta non c'è. Non è
+                // la rete, e non si dice «in collegamento»: si torna a
+                // rileggere a giri brevi, e ogni tanto si riprova la rotta.
+                _collegato.value = true
+                cursore = null
+                val fino = System.currentTimeMillis() + RIPROVA_LA_ROTTA_DOPO
+                while (ambito.isActive && System.currentTimeMillis() < fino) {
+                    _cambiamenti.emit(Cambiamenti(emptySet(), true))
+                    delay(GIRO_SENZA_ROTTA)
+                }
             } catch (e: ErroreNucleo.DispositivoInAttesa) {
                 // Non è la rete: il sì arriva da un altro dispositivo, e lo
                 // dicono le schermate. Si riprova con calma.
@@ -103,6 +120,8 @@ class Ascolto(
         val ATTESA: UInt = 25u
         const val PAUSA_MINIMA = 1_000L
         const val PAUSA_MASSIMA = 30_000L
+        const val GIRO_SENZA_ROTTA = 4_000L
+        const val RIPROVA_LA_ROTTA_DOPO = 300_000L
     }
 }
 
