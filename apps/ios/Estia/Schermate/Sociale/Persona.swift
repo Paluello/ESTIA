@@ -123,6 +123,10 @@ struct SchermataPersona: View {
                 Spacer(minLength: 0)
                 Avatar(nome: p.displayName, chiave: p.username, lato: 76)
             }
+            if !mio, let stretta = p.stretta {
+                BloccoStretta(chi: chi, nome: p.displayName, iniziale: stretta)
+                    .id("\(chi.chiaveFollow)|\(chi.username)")
+            }
             if !p.bio.isEmpty {
                 Text(p.bio)
                     .font(Tema.corpo())
@@ -627,5 +631,112 @@ struct ElencoRelazioni: View {
             .task { await sociale.caricaRelazioni(casa) }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+/// La stretta di mano con questa persona (ADR 0053). Tre gradini: si segue,
+/// ci si segue a vicenda, ci si stringe la mano. Solo l'ultimo apre la chat
+/// fra Case diverse e i gruppi. Chi abita la stessa Casa ha la stretta di base.
+struct BloccoStretta: View {
+    @EnvironmentObject private var casa: Casa
+    let chi: RiferimentoPersona
+    let nome: String
+    @State private var stretta: Stretta
+    @State private var lavoro = false
+    @State private var errore: String?
+
+    init(chi: RiferimentoPersona, nome: String, iniziale: Stretta) {
+        self.chi = chi
+        self.nome = nome
+        _stretta = State(initialValue: iniziale)
+    }
+
+    private var fatta: Bool { stretta.stato == "stretta" || stretta.base }
+
+    private var testo: String? {
+        let n = ["nome": nome]
+        switch stretta.stato {
+        case "stretta":
+            if let il = stretta.il, let quando = Quando.data(il) {
+                return Frasi.t("stretta.stretta_da", [
+                    "quando": quando.formatted(.dateTime.month(.wide).year().locale(Quando.luogo)),
+                ])
+            }
+            return Frasi.t("stretta.stretta")
+        case "tesa": return Frasi.t("stretta.tesa", n)
+        case "ricevuta": return Frasi.t("stretta.ricevuta", n)
+        case "possibile": return stretta.base ? nil : Frasi.t("stretta.possibile")
+        default: return Frasi.t("stretta.nessuna")
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: fatta ? "hand.raised.fill" : "hand.raised")
+                .font(.title3)
+                .foregroundStyle(fatta ? Tema.accentoForte : Tema.testoTenue)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                if stretta.base && stretta.stato != "stretta" {
+                    Text(Frasi.t("stretta.base"))
+                        .font(Tema.corpo(.subheadline, peso: .semibold))
+                        .foregroundStyle(Tema.testo)
+                }
+                if let testo {
+                    Text(testo)
+                        .font(Tema.corpo(.subheadline))
+                        .foregroundStyle(Tema.testo)
+                }
+                if let errore {
+                    Text(errore)
+                        .font(Tema.corpo(.footnote))
+                        .foregroundStyle(Tema.pericolo)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            gesto
+                .disabled(lavoro)
+        }
+        .padding(12)
+        .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    @ViewBuilder private var gesto: some View {
+        switch stretta.stato {
+        case "possibile", "ricevuta":
+            if stretta.base {
+                Button(Frasi.t("stretta.stringi")) { fai("/api/v1/strette") }
+                    .modifier(PulsanteChiaro())
+            } else {
+                Button(Frasi.t("stretta.stringi")) { fai("/api/v1/strette") }
+                    .modifier(PulsantePieno())
+            }
+        case "tesa":
+            Button(Frasi.t("stretta.ritira")) { fai("/api/v1/strette/sciogli") }
+                .modifier(PulsanteChiaro())
+        case "stretta":
+            Button(Frasi.t("stretta.sciogli")) { fai("/api/v1/strette/sciogli") }
+                .font(Tema.corpo(.footnote))
+        default:
+            EmptyView()
+        }
+    }
+
+    private func fai(_ percorso: String) {
+        guard !lavoro else { return }
+        lavoro = true
+        errore = nil
+        Task {
+            defer { lavoro = false }
+            do {
+                stretta = try await casa.chiedi(
+                    Stretta.self, "POST", percorso,
+                    corpo: RichiestaFollow(instanceKey: chi.chiaveFollow, username: chi.username)
+                )
+            } catch {
+                errore = Frasi.errore(error, ripiego: Frasi.t("comune.non_ha_funzionato"))
+            }
+        }
     }
 }

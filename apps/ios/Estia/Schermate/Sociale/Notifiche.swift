@@ -197,6 +197,7 @@ struct SchermataNotifiche: View {
         let (simbolo, colore): (String, Color) = switch tipo {
         case "cuore_post", "cuore_commento": ("heart.fill", Tema.cuore)
         case "risposta_post", "risposta_commento": ("bubble.right.fill", Tema.accentoForte)
+        case "stretta_tesa", "stretta_fatta": ("hand.raised.fill", Tema.rete)
         default: ("person.fill", Tema.rete)
         }
         return Image(systemName: simbolo)
@@ -222,6 +223,8 @@ struct SchermataNotifiche: View {
         case "risposta_post": return Frasi.t("notifiche.risposta_post")
         case "risposta_commento": return Frasi.t("notifiche.risposta_commento")
         case "follow_richiesta": return Frasi.t("notifiche.follow_richiesta")
+        case "stretta_tesa": return Frasi.t("notifiche.stretta_tesa")
+        case "stretta_fatta": return Frasi.t("notifiche.stretta_fatta")
         default: return Frasi.t("notifiche.follow_nuovo")
         }
     }

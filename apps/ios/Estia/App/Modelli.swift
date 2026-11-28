@@ -448,6 +448,8 @@ struct PersonaVista: Decodable, Equatable {
     let pubblico: Bool?
     let remoto: Remoto?
     let leggibile: Bool?
+    /// La stretta di mano con chi guarda (ADR 0053). Assente sul proprio profilo.
+    let stretta: Stretta?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -462,12 +464,32 @@ struct PersonaVista: Decodable, Equatable {
         pubblico = try c.decodeIfPresent(Bool.self, forKey: .pubblico)
         remoto = try c.decodeIfPresent(Remoto.self, forKey: .remoto)
         leggibile = try c.decodeIfPresent(Bool.self, forKey: .leggibile)
+        stretta = try? c.decodeIfPresent(Stretta.self, forKey: .stretta)
     }
 
     private enum CodingKeys: String, CodingKey {
         case username, displayName, bio, createdAt, followerCount, followingCount
-        case relazione, presence, pubblico, remoto, leggibile
+        case relazione, presence, pubblico, remoto, leggibile, stretta
     }
+}
+
+/// La stretta di mano (`StrettaView`, ADR 0053): `nessuna`, `possibile` (vi
+/// seguite, o abitate la stessa Casa), `tesa` (l'hai tesa tu), `ricevuta`
+/// (l'ha tesa l'altra persona), `stretta`. `base` vuol dire stessa Casa: la
+/// mano è già stretta.
+struct Stretta: Decodable, Equatable {
+    let stato: String
+    let base: Bool
+    let il: String?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        stato = try c.decodeIfPresent(String.self, forKey: .stato) ?? "nessuna"
+        base = try c.decodeIfPresent(Bool.self, forKey: .base) ?? false
+        il = try c.decodeIfPresent(String.self, forKey: .il)
+    }
+
+    private enum CodingKeys: String, CodingKey { case stato, base, il }
 }
 
 /// Chi aprire: un vicino di casa (`instanceKey` nil) o una persona di
