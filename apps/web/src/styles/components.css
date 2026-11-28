@@ -3185,3 +3185,51 @@ a.post__author:hover {
   padding-block-start: var(--s-3);
   border-block-start: 1px solid var(--border);
 }
+
+/* «Aggiungi un dispositivo» (ADR 0044 §5). Il QR sta su bianco anche in tema
+   scuro, con la sua zona di quiete: una fotocamera lo legge solo così. */
+.aggiungi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.aggiungi__titolo {
+  margin: 0;
+}
+
+.aggiungi__testa p {
+  margin: var(--s-1) 0 0;
+}
+
+.aggiungi__codice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.qr-quiete {
+  align-self: center;
+  padding: var(--s-3);
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl, 28px);
+}
+
+.aggiungi__passi {
+  margin: 0;
+  padding-inline-start: 1.4em;
+  display: grid;
+  gap: var(--s-2);
+}
+
+.aggiungi__scade {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.list-block--in-evidenza .list-row,
+.list-block--in-evidenza a {
+  background: var(--accent-bg);
+}

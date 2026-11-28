@@ -1417,5 +1417,21 @@
   "app_dispositivi.revocato": "Revoked: it no longer reads your conversations.",
   "app_dispositivi.revoca.errore": "The device was not revoked. Try again.",
   "app_dispositivi.lavoro.approvo": "Letting it into your conversations…",
-  "app_dispositivi.lavoro.revoco": "Removing it from your conversations…"
+  "app_dispositivi.lavoro.revoco": "Removing it from your conversations…",
+  "aggiungi_dispositivo.titolo": "Add a device",
+  "aggiungi_dispositivo.spiegazione": "To sign in from your phone or another computer with the ESTIA app. The new device becomes yours: no username or password to type.",
+  "aggiungi_dispositivo.mostra": "Show the QR code",
+  "aggiungi_dispositivo.preparo": "Preparing the code…",
+  "aggiungi_dispositivo.qr": "The QR code to link a new device",
+  "aggiungi_dispositivo.passo1": "Open the ESTIA app on the new device.",
+  "aggiungi_dispositivo.passo2": "Point the phone camera at this code, or paste the link below into the app.",
+  "aggiungi_dispositivo.passo3": "To read your chats, the new device will ask for a yes from here: you'll find it in Settings → Chat.",
+  "aggiungi_dispositivo.scade": "Valid for {tempo} more, once only.",
+  "aggiungi_dispositivo.link": "Sign-in link",
+  "aggiungi_dispositivo.avviso": "Whoever has this link gets in as you: send it only to yourself, and don't leave it lying around.",
+  "aggiungi_dispositivo.chiudi": "Cancel the code",
+  "aggiungi_dispositivo.errore": "I can't prepare the code. Try again in a moment.",
+  "aggiungi_dispositivo.rete_spenta": "Linking an app needs the ESTIA network switched on for this Casa: it's what lets the phone reach it, even from outside home.",
+  "aggiungi_dispositivo.accendi_rete": "Switch the network on",
+  "aggiungi_dispositivo.scorciatoia": "Link your phone or another computer"
 }
