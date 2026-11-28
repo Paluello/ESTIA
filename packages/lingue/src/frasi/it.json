@@ -1436,5 +1436,8 @@
   "aggiungi_dispositivo.scorciatoia": "Collega il telefono o un altro computer",
   "tempo.oggi": "Oggi",
   "tempo.ieri_maiuscolo": "Ieri",
-  "messaggi.in_fondo": "Vai ai messaggi più recenti"
+  "messaggi.in_fondo": "Vai ai messaggi più recenti",
+  "insegna.chi_legge.one": "Ti legge solo chi abita qui: {n} persona",
+  "insegna.chi_legge.other": "Ti leggono solo le {n} persone di casa",
+  "insegna.scrivi": "Che cosa vuoi dire a casa?"
 }
