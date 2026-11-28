@@ -157,3 +157,32 @@ describe("la ricerca e il suo ambito", () => {
     });
   });
 });
+
+describe("chi abita la Casa", () => {
+  it("dice nome e ruolo, prima chi amministra", async () => {
+    await withMembri(async (app, token) => {
+      const risposta = await app.inject({
+        headers: { authorization: `Bearer ${token}` },
+        method: "GET",
+        url: "/api/v1/casa/persone",
+      });
+
+      expect(risposta.statusCode).toBe(200);
+      const persone = (risposta.json() as { persone: Array<{ username: string; role: string }> })
+        .persone;
+      expect(persone.map((p) => [p.username, p.role])).toEqual([
+        ["palu", "instance_admin"],
+        ["anna", "member"],
+        ["annalisa", "member"],
+      ]);
+    });
+  });
+
+  it("fuori casa non esce", async () => {
+    await withMembri(async (app) => {
+      const risposta = await app.inject({ method: "GET", url: "/api/v1/casa/persone" });
+
+      expect(risposta.statusCode).toBe(401);
+    });
+  });
+});

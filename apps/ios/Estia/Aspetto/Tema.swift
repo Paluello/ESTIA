@@ -22,6 +22,27 @@ enum Tema {
     static let sfondoPericolo = Color(chiaro: 0xFBEAE7, scuro: 0x2A1512)
     /// La nuvoletta di chi scrive: l'ocra schiarito, perché sopra ci stiano
     /// il testo e la doppia spunta in `testoAccento`.
+    /// L'ocra come fondo tenue: la testata e l'alto della bacheca in Casa.
+    static let sfondoAccento = Color(chiaro: 0xFBEFCB, scuro: 0x33290F)
+    /// L'ocra come segno (bordi, icone attive): regge il 3:1 sul chiaro.
+    static let accentoForte = Color(chiaro: 0x9A6800, scuro: 0xF0B84A)
+    /// L'ardesia della Rete: pieno, testo, fondo tenue.
+    static let rete = Color(chiaro: 0x2F6480, scuro: 0x7DB8D4)
+    static let testoRete = Color(chiaro: 0x24546D, scuro: 0x7DB8D4)
+    static let sopraRete = Color(chiaro: 0xFFFFFF, scuro: 0x0B1A21)
+    static let sfondoRete = Color(chiaro: 0xE4EEF3, scuro: 0x12262F)
+    static let superficie3 = Color(chiaro: 0xE7E3D8, scuro: 0x2C3833)
+    /// Il cuore acceso: non cambia con la lente.
+    static let cuore = Color(chiaro: 0xC2402F, scuro: 0xF0836F)
+    static let bene = Color(chiaro: 0x2A6B4C, scuro: 0x84C7A0)
+
+    /// Il colore che dice dove sei: ocra in Casa, ardesia in Rete.
+    static func segno(_ lente: Lente) -> Color { lente == .istanza ? accentoForte : rete }
+    static func pieno(_ lente: Lente) -> Color { lente == .istanza ? accento : rete }
+    static func sopraPieno(_ lente: Lente) -> Color { lente == .istanza ? sopraAccento : sopraRete }
+    static func tenue(_ lente: Lente) -> Color { lente == .istanza ? sfondoAccento : sfondoRete }
+    static func testoLente(_ lente: Lente) -> Color { lente == .istanza ? testoAccento : testoRete }
+
     static let nuvolaMia = Color(chiaro: 0xF7E6C1, scuro: 0x3A2F17)
 
     /// Besley solo per i titoli, a 17 punti o più e peso 600.

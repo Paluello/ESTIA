@@ -25,8 +25,6 @@ import {
   type FederationService,
   type MessaggiDirectory,
 } from "../federation/service.js";
-import type { FollowRepository } from "../profile/follows.js";
-import type { ProfileRepository } from "../profile/repository.js";
 
 import {
   eMotivoDiRifiuto,
@@ -48,8 +46,7 @@ export function direttorioMessaggi(
     depositaHandshake: (record) => messaggi.depositaHandshakeRemoto(record),
     depositaStato: (conversazioneId, remoteKey, tipo, stato) =>
       messaggi.depositaStatoRemoto(conversazioneId, remoteKey, tipo, stato),
-    seguitiFraLoro: (remoteKey, da, destinatario) =>
-      messaggi.seguitiFraLoro(remoteKey, da, destinatario),
+    manoStretta: (remoteKey, da, destinatario) => messaggi.manoStretta(remoteKey, da, destinatario),
     getKeyPackages(username, tutti) {
       if (tutti === true) {
         return dispositivi
@@ -115,59 +112,30 @@ export function reteFraCase(federation: FederationService, casa: string): ReteFr
 }
 
 /**
- * Chi, da un'altra casa, può aprire una conversazione con qualcuno di qui.
+ * Chi, da un'altra casa, può aprire una conversazione con qualcuno di qui, e
+ * ricevere le sue chiavi.
  *
- * Due strade, e nessun'altra:
+ * Una strada sola dal 2026-11-28 ([ADR 0053] §4): **la mano stretta** fra le
+ * due persone, guardata nelle righe di qui. Prima c'erano due strade (ADR 0030
+ * §1): un follow accettato, oppure due case collegate con la persona di qui
+ * presente in rete. Un follow è un gesto a senso unico, e un collegamento lo
+ * decide chi amministra, non le due persone: nessuno dei due diceva «sì, puoi
+ * scrivermi».
  *
- * 1. **le due persone si conoscono**: fra loro c'è un follow accettato, in un
- *    verso o nell'altro. È la relazione di ADR 0030 §1, e l'ha decisa una
- *    persona di qui;
- * 2. **le due case sono collegate** — l'ha deciso chi amministra — **e la
- *    persona di qui è presente in rete**: è la stessa persona che quella casa
- *    può già trovare con la ricerca (ADR 0020), e da cui `Messaggi` fa partire
- *    una chat. Chi ha scelto di non esserci in rete non si raggiunge così.
+ * Una casa bloccata non passa mai. `da` è un campo del messaggio e non una
+ * prova: per questo la stretta vale solo come permesso di **quella casa**
+ * verso **quella persona** — un nome inventato non trova nessuna stretta.
  *
- * Una casa sconosciuta non passa da nessuna delle due, qualunque nome dichiari.
- * `da` è un campo del messaggio e non una prova: per questo la strada 1 vale
- * solo come permesso di **quella casa** verso **quella persona**, che è ciò che
- * la persona di qui ha accettato — un nome inventato non trova nessun follow.
+ * [ADR 0053]: ../../../../docs/adr/0053-la-stretta-di-mano.md
  */
 export function chiPuoScrivere(dipendenze: {
   /** Lo stato del rapporto con una casa, o `undefined` se non la si è mai vista. */
   statoDi: (casa: string) => RemoteState | undefined;
-  follows: Pick<FollowRepository, "findFollower" | "findFollowing">;
-  profiles: Pick<ProfileRepository, "find">;
+  strette: { sonoStretti(userId: string, casa: string, username: string): boolean };
 }): ChiPuoScrivere {
-  const siSeguono: ChiPuoScrivere["siSeguono"] = (casa, da, destinatario) => {
-    if (dipendenze.statoDi(casa) === "bloccata") {
-      return false;
-    }
+  const manoStretta: NonNullable<ChiPuoScrivere["manoStretta"]> = (casa, da, destinatario) =>
+    dipendenze.statoDi(casa) !== "bloccata" &&
+    dipendenze.strette.sonoStretti(destinatario.id, casa, da);
 
-    const coppia = { instance: casa, userId: destinatario.id, username: da };
-    return (
-      dipendenze.follows.findFollower(coppia)?.state === "accettato" ||
-      dipendenze.follows.findFollowing(coppia)?.state === "accettato"
-    );
-  };
-
-  return {
-    siSeguono,
-    puoAprire(casa, da, destinatario) {
-      const stato = dipendenze.statoDi(casa);
-      if (stato === "bloccata") {
-        return false;
-      }
-
-      if (siSeguono(casa, da, destinatario) === true) {
-        return true;
-      }
-
-      if (stato !== "collegata") {
-        return false;
-      }
-
-      const profilo = dipendenze.profiles.find(destinatario.id);
-      return profilo !== undefined && profilo.presence !== "non_presente";
-    },
-  };
+  return { manoStretta, puoAprire: manoStretta };
 }

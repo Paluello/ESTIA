@@ -215,13 +215,12 @@ impl Collegamento {
             .ok_or(ErroreNucleo::NessunaCasa)?;
         let intestazione = IntestazioneRichiesta::nuova("GET", "/api/v1/auth/me", BTreeMap::new())
             .map_err(|e| ErroreNucleo::Formato(e.to_string()))?;
-        let risposta = match self.rete.chiedi(&casa, intestazione, Vec::new()).await {
+        let risposta = match self.rete.chiedi_da_capo(&casa, intestazione).await {
             Ok(r) if r.stato == 200 => r,
-            _ => {
-                self.rete.chiudi().await;
-                return Ok(None);
-            }
+            _ => return Ok(None),
         };
+        // Le domande dopo il sì aprono la loro connessione, da membro.
+        self.rete.chiudi().await;
         let byte = serde_json::to_vec(&casa).map_err(rete)?;
         self.deposito.scrivi(NOME_CASA.into(), byte)?;
         self.deposito.scrivi(NOME_IN_ATTESA.into(), Vec::new())?;
@@ -245,9 +244,11 @@ impl Collegamento {
     /// Esce dalla Casa: la dimentica, non dimentica la chiave. La revoca vera
     /// la fa la Casa (ADR 0040).
     pub async fn dimentica_casa(&self) -> Result<(), ErroreNucleo> {
-        self.rete.chiudi().await;
+        // Prima si dimentica, poi si chiude: con la Casa spenta la chiusura
+        // non deve poter tenere ferma l'uscita.
         self.deposito.scrivi(NOME_CASA.into(), Vec::new())?;
         *self.casa.lock().unwrap() = None;
+        self.rete.chiudi().await;
         Ok(())
     }
 

@@ -1,6 +1,11 @@
 // Dentro la Casa. Le schede sono quelle di sistema: su iOS 26 la barra è
 // Liquid Glass da sé, e si riduce scorrendo (ADR 0051 §1).
 //
+// Cinque icone senza testo, dallo studio dell'interfaccia del 28/11/2026:
+// Home, Messaggi (l'aereo di carta), + per scrivere, Notifiche, Profilo. Il
+// nome di ogni scheda lo legge VoiceOver. Se in Impostazioni → Navigazione le
+// Notifiche vanno in alto a destra, la quarta scheda diventa Cerca.
+//
 // Qui vivono anche l'ascolto delle novità e l'elenco delle conversazioni:
 // stanno sopra le schede perché i messaggi arrivano anche mentre si guarda
 // la bacheca, e il numero dei non letti sta sulla scheda.
@@ -12,29 +17,127 @@ struct Dentro: View {
     @Environment(\.scenePhase) private var faseDellaScena
     @StateObject private var ascolto = Ascolto()
     @StateObject private var elenco = ElencoChat()
+    @StateObject private var sociale = Sociale()
+    @StateObject private var attivita = ContoNotifiche()
+    @StateObject private var persone = PersoneDellaCasa()
+    @AppStorage(InAlto.chiave) private var inAlto: InAlto = .cerca
+    @AppStorage(Lente.chiave) private var lente: Lente = .istanza
+    @State private var scheda: Scheda = .home
+
+    /// Le cinque voci della barra. «Scrivi» sta al centro e non è una scheda
+    /// vera: apre il compositore sopra quella che si sta guardando, che resta
+    /// scelta.
+    enum Scheda: Hashable {
+        case home, messaggi, crea, quarta, profilo
+    }
+
+    private var selezione: Binding<Scheda> {
+        Binding(
+            get: { scheda },
+            set: { nuova in
+                if nuova == .crea {
+                    sociale.scrivi()
+                } else {
+                    scheda = nuova
+                }
+            }
+        )
+    }
 
     var body: some View {
-        TabView {
-            Tab(Frasi.t("nav.home"), systemImage: "house") {
+        TabView(selection: selezione) {
+            Tab(value: Scheda.home) {
                 Bacheca()
+            } label: {
+                icona("house", Frasi.t("nav.home"))
             }
-            Tab(Frasi.t("nav.messaggi"), systemImage: "bubble.left.and.bubble.right") {
+            Tab(value: Scheda.messaggi) {
                 Messaggi()
+            } label: {
+                icona("paperplane", Frasi.t("nav.messaggi"))
             }
             .badge(elenco.nonLettiTotali)
-            Tab(Frasi.t("nav.profilo"), systemImage: "person.crop.circle") {
+            Tab(value: Scheda.crea) {
+                Color.clear
+            } label: {
+                icona("plus", Frasi.t("nav.crea"))
+            }
+            Tab(value: Scheda.quarta) {
+                NavigationStack {
+                    Group {
+                        if inAlto == .cerca {
+                            SchermataNotifiche()
+                        } else {
+                            SchermataCerca()
+                        }
+                    }
+                    .destinazioniEstia()
+                }
+            } label: {
+                inAlto == .cerca
+                    ? icona("bell", Frasi.t("nav.notifiche"))
+                    : icona("magnifyingglass", Frasi.t("nav.cerca"))
+            }
+            .badge(inAlto == .cerca ? attivita.nuove : 0)
+            Tab(value: Scheda.profilo) {
                 Profilo()
+            } label: {
+                icona("person", Frasi.t("nav.profilo"))
             }
         }
+        .tint(Tema.segno(lente))
         .modifier(BarraCheSiRiduce())
+        .sheet(isPresented: $sociale.compositoreAperto) {
+            SchermataCrea()
+                .environmentObject(casa)
+                .environmentObject(sociale)
+                .presentationDetents([.large])
+        }
         .environmentObject(ascolto)
         .environmentObject(elenco)
+        .environmentObject(sociale)
+        .environmentObject(attivita)
+        .environmentObject(persone)
         .task { elenco.collega(casa: casa, ascolto: ascolto) }
+        .task { await sociale.caricaRelazioni(casa) }
+        .task { await persone.carica(casa) }
         // L'attesa lunga gira solo in primo piano: quando la scena cambia
         // fase il `.task` si cancella, e riparte al ritorno.
         .task(id: faseDellaScena == .active) {
             guard faseDellaScena == .active else { return }
             await ascolto.ascolta(casa)
+        }
+        .task(id: faseDellaScena == .active) {
+            guard faseDellaScena == .active else { return }
+            await attivita.segui(casa)
+        }
+    }
+
+    /// Solo l'icona: il nome è per VoiceOver.
+    private func icona(_ simbolo: String, _ nome: String) -> some View {
+        Image(systemName: simbolo)
+            .environment(\.symbolVariants, .none)
+            .accessibilityLabel(nome)
+    }
+}
+
+/// Quante novità ci sono nell'attività, per il segno sulla scheda o sulla
+/// campanella. Si rilegge ogni minuto in primo piano, e subito quando la
+/// schermata le segna come viste.
+@MainActor
+final class ContoNotifiche: ObservableObject {
+    @Published private(set) var nuove = 0
+
+    func segui(_ casa: Casa) async {
+        while !Task.isCancelled {
+            await aggiorna(casa)
+            try? await Task.sleep(for: .seconds(60))
+        }
+    }
+
+    func aggiorna(_ casa: Casa) async {
+        if let conto = try? await casa.chiedi(NotificheNuove.self, "GET", "/api/v1/notifiche/nuove") {
+            nuove = conto.nuove
         }
     }
 }

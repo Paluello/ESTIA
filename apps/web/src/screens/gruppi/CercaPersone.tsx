@@ -4,6 +4,7 @@ import { api } from "../../api.js";
 import { t, useT } from "../../lingua.js";
 import { useSignedIn } from "../../state.js";
 import { Avatar, Icon } from "../../ui/index.js";
+import { proponibile, useStrette } from "../stretta/strette.js";
 
 /** Una persona trovata: di questa casa, o di un'altra con la sua chiave. */
 export interface Persona {
@@ -45,6 +46,9 @@ export function CercaPersone({
   const [termine, setTermine] = useState("");
   const [cercando, setCercando] = useState(false);
   const [trovati, setTrovati] = useState<Persona[] | undefined>();
+  // Da un'altra Casa entra in un gruppo solo chi ha la mano stretta con me
+  // (ADR 0053 §4): proporre gli altri sarebbe proporre un no.
+  const strette = useStrette(token);
 
   useEffect(() => {
     const cercabile = termine.trim();
@@ -92,7 +96,9 @@ export function CercaPersone({
 
   const proponibili = trovati?.filter(
     (p) =>
-      !escludi.has(chiaveDi(p)) && !(p.instanceKey === undefined && p.username === user.username),
+      !escludi.has(chiaveDi(p)) &&
+      !(p.instanceKey === undefined && p.username === user.username) &&
+      proponibile(strette, p),
   );
 
   return (

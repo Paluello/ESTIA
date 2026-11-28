@@ -1,5 +1,6 @@
 import type { AuthorView, ConversazioneView } from "@estia/contracts";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { api, ApiError } from "../api.js";
 import { base64InBytes, bytesInBase64 } from "../mls/adattatori.js";
@@ -25,6 +26,7 @@ import {
 import { contestoChat, ripristina, type ContestoChat } from "../mls/motore.js";
 import { ChiaveDiUnAltro, riprendiCongelata, type Sessione } from "../mls/sessione.js";
 import { useSignedIn } from "../state.js";
+import { proponibile, useStrette } from "./stretta/strette.js";
 import { useAvvisi } from "../avvisi.js";
 import { t, tc, tn, useT } from "../lingua.js";
 import {
@@ -40,7 +42,7 @@ import {
   SplitLayout,
   TextField,
 } from "../ui/index.js";
-import { PersonLink } from "../components/PersonLink.js";
+import { PersonLink, percorsoPersona } from "../components/PersonLink.js";
 import { impedimentoDi, siPuoScrivere, spiegazioneDi } from "./chat-impedimento.js";
 import type { Persona } from "./gruppi/CercaPersone.js";
 import {
@@ -428,6 +430,11 @@ export function Messaggi(): React.ReactElement {
   const [termine, setTermine] = useState("");
   const [cercando, setCercando] = useState(false);
   const [risultati, setRisultati] = useState<RisultatoRicercaMessaggi[] | undefined>();
+  // A una persona di un'altra Casa si scrive solo con la mano stretta
+  // (ADR 0053 §4). Chi non l'ha stretta si trova lo stesso, ma porta al suo
+  // profilo, dove la mano si tende.
+  const strette = useStrette(token);
+  const naviga = useNavigate();
 
   // Ripristino chiavi di sicurezza E2E
   const [sheetRipristinoAperto, setSheetRipristinoAperto] = useState(false);
@@ -1572,57 +1579,65 @@ export function Messaggi(): React.ReactElement {
                   {risultati !== undefined && risultati.length > 0 && (
                     <div className="list-block">
                       <h2 className="gruppo">{t("messaggi.risultati")}</h2>
-                      {risultati.map((trovato) => (
-                        <button
-                          className="row"
-                          key={
-                            trovato.isRemote
-                              ? `${trovato.instanceKey}:${trovato.username}`
-                              : trovato.username
-                          }
-                          onClick={() => void avviaChat(trovato)}
-                          type="button"
-                        >
-                          <span className="row__body">
-                            <span
-                              className="cluster"
-                              style={{ gap: "var(--s-3)", flexWrap: "nowrap" }}
-                            >
-                              <Avatar
-                                displayName={trovato.displayName}
-                                size="md"
-                                username={trovato.username}
-                              />
+                      {risultati.map((trovato) => {
+                        const scrivibile = proponibile(strette, trovato);
+                        return (
+                          <button
+                            className="row"
+                            key={
+                              trovato.isRemote
+                                ? `${trovato.instanceKey}:${trovato.username}`
+                                : trovato.username
+                            }
+                            onClick={() =>
+                              scrivibile
+                                ? void avviaChat(trovato)
+                                : naviga(percorsoPersona(trovato.username, trovato.instanceKey))
+                            }
+                            type="button"
+                          >
+                            <span className="row__body">
                               <span
-                                className="stack stack--tight"
-                                style={{ gap: 0, minWidth: 0, alignItems: "flex-start" }}
+                                className="cluster"
+                                style={{ gap: "var(--s-3)", flexWrap: "nowrap" }}
                               >
-                                <span className="row__title truncate">
-                                  {trovato.displayName}
-                                  {trovato.isRemote && (
-                                    <span
-                                      className="badge badge--subtle"
-                                      style={{
-                                        marginInlineStart: "var(--s-2)",
-                                        fontSize: "var(--t-xs)",
-                                      }}
-                                    >
-                                      {trovato.tramite || t("messaggi.rete")}
-                                    </span>
-                                  )}
-                                </span>
-                                <span className="row__note truncate">
-                                  @{trovato.username}
-                                  {trovato.isRemote && trovato.tramite && ` · ${trovato.tramite}`}
+                                <Avatar
+                                  displayName={trovato.displayName}
+                                  size="md"
+                                  username={trovato.username}
+                                />
+                                <span
+                                  className="stack stack--tight"
+                                  style={{ gap: 0, minWidth: 0, alignItems: "flex-start" }}
+                                >
+                                  <span className="row__title truncate">
+                                    {trovato.displayName}
+                                    {trovato.isRemote && (
+                                      <span
+                                        className="badge badge--subtle"
+                                        style={{
+                                          marginInlineStart: "var(--s-2)",
+                                          fontSize: "var(--t-xs)",
+                                        }}
+                                      >
+                                        {trovato.tramite || t("messaggi.rete")}
+                                      </span>
+                                    )}
+                                  </span>
+                                  <span className="row__note truncate">
+                                    @{trovato.username}
+                                    {trovato.isRemote && trovato.tramite && ` · ${trovato.tramite}`}
+                                    {!scrivibile && ` · ${t("stretta.prima_di_scrivere")}`}
+                                  </span>
                                 </span>
                               </span>
                             </span>
-                          </span>
-                          <span className="row__end">
-                            <Icon name="send" size={20} />
-                          </span>
-                        </button>
-                      ))}
+                            <span className="row__end">
+                              <Icon name={scrivibile ? "send" : "hand"} size={20} />
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                   {risultati !== undefined && risultati.length === 0 && (

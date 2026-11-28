@@ -67,6 +67,8 @@ const SEGNI: Record<NotificaView["tipo"], { icona: IconName; classe: string }> =
   follow_richiesta: { classe: "follow", icona: "user" },
   risposta_commento: { classe: "risposta", icona: "comment" },
   risposta_post: { classe: "risposta", icona: "comment" },
+  stretta_fatta: { classe: "follow", icona: "hand" },
+  stretta_tesa: { classe: "follow", icona: "hand" },
 };
 
 /** Che cosa è successo, nella lingua dell'interfaccia e al plurale giusto. */
@@ -86,6 +88,10 @@ function frase(notifica: NotificaView): string {
       return t("notifiche.follow_richiesta");
     case "follow_nuovo":
       return t("notifiche.follow_nuovo");
+    case "stretta_tesa":
+      return t("notifiche.stretta_tesa");
+    case "stretta_fatta":
+      return t("notifiche.stretta_fatta");
   }
 }
 

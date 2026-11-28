@@ -147,9 +147,15 @@ struct Messaggi: View {
     @EnvironmentObject private var casa: Casa
     @EnvironmentObject private var ascolto: Ascolto
     @EnvironmentObject private var elenco: ElencoChat
+    @EnvironmentObject private var sociale: Sociale
+    @EnvironmentObject private var persone: PersoneDellaCasa
+    @EnvironmentObject private var attivita: ContoNotifiche
     @State private var foglio: Foglio?
     @State private var percorso: [String] = []
     @State private var cerca = ""
+    /// Le impostazioni dal ≡: qui in un foglio, perché questa pila porta solo
+    /// le conversazioni.
+    @State private var impostazioni = false
 
     /// Che cosa si comincia: una conversazione a due, o un gruppo.
     enum Foglio: String, Identifiable {
@@ -198,6 +204,14 @@ struct Messaggi: View {
             .navigationTitle(titolo)
             .toolbarTitleDisplayMode(.large)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        impostazioni = true
+                    } label: {
+                        Image(systemName: "line.3.horizontal")
+                    }
+                    .accessibilityLabel(Frasi.t("nav.impostazioni"))
+                }
                 if io?.approvato == true {
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
@@ -223,6 +237,16 @@ struct Messaggi: View {
                         uscita: { esce(da: c.id) }
                     )
                 }
+            }
+            .sheet(isPresented: $impostazioni) {
+                NavigationStack {
+                    SchermataImpostazioni()
+                        .destinazioniEstia()
+                }
+                .environmentObject(casa)
+                .environmentObject(sociale)
+                .environmentObject(persone)
+                .environmentObject(attivita)
             }
             .sheet(item: $foglio) { quale in
                 switch quale {

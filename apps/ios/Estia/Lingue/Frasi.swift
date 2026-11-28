@@ -39,4 +39,31 @@ enum Frasi {
         }
         return risultato
     }
+
+    /// Se la tabella ha la chiave: per i codici d'errore della Casa, che
+    /// arrivano a parte e si dicono con `errori.<codice>` solo se c'è.
+    static func esiste(_ chiave: String) -> Bool {
+        tabelle[riferimento]?[chiave] != nil
+    }
+
+    /// Una frase con il numero: `<base>.one` per uno, `<base>.other` per gli
+    /// altri, come `tn` del web. Il numero va anche in `{n}`.
+    static func n(_ base: String, _ quanti: Int, _ valori: [String: String] = [:]) -> String {
+        var tutti = valori
+        tutti["n"] = "\(quanti)"
+        if quanti == 1, esiste("\(base).one") { return t("\(base).one", tutti) }
+        return t("\(base).other", tutti)
+    }
+
+    /// Che cosa dire di un errore: la frase del codice con cui la Casa ha
+    /// detto di no, se la tabella la conosce, altrimenti `ripiego`.
+    static func errore(_ errore: Error, ripiego: String) -> String {
+        if case let ErroreCasa.risposta(_, codice?) = errore, esiste("errori.\(codice)") {
+            return t("errori.\(codice)")
+        }
+        if case ErroreCasa.irraggiungibile = errore {
+            return t("comune.istanza_irraggiungibile")
+        }
+        return ripiego
+    }
 }

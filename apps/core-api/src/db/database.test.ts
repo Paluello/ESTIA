@@ -54,6 +54,7 @@ describe("instance database", () => {
           { name: "gruppi", version: 35 },
           { name: "trasloco", version: 36 },
           { name: "ingresso-con-invito", version: 37 },
+          { name: "strette-di-mano", version: 38 },
         ]);
 
         // Re-running must be a no-op rather than an error.
