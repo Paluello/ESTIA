@@ -96,6 +96,31 @@ pub struct BustaDaDepositare {
     pub destinatario: Option<String>,
 }
 
+/// Un dispositivo di chi chiede, come lo elenca `GET /api/v1/dispositivi`:
+/// **quelli in attesa compresi**, ed è da qui che una richiesta si vede.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DispositivoInElenco {
+    pub id: String,
+    /// La sessione a cui la chiave è legata.
+    pub sessione: String,
+    /// La chiave pubblica di firma, in base64 com'è nel registro: è da lei
+    /// che il client calcola il codice da confrontare.
+    pub chiave_pubblica: String,
+    pub creato_il: String,
+    /// `None` finché nessuno ha detto di sì (ADR 0040).
+    pub approvato_il: Option<String>,
+    pub revocato_il: Option<String>,
+}
+
+/// Una sessione aperta di chi chiede (`GET /api/v1/auth/sessions`): da qui
+/// il nome che il dispositivo si è dato entrando.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SessioneAperta {
+    pub id: String,
+    pub etichetta: String,
+    pub visto_il: String,
+}
+
 /// Il punto da cui si rientra: per l'istanza un blob e un'epoch.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PuntoDiRientro {
@@ -156,6 +181,19 @@ pub struct ConversazioneVista {
     pub non_letti: u32,
     pub creata_il: String,
     pub ultimo_messaggio_il: Option<String>,
+    /// Fin dove hanno letto gli altri di questa casa (`peerVistoFinoA`).
+    pub letta_fino_a: Option<String>,
+}
+
+/// Che cosa è cambiato dopo un cursore (`GET /api/v1/conversazioni/novita`).
+#[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
+pub struct Novita {
+    /// Da ripassare alla domanda dopo.
+    pub cursore: String,
+    /// Le conversazioni da rileggere.
+    pub conversazioni: Vec<String>,
+    /// Il cursore non valeva più: si rilegge tutto.
+    pub tutte: bool,
 }
 
 /// Una persona da cercare: di questa casa, o di un'altra.
@@ -178,12 +216,34 @@ type Esito<T> = Result<T, ErroreNucleo>;
 pub trait Istanza: Send + Sync + 'static {
     fn chi_sono(&self) -> impl Future<Output = Esito<ChiSono>> + Send;
 
+    /// Una sfida per la prova di possesso della chiave
+    /// (`POST /api/v1/dispositivi/sfida`): vale per questa sessione, cinque
+    /// minuti, una volta.
+    fn sfida(&self) -> impl Future<Output = Esito<String>> + Send;
+
     /// Registra la chiave di firma di questo dispositivo per la sessione.
-    /// Ripetibile: la stessa chiave non perde il sì che ha.
+    /// Ripetibile: la stessa chiave non perde il sì che ha. `prova` è la
+    /// firma della sfida: con lei una chiave già approvata, che si ripresenta
+    /// da una sessione nuova, si fa riconoscere senza aspettare un altro sì.
     fn registra_chiave(
         &self,
         chiave_di_firma: &[u8],
+        prova: Option<&[u8]>,
     ) -> impl Future<Output = Esito<DispositivoRegistrato>> + Send;
+
+    /// I dispositivi di chi chiede, quelli in attesa e i revocati compresi.
+    fn dispositivi(&self) -> impl Future<Output = Esito<Vec<DispositivoInElenco>>> + Send;
+
+    /// Le sessioni aperte di chi chiede.
+    fn sessioni(&self) -> impl Future<Output = Esito<Vec<SessioneAperta>>> + Send;
+
+    /// Il sì a un dispositivo che aspetta: `POST …/:id/approva`. Lo può dire
+    /// soltanto un dispositivo già approvato.
+    fn approva_dispositivo(&self, id: &str) -> impl Future<Output = Esito<()>> + Send;
+
+    /// Il no, fino in fondo: `POST …/:id/rifiuta`. Il dispositivo perde la
+    /// chiave e la sessione, che aspettasse o no.
+    fn rifiuta_dispositivo(&self, id: &str) -> impl Future<Output = Esito<()>> + Send;
 
     /// Pubblica KeyPackage monouso per questo dispositivo.
     fn pubblica_pacchetti(&self, pacchetti: Vec<Vec<u8>>)
@@ -227,6 +287,9 @@ pub trait Istanza: Send + Sync + 'static {
         id: &str,
         membro: &str,
     ) -> impl Future<Output = Esito<ConversazioneVista>> + Send;
+    /// Chi chiede esce dal gruppo: `POST …/uscita`. Non chiede permesso a
+    /// nessuno, e la sua foglia la toglie chi resta.
+    fn esci(&self, id: &str) -> impl Future<Output = Esito<()>> + Send;
 
     /// Gli handshake che spettano a chi chiede, **in ordine di arrivo**.
     fn handshake_dopo(
@@ -268,6 +331,14 @@ pub trait Istanza: Send + Sync + 'static {
         id: &str,
         voci: Vec<VoceDaDepositare>,
     ) -> impl Future<Output = Esito<()>> + Send;
+    /// Il ritiro (ADR 0043 §2): via una voce propria dalla propria casa,
+    /// `DELETE …/archivio/:voce`. Una voce che non c'è, o d'altri, è un 404.
+    fn ritira_voce(&self, id: &str, voce: &str) -> impl Future<Output = Esito<()>> + Send;
+    /// Il segno di lettura fino a un istante.
+    fn segna_letta(&self, id: &str, fino_a: &str) -> impl Future<Output = Esito<()>> + Send;
+    /// L'attesa lunga: torna appena cambia qualcosa, o dopo `attesa` secondi.
+    fn novita(&self, dopo: Option<&str>, attesa: u32)
+        -> impl Future<Output = Esito<Novita>> + Send;
 }
 
 /// Un deposito che la fila rifiuta perché **qualcuno è arrivato prima** sulla
@@ -405,6 +476,43 @@ struct RegistratoJson {
 }
 
 #[derive(Deserialize)]
+struct SfidaJson {
+    sfida: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DispositivoJson {
+    id: String,
+    session_id: String,
+    public_key: String,
+    created_at: String,
+    #[serde(default)]
+    revoked_at: Option<String>,
+    #[serde(default)]
+    approvato_il: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct DispositiviJson {
+    dispositivi: Vec<DispositivoJson>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SessioneJson {
+    id: String,
+    #[serde(default)]
+    device_label: String,
+    last_seen_at: String,
+}
+
+#[derive(Deserialize)]
+struct SessioniJson {
+    sessions: Vec<SessioneJson>,
+}
+
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ChiaveJson {
     public_key: String,
@@ -453,6 +561,8 @@ struct ConversazioneJson {
     rimossi: Vec<String>,
     #[serde(default)]
     congelata: bool,
+    #[serde(default)]
+    peer_visto_fino_a: Option<String>,
 }
 
 impl From<ConversazioneJson> for ConversazioneVista {
@@ -469,8 +579,16 @@ impl From<ConversazioneJson> for ConversazioneVista {
             non_letti: c.non_letti,
             creata_il: c.created_at,
             ultimo_messaggio_il: c.ultimo_messaggio.map(|u| u.created_at),
+            letta_fino_a: c.peer_visto_fino_a,
         }
     }
+}
+
+#[derive(Deserialize)]
+struct NovitaJson {
+    cursore: String,
+    conversazioni: Vec<String>,
+    tutte: bool,
 }
 
 #[derive(Deserialize)]
@@ -602,8 +720,22 @@ impl<F: Filo> Istanza for IstanzaSuCasa<F> {
         })
     }
 
-    async fn registra_chiave(&self, chiave_di_firma: &[u8]) -> Esito<DispositivoRegistrato> {
-        let corpo = json!({ "publicKey": b64(chiave_di_firma), "algorithm": ALGORITMO });
+    async fn sfida(&self) -> Esito<String> {
+        let risposta = self
+            .chiedi("POST", "/api/v1/dispositivi/sfida".into(), None)
+            .await?;
+        Ok(leggi::<SfidaJson>(&risposta)?.sfida)
+    }
+
+    async fn registra_chiave(
+        &self,
+        chiave_di_firma: &[u8],
+        prova: Option<&[u8]>,
+    ) -> Esito<DispositivoRegistrato> {
+        let mut corpo = json!({ "publicKey": b64(chiave_di_firma), "algorithm": ALGORITMO });
+        if let Some(prova) = prova {
+            corpo["prova"] = json!(b64(prova));
+        }
         let risposta = self
             .chiedi("POST", "/api/v1/dispositivi/chiave".into(), Some(corpo))
             .await?;
@@ -612,6 +744,51 @@ impl<F: Filo> Istanza for IstanzaSuCasa<F> {
             id: device.id,
             approvato: device.approvato_il.is_some(),
         })
+    }
+
+    async fn dispositivi(&self) -> Esito<Vec<DispositivoInElenco>> {
+        let risposta = self
+            .chiedi("GET", "/api/v1/dispositivi".into(), None)
+            .await?;
+        Ok(leggi::<DispositiviJson>(&risposta)?
+            .dispositivi
+            .into_iter()
+            .map(|d| DispositivoInElenco {
+                id: d.id,
+                sessione: d.session_id,
+                chiave_pubblica: d.public_key,
+                creato_il: d.created_at,
+                approvato_il: d.approvato_il,
+                revocato_il: d.revoked_at,
+            })
+            .collect())
+    }
+
+    async fn sessioni(&self) -> Esito<Vec<SessioneAperta>> {
+        let risposta = self
+            .chiedi("GET", "/api/v1/auth/sessions".into(), None)
+            .await?;
+        Ok(leggi::<SessioniJson>(&risposta)?
+            .sessions
+            .into_iter()
+            .map(|s| SessioneAperta {
+                id: s.id,
+                etichetta: s.device_label,
+                visto_il: s.last_seen_at,
+            })
+            .collect())
+    }
+
+    async fn approva_dispositivo(&self, id: &str) -> Esito<()> {
+        let percorso = format!("/api/v1/dispositivi/{}/approva", componente(id));
+        self.chiedi("POST", percorso, None).await?;
+        Ok(())
+    }
+
+    async fn rifiuta_dispositivo(&self, id: &str) -> Esito<()> {
+        let percorso = format!("/api/v1/dispositivi/{}/rifiuta", componente(id));
+        self.chiedi("POST", percorso, None).await?;
+        Ok(())
     }
 
     async fn pubblica_pacchetti(&self, pacchetti: Vec<Vec<u8>>) -> Esito<()> {
@@ -739,6 +916,12 @@ impl<F: Filo> Istanza for IstanzaSuCasa<F> {
         )
     }
 
+    async fn esci(&self, id: &str) -> Esito<()> {
+        self.chiedi("POST", della_conversazione(id, "/uscita"), None)
+            .await?;
+        Ok(())
+    }
+
     async fn handshake_dopo(&self, id: &str, dopo: Option<&str>) -> Esito<PaginaHandshake> {
         let coda = match dopo {
             Some(dopo) => format!("/handshake?dopo={}", componente(dopo)),
@@ -862,6 +1045,37 @@ impl<F: Filo> Istanza for IstanzaSuCasa<F> {
         )
         .await?;
         Ok(())
+    }
+
+    async fn ritira_voce(&self, id: &str, voce: &str) -> Esito<()> {
+        let coda = format!("/archivio/{}", componente(voce));
+        self.chiedi("DELETE", della_conversazione(id, &coda), None)
+            .await?;
+        Ok(())
+    }
+
+    async fn segna_letta(&self, id: &str, fino_a: &str) -> Esito<()> {
+        self.chiedi(
+            "POST",
+            della_conversazione(id, "/visto"),
+            Some(json!({ "finoA": fino_a })),
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn novita(&self, dopo: Option<&str>, attesa: u32) -> Esito<Novita> {
+        let mut percorso = format!("/api/v1/conversazioni/novita?attesa={attesa}");
+        if let Some(dopo) = dopo {
+            percorso.push_str("&dopo=");
+            percorso.push_str(&componente(dopo));
+        }
+        let n = leggi::<NovitaJson>(&self.chiedi("GET", percorso, None).await?)?;
+        Ok(Novita {
+            cursore: n.cursore,
+            conversazioni: n.conversazioni,
+            tutte: n.tutte,
+        })
     }
 }
 

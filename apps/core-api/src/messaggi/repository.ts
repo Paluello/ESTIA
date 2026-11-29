@@ -127,10 +127,13 @@ export interface MessaggiRepository {
   listConversazioniForUser(userId: string): ConversazioneSummary[];
   isMember(conversazioneId: string, userId: string): boolean;
   getMembers(conversazioneId: string): AuthorView[];
-  markRead(conversazioneId: string, userId: string, finoA: string): void;
+  /** `true` se il cursore è andato avanti. */
+  markRead(conversazioneId: string, userId: string, finoA: string): boolean;
   /**
    * Fin dove ha letto l'altra persona di una conversazione diretta, se è di
    * questa casa: è il suo cursore, e un cursore di un'altra casa qui non c'è.
+   * In un gruppo è il più avanti fra gli altri: «l'ha letto qualcuno», come
+   * la doppia spunta delle app di messaggi.
    */
   vistoDellAltroFinoA(conversazioneId: string, userId: string): string | null;
   deleteConversazione(conversazioneId: string): void;
@@ -984,7 +987,15 @@ export class SqliteMessaggiRepository implements MessaggiRepository {
     return result;
   }
 
-  markRead(conversazioneId: string, userId: string, finoA: string): void {
+  markRead(conversazioneId: string, userId: string, finoA: string): boolean {
+    const prima = this.db
+      .prepare(
+        `SELECT visto_fino_a FROM conversazione_viste WHERE conversazione_id = ? AND user_id = ?`,
+      )
+      .get(conversazioneId, userId) as { visto_fino_a: string } | undefined;
+    if (prima !== undefined && prima.visto_fino_a >= finoA) {
+      return false;
+    }
     this.db
       .prepare(
         `INSERT INTO conversazione_viste (conversazione_id, user_id, visto_fino_a)
@@ -993,16 +1004,16 @@ export class SqliteMessaggiRepository implements MessaggiRepository {
            visto_fino_a = MAX(conversazione_viste.visto_fino_a, excluded.visto_fino_a)`,
       )
       .run(conversazioneId, userId, finoA);
+    return true;
   }
 
   vistoDellAltroFinoA(conversazioneId: string, userId: string): string | null {
     const row = this.db
       .prepare(
-        `SELECT cv.visto_fino_a FROM conversazione_viste cv
-           JOIN conversazioni c ON c.id = cv.conversazione_id
-          WHERE cv.conversazione_id = ? AND cv.user_id != ? AND c.tipo = 'diretta'`,
+        `SELECT MAX(cv.visto_fino_a) AS visto_fino_a FROM conversazione_viste cv
+          WHERE cv.conversazione_id = ? AND cv.user_id != ?`,
       )
-      .get(conversazioneId, userId) as { visto_fino_a: string } | undefined;
+      .get(conversazioneId, userId) as { visto_fino_a: string | null } | undefined;
 
     return row?.visto_fino_a ?? null;
   }

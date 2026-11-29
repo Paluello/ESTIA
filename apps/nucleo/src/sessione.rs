@@ -45,8 +45,8 @@ use crate::casa::Collegamento;
 use crate::deposito::{Deposito, Registro};
 use crate::istanza::{
     superata, Autore, BustaDaDepositare, BustaHandshake, ChiSono, ConversazioneVista,
-    DispositivoRegistrato, Istanza, IstanzaSuCasa, PersonaDaInvitare, PuntoDiRientro, TipoBusta,
-    VoceDaDepositare,
+    DispositivoInElenco, DispositivoRegistrato, Istanza, IstanzaSuCasa, PersonaDaInvitare,
+    PuntoDiRientro, SessioneAperta, TipoBusta, VoceDaDepositare,
 };
 use crate::mls::{di_chi_e, Dichiarato, Dispositivo, Foglia, Ricevuto};
 use crate::ErroreNucleo;
@@ -84,6 +84,41 @@ pub struct Io {
     /// `false` finché un dispositivo già approvato non dice di sì (ADR 0040).
     /// Fino ad allora non si crea e non si rientra.
     pub approvato: bool,
+    /// Le otto cifre di questo dispositivo, da confrontare con quelle che
+    /// vede chi lo approva ([`codice_di`]).
+    pub codice: String,
+}
+
+/// A che punto è un dispositivo con il sì di ADR 0040.
+#[derive(uniffi::Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StatoDispositivo {
+    /// La sua chiave è nel registro: entra nelle conversazioni.
+    Approvato,
+    /// Aspetta il sì di un dispositivo già approvato.
+    InAttesa,
+    /// Qualcuno ha detto di no, o l'ha tolto: la sua chiave non vale più.
+    Revocato,
+}
+
+/// Un dispositivo di questa persona, come si mostra nell'elenco.
+#[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
+pub struct MioDispositivo {
+    pub id: String,
+    pub stato: StatoDispositivo,
+    /// È questo dispositivo.
+    pub questo: bool,
+    /// Le otto cifre da confrontare prima di dire di sì. **Le calcola il
+    /// nucleo dalla chiave pubblica**, mai la Casa: un codice scritto da chi
+    /// custodisce le chiavi coinciderebbe anche dopo averle sostituite.
+    pub codice: String,
+    /// Il nome che si è dato entrando, se la sua sessione è ancora aperta.
+    pub etichetta: Option<String>,
+    pub creato_il: String,
+    pub approvato_il: Option<String>,
+    pub revocato_il: Option<String>,
+    /// L'ultima volta che la Casa l'ha visto, se la sessione è ancora aperta.
+    /// `None` per una chiave che conta ancora da una sessione chiusa.
+    pub visto_il: Option<String>,
 }
 
 #[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
@@ -112,6 +147,14 @@ pub struct Conversazione {
     pub ordinata_qui: bool,
     /// La casa che la ordinava è persa: si legge e basta (ADR 0042 §3).
     pub congelata: bool,
+    /// Fin dove hanno letto gli altri (in un gruppo, il più avanti), se
+    /// abitano in questa casa: i propri messaggi fin lì hanno la doppia
+    /// spunta. Il cursore di chi abita altrove non attraversa.
+    pub letta_fino_a: Option<String>,
+    /// L'ultimo messaggio aperto su questo dispositivo in questa vita
+    /// dell'app, per l'anteprima dell'elenco. Solo in memoria: il testo in
+    /// chiaro non si scrive da nessuna parte.
+    pub ultimo: Option<Messaggio>,
 }
 
 /// Come si è aperta una conversazione su questo dispositivo. Tre esiti, e la
@@ -202,6 +245,9 @@ pub struct Aggiornamento {
     pub estranei: Vec<String>,
     /// Chi è fra i membri e non ha ancora un dispositivo nel gruppo cifrato.
     pub assenti: Vec<String>,
+    /// Fin dove hanno letto gli altri di questa casa: vedi
+    /// [`Conversazione::letta_fino_a`].
+    pub letta_fino_a: Option<String>,
 }
 
 #[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
@@ -267,6 +313,8 @@ struct Aperta {
     /// Lo stato con cui ogni riga è già stata consegnata all'app.
     consegnati: HashMap<String, StatoMessaggio>,
     foglie_allineate_il: Option<Instant>,
+    /// L'ultimo messaggio dell'ultima pagina, per l'anteprima.
+    ultimo: Option<Messaggio>,
 }
 
 /* ---------- il registro, dall'istanza ---------- */
@@ -307,6 +355,65 @@ impl<I: Istanza> Registro for RegistroDellIstanza<I> {
 
 fn b64(byte: &[u8]) -> String {
     STANDARD.encode(byte)
+}
+
+/// Il codice che si confronta per autorizzare un dispositivo: le otto cifre
+/// della sua chiave pubblica (in base64, com'è nel registro), in due gruppi da
+/// quattro. È `codiceDi` di `apps/web/src/screens/impostazioni/codice-dispositivo.ts`
+/// byte per byte: i primi sei byte dello SHA-256 del testo, modulo 10⁸.
+///
+/// Non è un segreto: serve a distinguere il proprio dispositivo da un altro
+/// che aspetta nello stesso momento, e a smascherare una chiave sostituita.
+pub fn codice_di(chiave_pubblica: &str) -> String {
+    use openmls_rust_crypto::RustCrypto;
+    use openmls_traits::crypto::OpenMlsCrypto;
+    use openmls_traits::types::HashType;
+
+    let digest = RustCrypto::default()
+        .hash(HashType::Sha2_256, chiave_pubblica.as_bytes())
+        .unwrap_or_default();
+    let valore = digest
+        .iter()
+        .take(6)
+        .fold(0u64, |v, byte| (v << 8) | u64::from(*byte));
+    let cifre = format!("{:08}", valore % 100_000_000);
+    format!("{} {}", &cifre[..4], &cifre[4..])
+}
+
+/// Il testo che il dispositivo firma per provare di avere la chiave privata:
+/// `messaggioDiProvaChiave` di `packages/contracts`. Porta la sfida, che lo
+/// lega a questa sessione e a questo momento, e la chiave.
+fn messaggio_di_prova(sfida: &str, chiave_pubblica: &str) -> String {
+    format!("ESTIA-prova-chiave-v1\n{sfida}\n{chiave_pubblica}")
+}
+
+/// Da una riga del registro a ciò che la schermata mostra.
+fn mio_dispositivo(
+    d: DispositivoInElenco,
+    questo: &str,
+    sessioni: &[SessioneAperta],
+) -> MioDispositivo {
+    let stato = if d.revocato_il.is_some() {
+        StatoDispositivo::Revocato
+    } else if d.approvato_il.is_some() {
+        StatoDispositivo::Approvato
+    } else {
+        StatoDispositivo::InAttesa
+    };
+    let sessione = sessioni.iter().find(|s| s.id == d.sessione);
+    MioDispositivo {
+        questo: d.id == questo,
+        codice: codice_di(&d.chiave_pubblica),
+        etichetta: sessione
+            .map(|s| s.etichetta.trim().to_string())
+            .filter(|e| !e.is_empty()),
+        visto_il: sessione.map(|s| s.visto_il.clone()),
+        id: d.id,
+        stato,
+        creato_il: d.creato_il,
+        approvato_il: d.approvato_il,
+        revocato_il: d.revocato_il,
+    }
 }
 
 fn da_b64(testo: &str) -> Esito<Vec<u8>> {
@@ -505,15 +612,33 @@ impl<I: Istanza> Motore<I> {
             runtime: tokio::runtime::Handle::current(),
             per_questa_validazione: Mutex::default(),
         });
+        // Lo stesso telefono, un altro membro: un'altra Casa, o la stessa Casa
+        // rifatta da capo. Lo stato di prima non vale qui; si mette da parte
+        // (e torna se si rientra là) invece di fermare tutto con «il deposito
+        // appartiene a un altro membro».
+        crate::mls::cambia_membro(deposito.as_ref(), &membro, &[NOME_APPUNTI])?;
         let dispositivo = Dispositivo::apri(membro.clone(), deposito.clone(), registro.clone())?;
-        let taccuino = match deposito.leggi(NOME_APPUNTI.into())? {
+        let taccuino = match deposito
+            .leggi(NOME_APPUNTI.into())?
+            .filter(|b| !b.is_empty())
+        {
             Some(byte) => serde_json::from_slice(&byte)
                 .map_err(|_| ErroreNucleo::Deposito("appunti della sessione illeggibili".into()))?,
             None => Taccuino::default(),
         };
-        let registrato = istanza
-            .registra_chiave(&dispositivo.chiave_di_firma())
-            .await?;
+        let chiave = dispositivo.chiave_di_firma();
+        // La prova di possesso costa una firma e un giro in più, e la si
+        // manda sempre, come il web: la Casa la guarda solo quando la chiave è
+        // già approvata, cioè quando chi rientra da una sessione nuova deve
+        // dimostrare di averla. Una Casa senza la rotta, o che non risponde
+        // alla sfida, riceve la chiave senza prova: aspetta il sì come le altre.
+        let prova = match istanza.sfida().await {
+            Ok(sfida) => dispositivo
+                .firma_la_prova(messaggio_di_prova(&sfida, &b64(&chiave)).as_bytes())
+                .ok(),
+            Err(_) => None,
+        };
+        let registrato = istanza.registra_chiave(&chiave, prova.as_deref()).await?;
         let motore = Motore {
             istanza,
             dispositivo,
@@ -538,6 +663,7 @@ impl<I: Istanza> Motore<I> {
             casa: self.io.casa.clone(),
             dispositivo: registrato.id,
             approvato: registrato.approvato,
+            codice: codice_di(&b64(&self.dispositivo.chiave_di_firma())),
         }
     }
 
@@ -1259,18 +1385,19 @@ impl<I: Istanza> Motore<I> {
     }
 
     /// Scrive nella conversazione che cosa è successo al gruppo. Se non
-    /// riesce il gesto è fatto lo stesso: è un racconto, non il gesto.
-    async fn racconta(&self, conversazione: &str, tipo: TipoEvento, chi: &str) {
+    /// riesce il gesto è fatto lo stesso: è un racconto, non il gesto. Dice
+    /// l'id della voce, se è partita.
+    async fn racconta(&self, conversazione: &str, tipo: TipoEvento, chi: &str) -> Option<String> {
         let evento = Evento {
             tipo,
             chi: chi.to_string(),
         };
-        if let Ok(id) = nuovo_id() {
-            let contenuto = scrivi_contenuto("", None, Some(&evento));
-            let _ = self
-                .deposita_voce(conversazione, contenuto, &id, &adesso())
-                .await;
-        }
+        let id = nuovo_id().ok()?;
+        let contenuto = scrivi_contenuto("", None, Some(&evento));
+        self.deposita_voce(conversazione, contenuto, &id, &adesso())
+            .await
+            .ok()?;
+        Some(id)
     }
 
     /// Una pagina di cronologia, dalla più recente, decifrata con la catena.
@@ -1365,6 +1492,13 @@ impl<I: Istanza> Motore<I> {
             ultimo_messaggio_il: vista.ultimo_messaggio_il.clone(),
             ordinata_qui: vista.ordinata_qui,
             congelata: vista.congelata,
+            letta_fino_a: vista.letta_fino_a.clone(),
+            ultimo: self
+                .aperte
+                .lock()
+                .unwrap()
+                .get(&vista.id)
+                .and_then(|a| a.ultimo.clone()),
         }
     }
 
@@ -1595,6 +1729,7 @@ impl<I: Istanza> Motore<I> {
             non_rispondono: Vec::new(),
             estranei: Vec::new(),
             assenti: Vec::new(),
+            letta_fino_a: None,
         };
 
         // Di un gruppo si chiede ogni volta chi c'è: è la domanda a cui la
@@ -1655,7 +1790,9 @@ impl<I: Istanza> Motore<I> {
         let pagina = self.pagina(id, None).await?;
         let nuovi = {
             let mut aperte = self.aperte.lock().unwrap();
-            let consegnati = &mut aperte.entry(conversazione.clone()).or_default().consegnati;
+            let aperta = aperte.entry(conversazione.clone()).or_default();
+            aperta.ultimo = pagina.messaggi.last().cloned();
+            let consegnati = &mut aperta.consegnati;
             let in_pagina: HashSet<&str> = pagina.messaggi.iter().map(|m| m.id.as_str()).collect();
             consegnati.retain(|id, _| in_pagina.contains(id.as_str()));
             pagina
@@ -1678,6 +1815,7 @@ impl<I: Istanza> Motore<I> {
             non_rispondono: pagina.non_rispondono,
             estranei: confronto.estranei,
             assenti: confronto.assenti,
+            letta_fino_a: vista.letta_fino_a,
         })
     }
 
@@ -1734,14 +1872,29 @@ impl<I: Istanza> Motore<I> {
         let contenuto = scrivi_contenuto(&testo, risponde.as_deref(), None);
         self.deposita_voce(id, contenuto, &messaggio.id, &messaggio.creato_il)
             .await?;
-        self.aperte
-            .lock()
-            .unwrap()
-            .entry(conversazione)
-            .or_default()
-            .consegnati
-            .insert(messaggio.id.clone(), StatoMessaggio::Letto);
+        {
+            let mut aperte = self.aperte.lock().unwrap();
+            let aperta = aperte.entry(conversazione).or_default();
+            aperta
+                .consegnati
+                .insert(messaggio.id.clone(), StatoMessaggio::Letto);
+            aperta.ultimo = Some(messaggio.clone());
+        }
         Ok(messaggio)
+    }
+
+    /// Il segno di lettura: questa persona ha visto fin qui (`creato_il`
+    /// dell'ultimo messaggio mostrato). Non passa dalla fila: non tocca MLS.
+    pub async fn segna_letta(&self, conversazione: String, fino_a: String) -> Esito<()> {
+        self.istanza.segna_letta(&conversazione, &fino_a).await
+    }
+
+    /// L'attesa lunga delle novità: torna appena cambia qualcosa in una
+    /// conversazione di questa persona, o dopo `attesa` secondi (al più 25).
+    /// Non passa dalla fila, perché aspetta: un giro o un invio intanto
+    /// vanno avanti.
+    pub async fn novita(&self, dopo: Option<String>, attesa: u32) -> Esito<crate::istanza::Novita> {
+        self.istanza.novita(dopo.as_deref(), attesa.min(25)).await
     }
 
     /// Chi è nella conversazione per la Casa, e con quanti dispositivi è nel
@@ -1867,6 +2020,170 @@ impl<I: Istanza> Motore<I> {
         self.racconta(&conversazione, TipoEvento::Rimozione, &membro)
             .await;
         Ok(())
+    }
+
+    /// Esce da un gruppo. È un gesto di chi esce e non chiede permesso a
+    /// nessuno; come sul web (`esci` in `Messaggi.tsx`) sono due passi:
+    ///
+    /// 1. **prima si racconta l'uscita**, finché si può ancora scrivere: dopo,
+    ///    l'istanza non accetta più niente da chi è uscito;
+    /// 2. poi `POST …/uscita`.
+    ///
+    /// Nessun commit parte da qui: la foglia di chi esce la toglie chi resta,
+    /// al suo giro ([`Self::aggiorna`]), e la catena ruota allora. Fino a quel
+    /// momento questo dispositivo non legge comunque, perché la Casa non gli
+    /// dà più la cronologia.
+    ///
+    /// Se la Casa dice di no, il racconto già scritto si ritira: non resta
+    /// scritto che si è usciti da un gruppo in cui si è ancora. Lo stato del
+    /// gruppo cifrato resta su questo dispositivo, come sul web: se qualcuno
+    /// fa rientrare questa persona, è da lì che si riparte.
+    pub async fn esci(&self, conversazione: String) -> Esito<()> {
+        let _una_alla_volta = self.in_serie.lock().await;
+        let id = conversazione.as_str();
+        let vista = self.vista(id).await?.ok_or(ErroreNucleo::FuoriDalGruppo)?;
+        if !vista.gruppo {
+            // La stessa risposta della Casa: da una chat a due non si esce.
+            return Err(ErroreNucleo::Casa {
+                stato: 400,
+                codice: "non_un_gruppo".into(),
+            });
+        }
+        let racconto = if vista.congelata || !self.dispositivo.conosce(id) {
+            None
+        } else {
+            let io = self.membro.clone();
+            self.racconta(id, TipoEvento::Uscita, &io).await
+        };
+        if let Err(causa) = self.istanza.esci(id).await {
+            if let Some(voce) = racconto {
+                let _ = self.istanza.ritira_voce(id, &voce).await;
+            }
+            return Err(causa);
+        }
+        let mut aperte = self.aperte.lock().unwrap();
+        if let Some(aperta) = aperte.get_mut(id) {
+            aperta.pronta = false;
+            aperta.vista = None;
+            aperta.consegnati.clear();
+        }
+        Ok(())
+    }
+
+    /// Ritira un messaggio proprio (ADR 0043 §2): la voce esce dall'archivio
+    /// della propria casa, che è l'unico posto dove sta. Chi l'ha già letto
+    /// l'ha letto; al prossimo giro di chiunque l'id non è più nella pagina
+    /// ([`Aggiornamento::pagina`]).
+    ///
+    /// Si ritira soltanto il proprio: una voce d'altri, o che non c'è, è il
+    /// 404 della Casa (`messaggio_inesistente`).
+    pub async fn ritira(&self, conversazione: String, messaggio: String) -> Esito<()> {
+        let _una_alla_volta = self.in_serie.lock().await;
+        self.istanza.ritira_voce(&conversazione, &messaggio).await?;
+        if let Some(aperta) = self.aperte.lock().unwrap().get_mut(&conversazione) {
+            aperta.consegnati.remove(&messaggio);
+        }
+        Ok(())
+    }
+
+    /* ----- i propri dispositivi (ADR 0040) ----- */
+
+    /// I dispositivi di questa persona: questo per primo, poi quelli che
+    /// aspettano un sì, poi gli approvati e i revocati, i più recenti prima.
+    ///
+    /// Il nome di ciascuno viene dalle sessioni aperte: se la Casa non le dà,
+    /// l'elenco resta, senza nomi. Di questo dispositivo si aggiorna anche
+    /// [`Io::approvato`]: è così che chi aspettava si accorge del sì.
+    pub async fn dispositivi(&self) -> Esito<Vec<MioDispositivo>> {
+        let elenco = self.istanza.dispositivi().await?;
+        let sessioni = self.istanza.sessioni().await.unwrap_or_default();
+        let mio = self.registrato.lock().unwrap().id.clone();
+        let mut fuori: Vec<MioDispositivo> = elenco
+            .into_iter()
+            .map(|d| mio_dispositivo(d, &mio, &sessioni))
+            .collect();
+        if let Some(questo) = fuori.iter().find(|d| d.questo) {
+            self.registrato.lock().unwrap().approvato = questo.stato == StatoDispositivo::Approvato;
+        }
+        let rango = |d: &MioDispositivo| match (d.questo, d.stato) {
+            (true, _) => 0,
+            (false, StatoDispositivo::InAttesa) => 1,
+            (false, StatoDispositivo::Approvato) => 2,
+            (false, StatoDispositivo::Revocato) => 3,
+        };
+        fuori.sort_by(|a, b| {
+            rango(a)
+                .cmp(&rango(b))
+                .then_with(|| b.creato_il.cmp(&a.creato_il))
+        });
+        Ok(fuori)
+    }
+
+    /// Il sì a un dispositivo che aspetta. Poi la sua foglia entra in ogni
+    /// conversazione che questo dispositivo conosce ([`Self::allinea_ovunque`]).
+    /// Lo può dire soltanto un dispositivo già approvato: per gli altri è il
+    /// 403 della Casa (`device_not_approved`).
+    pub async fn approva_dispositivo(&self, id: String) -> Esito<()> {
+        self.istanza.approva_dispositivo(&id).await?;
+        self.allinea_ovunque().await;
+        Ok(())
+    }
+
+    /// Il no, o la revoca di un dispositivo che aveva il sì: la Casa gli toglie
+    /// la chiave e la sessione, e la sua foglia esce da ogni conversazione che
+    /// questo dispositivo conosce, con la catena che ruota: **non legge il
+    /// seguito**. Ciò che ha già letto l'ha letto.
+    ///
+    /// Questo dispositivo non si revoca da qui: si esce
+    /// ([`Collegamento::dimentica_casa`]).
+    pub async fn revoca_dispositivo(&self, id: String) -> Esito<()> {
+        if id == self.registrato.lock().unwrap().id {
+            return Err(ErroreNucleo::Formato(
+                "questo dispositivo non si revoca: si esce".into(),
+            ));
+        }
+        self.istanza.rifiuta_dispositivo(&id).await?;
+        self.allinea_ovunque().await;
+        Ok(())
+    }
+
+    /// Dopo un sì o una revoca le proprie foglie si rimettono d'accordo con il
+    /// registro in ogni conversazione che questo dispositivo conosce, invece
+    /// di aspettare che ciascuna venga guardata: un telefono revocato non
+    /// legge il seguito nemmeno di quelle che nessuno apre.
+    ///
+    /// È [`Self::allinea_i_miei_dispositivi`], una conversazione alla volta e
+    /// ciascuna tutto o niente. Un gruppo congelato non si tocca. Una che non
+    /// riesce non ferma le altre: ci si riprova al suo prossimo giro, perché
+    /// l'orologio di ciascuna riparte da zero.
+    async fn allinea_ovunque(&self) {
+        let _una_alla_volta = self.in_serie.lock().await;
+        for aperta in self.aperte.lock().unwrap().values_mut() {
+            aperta.foglie_allineate_il = None;
+        }
+        // Senza l'elenco non si sa quali sono congelate: ciascuna al suo giro.
+        let Ok(viste) = self.istanza.conversazioni().await else {
+            return;
+        };
+        for vista in viste {
+            let id = vista.id.as_str();
+            if vista.congelata || !self.dispositivo.conosce(id) {
+                continue;
+            }
+            // Ci si rimette in pari prima di guardare l'albero, come il web
+            // dopo `leggi`; chi risulta tolto non decide niente.
+            if !matches!(self.sincronizza(id).await, Ok(false)) {
+                continue;
+            }
+            if self.allinea_i_miei_dispositivi(id).await.is_ok() {
+                self.aperte
+                    .lock()
+                    .unwrap()
+                    .entry(vista.id.clone())
+                    .or_default()
+                    .foglie_allineate_il = Some(Instant::now());
+            }
+        }
     }
 }
 
@@ -2008,5 +2325,62 @@ impl Sessioni {
         membro_id: String,
     ) -> Result<(), ErroreNucleo> {
         self.motore.togli_membro(conversazione, membro_id).await
+    }
+
+    /// Esce da un gruppo: lo racconta, poi lo dice alla Casa. La propria
+    /// foglia la toglie chi resta.
+    pub async fn esci(&self, conversazione: String) -> Result<(), ErroreNucleo> {
+        self.motore.esci(conversazione).await
+    }
+
+    /// Ritira un proprio messaggio: la voce esce dall'archivio della propria
+    /// casa. `messaggio` è il suo [`Messaggio::id`].
+    pub async fn ritira(
+        &self,
+        conversazione: String,
+        messaggio: String,
+    ) -> Result<(), ErroreNucleo> {
+        self.motore.ritira(conversazione, messaggio).await
+    }
+
+    /// I dispositivi di questa persona, con chi aspetta un sì, e il codice
+    /// di ciascuno da confrontare. Aggiorna anche [`Io::approvato`].
+    /// Il segno di lettura fino a `fino_a` (il `creato_il` dell'ultimo
+    /// messaggio mostrato): chi ha scritto vede la doppia spunta.
+    pub async fn segna_letta(
+        &self,
+        conversazione: String,
+        fino_a: String,
+    ) -> Result<(), ErroreNucleo> {
+        self.motore.segna_letta(conversazione, fino_a).await
+    }
+
+    /// Aspetta le novità: torna appena cambia qualcosa (un messaggio, una
+    /// lettura, chi c'è) in una conversazione di questa persona, o dopo
+    /// `attesa` secondi (al più 25) con niente. Si chiama in un giro continuo
+    /// finché la schermata è aperta, ripassando il `cursore` ricevuto. Non
+    /// tiene la fila: un invio intanto parte subito.
+    pub async fn novita(
+        &self,
+        dopo: Option<String>,
+        attesa: u32,
+    ) -> Result<crate::istanza::Novita, ErroreNucleo> {
+        self.motore.novita(dopo, attesa).await
+    }
+
+    pub async fn dispositivi(&self) -> Result<Vec<MioDispositivo>, ErroreNucleo> {
+        self.motore.dispositivi().await
+    }
+
+    /// Dice di sì a un dispositivo che aspetta, e lo fa entrare nelle
+    /// conversazioni. Solo da un dispositivo già approvato.
+    pub async fn approva_dispositivo(&self, id: String) -> Result<(), ErroreNucleo> {
+        self.motore.approva_dispositivo(id).await
+    }
+
+    /// Dice di no a un dispositivo, o revoca uno che aveva il sì: perde la
+    /// chiave e la sessione, ed esce dalle conversazioni. Non questo.
+    pub async fn revoca_dispositivo(&self, id: String) -> Result<(), ErroreNucleo> {
+        self.motore.revoca_dispositivo(id).await
     }
 }

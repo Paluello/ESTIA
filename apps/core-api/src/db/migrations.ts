@@ -1096,4 +1096,49 @@ export const migrations: readonly Migration[] = [
       `ALTER TABLE conversazioni ADD COLUMN congelata_il TEXT`,
     ],
   },
+  {
+    version: 37,
+    name: "ingresso-con-invito",
+    statements: [
+      // Chi non è ancora membro chiede di entrare dall'app, con un invito, su
+      // `estia/ingresso/1` (docs/ACCESSO_DEL_DISPOSITIVO.md). La richiesta è
+      // quella di sempre, in `join_requests`; qui c'è soltanto **quale chiave**
+      // l'ha mandata, perché all'approvazione sia quella a entrare.
+      //
+      // Una chiave, una richiesta: una domanda nuova dalla stessa chiave
+      // sostituisce la riga.
+      `CREATE TABLE richieste_dispositivo (
+         request_id TEXT PRIMARY KEY NOT NULL REFERENCES join_requests (id) ON DELETE CASCADE,
+         chiave TEXT NOT NULL UNIQUE,
+         etichetta TEXT NOT NULL,
+         creato_il TEXT NOT NULL
+       ) STRICT`,
+    ],
+  },
+  {
+    version: 38,
+    name: "strette-di-mano",
+    statements: [
+      // La stretta di mano (ADR 0053): ogni Casa tiene la sua metà, come i
+      // follow. Una riga per coppia: `mia` è la mano del membro di qui, `sua`
+      // quella dell'altra persona, come l'ha detta la sua Casa. Stretta è
+      // `mia = 1 AND sua = 1`. `altra_casa` è «locale» per chi abita qui.
+      // `completata_da` dice chi ha stretto per secondo: la notizia «vi siete
+      // stretti la mano» arriva solo a chi aveva teso per primo.
+      `CREATE TABLE strette (
+         id TEXT PRIMARY KEY NOT NULL,
+         user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+         altra_casa TEXT NOT NULL,
+         altro_username TEXT NOT NULL,
+         mia INTEGER NOT NULL DEFAULT 0 CHECK (mia IN (0, 1)),
+         sua INTEGER NOT NULL DEFAULT 0 CHECK (sua IN (0, 1)),
+         mia_il TEXT,
+         sua_il TEXT,
+         stretta_il TEXT,
+         completata_da TEXT CHECK (completata_da IN ('mia', 'sua')),
+         di_persona INTEGER NOT NULL DEFAULT 0 CHECK (di_persona IN (0, 1))
+       ) STRICT`,
+      `CREATE UNIQUE INDEX strette_coppia ON strette (user_id, altra_casa, altro_username)`,
+    ],
+  },
 ];

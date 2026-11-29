@@ -13,6 +13,7 @@
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/estrazione_dati"
+        android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="ESTIA"
@@ -34,6 +35,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="estia" android:host="ingresso" />
+                <!-- e quello d'invito, per chi non è ancora membro, estia://invito?... -->
+                <data android:scheme="estia" android:host="invito" />
             </intent-filter>
         </activity>
     </application>

@@ -1,5 +1,6 @@
 import type { AuthorView, ConversazioneView } from "@estia/contracts";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { api, ApiError } from "../api.js";
 import { base64InBytes, bytesInBase64 } from "../mls/adattatori.js";
@@ -25,6 +26,7 @@ import {
 import { contestoChat, ripristina, type ContestoChat } from "../mls/motore.js";
 import { ChiaveDiUnAltro, riprendiCongelata, type Sessione } from "../mls/sessione.js";
 import { useSignedIn } from "../state.js";
+import { proponibile, useStrette } from "./stretta/strette.js";
 import { useAvvisi } from "../avvisi.js";
 import { t, tc, tn, useT } from "../lingua.js";
 import {
@@ -40,7 +42,7 @@ import {
   SplitLayout,
   TextField,
 } from "../ui/index.js";
-import { PersonLink } from "../components/PersonLink.js";
+import { PersonLink, percorsoPersona } from "../components/PersonLink.js";
 import { impedimentoDi, siPuoScrivere, spiegazioneDi } from "./chat-impedimento.js";
 import type { Persona } from "./gruppi/CercaPersone.js";
 import {
@@ -60,7 +62,7 @@ import { AvvisoTrasloco } from "./gruppi/Trasloco.js";
 import { membroDi } from "./sicurezza/membri.js";
 import { apriNumeroDiSicurezza } from "./sicurezza/apri.js";
 import { SicurezzaConversazione } from "./sicurezza/SicurezzaConversazione.js";
-import { giornoDi, ora, quandoPreciso } from "../tempo.js";
+import { chiaveDelGiorno, giornoDi, giornoInChat, ora, quandoPreciso } from "../tempo.js";
 
 interface DecryptedMessage {
   id: string;
@@ -149,6 +151,18 @@ function chiHaScritto(
   return `remote:${suaCasa}:${username}`;
 }
 
+/**
+ * L'ora nell'elenco delle conversazioni, come la mostra una chat sul telefono:
+ * l'ora se è di oggi, «Ieri», il giorno della settimana, poi la data breve.
+ */
+function quandoInElenco(valore: string): string {
+  const oggi = chiaveDelGiorno(new Date().toISOString());
+  if (chiaveDelGiorno(valore) === oggi) {
+    return ora(valore);
+  }
+  return giornoInChat(valore);
+}
+
 function SwipeableBubble({
   message,
   isMe,
@@ -158,9 +172,15 @@ function SwipeableBubble({
   replyAuthor,
   peerVistoFinoA,
   autore,
+  continua,
+  seguito,
 }: {
   message: DecryptedMessage;
   isMe: boolean;
+  /** Il messaggio prima è della stessa persona, a pochi minuti: niente spazio sopra. */
+  continua?: boolean;
+  /** Il messaggio dopo è della stessa persona: la coda della nuvoletta va a lui. */
+  seguito?: boolean;
   /** Chi ha scritto, da mostrare sopra la riga: serve in un gruppo, dove non è ovvio. */
   autore?: string | undefined;
   onReply: (id: string) => void;
@@ -217,7 +237,16 @@ function SwipeableBubble({
   };
 
   return (
-    <div className={`chat-row ${isMe ? "chat-row--me" : "chat-row--them"}`}>
+    <div
+      className={[
+        "chat-row",
+        isMe ? "chat-row--me" : "chat-row--them",
+        continua === true ? "chat-row--continua" : "",
+        seguito === true ? "chat-row--seguito" : "",
+      ]
+        .filter((parte) => parte !== "")
+        .join(" ")}
+    >
       {isMe && !senzaTesto && (
         <div className="chat-row__actions">
           <IconButton icon="info" label={t("messaggi.info")} onClick={() => onInfo(message)} />
@@ -340,6 +369,7 @@ export function Messaggi(): React.ReactElement {
   const [messaggi, setMessaggi] = useState<DecryptedMessage[]>([]);
   const [inInvio, setInInvio] = useState(false);
   const [testo, setTesto] = useState("");
+  const campoRef = useRef<HTMLTextAreaElement>(null);
   const [replyToId, setReplyToId] = useState<string | undefined>();
   const [peerVistoFinoA, setPeerVistoFinoA] = useState<string | null>(null);
   /** Che cosa è tornato provando ad aprire la conversazione: dice perché non si scrive. */
@@ -400,6 +430,11 @@ export function Messaggi(): React.ReactElement {
   const [termine, setTermine] = useState("");
   const [cercando, setCercando] = useState(false);
   const [risultati, setRisultati] = useState<RisultatoRicercaMessaggi[] | undefined>();
+  // A una persona di un'altra Casa si scrive solo con la mano stretta
+  // (ADR 0053 §4). Chi non l'ha stretta si trova lo stesso, ma porta al suo
+  // profilo, dove la mano si tende.
+  const strette = useStrette(token);
+  const naviga = useNavigate();
 
   // Ripristino chiavi di sicurezza E2E
   const [sheetRipristinoAperto, setSheetRipristinoAperto] = useState(false);
@@ -490,7 +525,7 @@ export function Messaggi(): React.ReactElement {
       for (const altro of altri) {
         try {
           for (const keyPackage of await chiaviDi(altro, casa)) {
-            invitati.push({ idDiChiEntra: altro.id, keyPackage });
+            invitati.push({ idDiChiEntra: altro.id, keyPackage, membro: membroDi(altro, casa) });
           }
         } catch (causa) {
           primaCausa ??= causa;
@@ -839,6 +874,9 @@ export function Messaggi(): React.ReactElement {
 
     setMessaggi((prev) => [...prev, optimisticMsg]);
     setTesto("");
+    if (campoRef.current !== null) {
+      campoRef.current.style.height = "auto";
+    }
     setReplyToId(undefined);
     setInInvio(true);
 
@@ -1333,8 +1371,29 @@ export function Messaggi(): React.ReactElement {
                   {t("messaggi.nessun_messaggio")}
                 </p>
               )}
-              {messaggi.map((m) => {
+              {messaggi.map((m, indice) => {
                 const isMe = m.senderUserId === user.id;
+                // Come in ogni chat sul telefono: un separatore quando cambia il
+                // giorno, e i messaggi di fila della stessa persona raggruppati
+                // (meno spazio, la coda solo sull'ultimo).
+                const prima = indice > 0 ? messaggi[indice - 1] : undefined;
+                const dopo = messaggi[indice + 1];
+                const nuovoGiorno =
+                  prima === undefined ||
+                  chiaveDelGiorno(prima.createdAt) !== chiaveDelGiorno(m.createdAt);
+                const separatore = nuovoGiorno ? (
+                  <p className="chat-giorno" key={`giorno-${m.id}`}>
+                    <span>{giornoInChat(m.createdAt)}</span>
+                  </p>
+                ) : null;
+                const stessoAutore = (altro: typeof m | undefined): boolean =>
+                  altro !== undefined &&
+                  altro.evento === undefined &&
+                  altro.senderUserId === m.senderUserId &&
+                  chiaveDelGiorno(altro.createdAt) === chiaveDelGiorno(m.createdAt) &&
+                  Math.abs(Date.parse(altro.createdAt) - Date.parse(m.createdAt)) < 5 * 60_000;
+                const continua = !nuovoGiorno && stessoAutore(prima);
+                const seguito = stessoAutore(dopo);
                 if (m.evento !== undefined && selezionata !== undefined) {
                   // Qualcosa che è successo al gruppo: una riga al centro, non
                   // una nuvoletta — non è una frase di nessuno.
@@ -1346,11 +1405,14 @@ export function Messaggi(): React.ReactElement {
                     ? t("messaggi.tu")
                     : nomeDiChi(m.senderUserId, t("messaggi.interlocutore"));
                   return (
-                    <p className="chat-evento muted" key={m.id}>
-                      {m.evento.tipo === "uscita"
-                        ? t("gruppi.evento.uscita", { nome })
-                        : t(`gruppi.evento.${m.evento.tipo}`, { chi, nome })}
-                    </p>
+                    <Fragment key={m.id}>
+                      {separatore}
+                      <p className="chat-evento muted">
+                        {m.evento.tipo === "uscita"
+                          ? t("gruppi.evento.uscita", { nome })
+                          : t(`gruppi.evento.${m.evento.tipo}`, { chi, nome })}
+                      </p>
+                    </Fragment>
                   );
                 }
 
@@ -1361,21 +1423,25 @@ export function Messaggi(): React.ReactElement {
                     : nomeDiChi(repMsg.senderUserId, t("messaggi.interlocutore"))
                   : undefined;
                 return (
-                  <SwipeableBubble
-                    key={m.id}
-                    autore={
-                      gruppo && !isMe && !m.nonDisponibile && !m.unreadable
-                        ? nomeDiChi(m.senderUserId, t("messaggi.interlocutore"))
-                        : undefined
-                    }
-                    isMe={isMe}
-                    message={m}
-                    onInfo={setMessaggioInfo}
-                    onReply={setReplyToId}
-                    peerVistoFinoA={peerVistoFinoA}
-                    replyAuthor={repAuthor}
-                    replyMessage={repMsg}
-                  />
+                  <Fragment key={m.id}>
+                    {separatore}
+                    <SwipeableBubble
+                      continua={continua}
+                      seguito={seguito}
+                      autore={
+                        gruppo && !isMe && !continua && !m.nonDisponibile && !m.unreadable
+                          ? nomeDiChi(m.senderUserId, t("messaggi.interlocutore"))
+                          : undefined
+                      }
+                      isMe={isMe}
+                      message={m}
+                      onInfo={setMessaggioInfo}
+                      onReply={setReplyToId}
+                      peerVistoFinoA={peerVistoFinoA}
+                      replyAuthor={repAuthor}
+                      replyMessage={repMsg}
+                    />
+                  </Fragment>
                 );
               })}
               {spiegazione !== undefined && (
@@ -1421,25 +1487,41 @@ export function Messaggi(): React.ReactElement {
               )}
 
               <form className="chat-composer" onSubmit={(e) => void invia(e)}>
-                <input
+                {/* Cresce con il testo, come nelle chat sul telefono: Invio manda,
+                    Maiuscole+Invio va a capo. */}
+                <textarea
                   aria-label={t("messaggi.scrivi")}
-                  className="input"
+                  className="input chat-composer__campo"
+                  ref={campoRef}
                   disabled={!puoScrivere || inInvio}
-                  onChange={(e) => setTesto(e.target.value)}
+                  onChange={(e) => {
+                    setTesto(e.target.value);
+                    const campo = e.target;
+                    campo.style.height = "auto";
+                    campo.style.height = `${Math.min(campo.scrollHeight, 160)}px`;
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      e.currentTarget.form?.requestSubmit();
+                    }
+                  }}
                   placeholder={
                     inApertura
                       ? t("messaggi.si_sta_aprendo")
                       : (spiegazione?.segnaposto ?? t("messaggi.scrivi_segnaposto"))
                   }
+                  rows={1}
                   value={testo}
                 />
-                <Button
+                <button
+                  aria-label={t("comune.invia")}
+                  className="chat-composer__invia"
                   disabled={!puoScrivere || inInvio || testo.trim().length === 0}
                   type="submit"
-                  variant="primary"
                 >
-                  {inInvio ? "..." : t("comune.invia")}
-                </Button>
+                  <Icon name="send" size={20} />
+                </button>
               </form>
             </div>
           </div>
@@ -1497,57 +1579,65 @@ export function Messaggi(): React.ReactElement {
                   {risultati !== undefined && risultati.length > 0 && (
                     <div className="list-block">
                       <h2 className="gruppo">{t("messaggi.risultati")}</h2>
-                      {risultati.map((trovato) => (
-                        <button
-                          className="row"
-                          key={
-                            trovato.isRemote
-                              ? `${trovato.instanceKey}:${trovato.username}`
-                              : trovato.username
-                          }
-                          onClick={() => void avviaChat(trovato)}
-                          type="button"
-                        >
-                          <span className="row__body">
-                            <span
-                              className="cluster"
-                              style={{ gap: "var(--s-3)", flexWrap: "nowrap" }}
-                            >
-                              <Avatar
-                                displayName={trovato.displayName}
-                                size="md"
-                                username={trovato.username}
-                              />
+                      {risultati.map((trovato) => {
+                        const scrivibile = proponibile(strette, trovato);
+                        return (
+                          <button
+                            className="row"
+                            key={
+                              trovato.isRemote
+                                ? `${trovato.instanceKey}:${trovato.username}`
+                                : trovato.username
+                            }
+                            onClick={() =>
+                              scrivibile
+                                ? void avviaChat(trovato)
+                                : naviga(percorsoPersona(trovato.username, trovato.instanceKey))
+                            }
+                            type="button"
+                          >
+                            <span className="row__body">
                               <span
-                                className="stack stack--tight"
-                                style={{ gap: 0, minWidth: 0, alignItems: "flex-start" }}
+                                className="cluster"
+                                style={{ gap: "var(--s-3)", flexWrap: "nowrap" }}
                               >
-                                <span className="row__title truncate">
-                                  {trovato.displayName}
-                                  {trovato.isRemote && (
-                                    <span
-                                      className="badge badge--subtle"
-                                      style={{
-                                        marginInlineStart: "var(--s-2)",
-                                        fontSize: "var(--t-xs)",
-                                      }}
-                                    >
-                                      {trovato.tramite || t("messaggi.rete")}
-                                    </span>
-                                  )}
-                                </span>
-                                <span className="row__note truncate">
-                                  @{trovato.username}
-                                  {trovato.isRemote && trovato.tramite && ` · ${trovato.tramite}`}
+                                <Avatar
+                                  displayName={trovato.displayName}
+                                  size="md"
+                                  username={trovato.username}
+                                />
+                                <span
+                                  className="stack stack--tight"
+                                  style={{ gap: 0, minWidth: 0, alignItems: "flex-start" }}
+                                >
+                                  <span className="row__title truncate">
+                                    {trovato.displayName}
+                                    {trovato.isRemote && (
+                                      <span
+                                        className="badge badge--subtle"
+                                        style={{
+                                          marginInlineStart: "var(--s-2)",
+                                          fontSize: "var(--t-xs)",
+                                        }}
+                                      >
+                                        {trovato.tramite || t("messaggi.rete")}
+                                      </span>
+                                    )}
+                                  </span>
+                                  <span className="row__note truncate">
+                                    @{trovato.username}
+                                    {trovato.isRemote && trovato.tramite && ` · ${trovato.tramite}`}
+                                    {!scrivibile && ` · ${t("stretta.prima_di_scrivere")}`}
+                                  </span>
                                 </span>
                               </span>
                             </span>
-                          </span>
-                          <span className="row__end">
-                            <Icon name="send" size={20} />
-                          </span>
-                        </button>
-                      ))}
+                            <span className="row__end">
+                              <Icon name={scrivibile ? "send" : "hand"} size={20} />
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                   {risultati !== undefined && risultati.length === 0 && (
@@ -1576,46 +1666,41 @@ export function Messaggi(): React.ReactElement {
                         return (
                           <button
                             aria-current={isActive ? "page" : undefined}
-                            className={`row ${isActive ? "row--active" : ""}`}
+                            className={`conversazione ${isActive ? "conversazione--attiva" : ""} ${
+                              c.nonLetti > 0 ? "conversazione--nuova" : ""
+                            }`}
                             key={c.id}
                             onClick={() => setSelezionataId(c.id)}
                             type="button"
                           >
-                            <span className="row__body">
-                              <span
-                                className="cluster"
-                                style={{ gap: "var(--s-3)", flexWrap: "nowrap" }}
-                              >
-                                <Avatar displayName={nome} size="md" username={userHandle} />
-                                <span
-                                  className="stack stack--tight"
-                                  style={{ gap: 0, minWidth: 0, alignItems: "flex-start" }}
-                                >
-                                  <span className="row__title truncate">{nome}</span>
-                                  <span className="row__note truncate">
-                                    {/* Un gruppo traslocato e chi lo continua hanno lo
-                                        stesso nome: nell'elenco li distingue chi ha
-                                        traslocato, e quando (ADR 0042 §3). */}
-                                    {!unGruppo
-                                      ? `@${userHandle}`
-                                      : c.congelata === true
-                                        ? t("gruppi.trasloco.elenco_congelato")
-                                        : c.continua !== undefined
-                                          ? t("gruppi.trasloco.elenco_successore", {
-                                              chi: nomeDaIndirizzo(c.continua.da, c, casaMia ?? ""),
-                                              il: giornoDi(c.continua.il),
-                                            })
-                                          : tn("gruppi.persone", c.membri.length)}{" "}
-                                    ·{" "}
-                                    {c.ultimoMessaggio
-                                      ? ora(c.ultimoMessaggio.createdAt)
-                                      : ora(c.createdAt)}
-                                  </span>
-                                </span>
+                            <Avatar displayName={nome} size="lg" username={userHandle} />
+                            <span className="conversazione__corpo">
+                              <span className="conversazione__riga">
+                                <span className="conversazione__nome truncate">{nome}</span>
+                                <time className="conversazione__ora">
+                                  {quandoInElenco(c.ultimoMessaggio?.createdAt ?? c.createdAt)}
+                                </time>
                               </span>
-                            </span>
-                            <span className="row__end">
-                              {c.nonLetti > 0 && <Badge tone="on">{c.nonLetti}</Badge>}
+                              <span className="conversazione__riga">
+                                <span className="conversazione__nota truncate">
+                                  {/* Un gruppo traslocato e chi lo continua hanno lo
+                                      stesso nome: nell'elenco li distingue chi ha
+                                      traslocato, e quando (ADR 0042 §3). */}
+                                  {!unGruppo
+                                    ? `@${userHandle}`
+                                    : c.congelata === true
+                                      ? t("gruppi.trasloco.elenco_congelato")
+                                      : c.continua !== undefined
+                                        ? t("gruppi.trasloco.elenco_successore", {
+                                            chi: nomeDaIndirizzo(c.continua.da, c, casaMia ?? ""),
+                                            il: giornoDi(c.continua.il),
+                                          })
+                                        : tn("gruppi.persone", c.membri.length)}
+                                </span>
+                                {c.nonLetti > 0 && (
+                                  <span className="conversazione__non-letti">{c.nonLetti}</span>
+                                )}
+                              </span>
                             </span>
                           </button>
                         );

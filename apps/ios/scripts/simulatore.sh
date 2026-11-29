@@ -6,7 +6,9 @@ cd "$(dirname "$0")/.."
 [ -d Estia.xcodeproj ] || ./scripts/prepara.sh --debug
 xcodebuild -project Estia.xcodeproj -scheme Estia -configuration Debug \
   -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-  -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -20
+  -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 \
+  || { grep -E "error:" build.log | sort -u | head -80; tail -20 build.log; exit 65; }
+tail -5 build.log
 app="build/Build/Products/Debug-iphonesimulator/Estia.app"
 test -d "$app"
 [ "${1:-}" = "--solo-build" ] && exit 0

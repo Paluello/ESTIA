@@ -130,6 +130,7 @@ export type RequestType =
   | "cerca"
   | "segui"
   | "smetti"
+  | "stretta"
   | "chiavi"
   | "chiavi-di-firma"
   | "handshake"
@@ -196,6 +197,29 @@ export interface SmettiRequest {
   nome: string;
   chi: string;
   da: string;
+}
+
+/**
+ * «`da`, di qua, tende (o ritira) la mano a `chi`, di là» ([ADR 0053] §3).
+ *
+ * Come `segui`, si può rimandare senza effetti: è così che chi aveva teso per
+ * primo scopre la stretta, perché la risposta dice `stretta` quando anche
+ * `chi` aveva teso la sua. Senza follow reciproco la risposta è quella di una
+ * persona che non esiste.
+ *
+ * [ADR 0053]: ../../../../docs/adr/0053-la-stretta-di-mano.md
+ */
+export interface StrettaRequest {
+  tipo: "stretta";
+  nome: string;
+  chi: string;
+  da: string;
+  azione: "tendi" | "ritira";
+}
+
+export interface StrettaResponse {
+  ok: true;
+  stato: "tesa" | "stretta";
 }
 
 export interface SeguiResponse {
@@ -800,6 +824,7 @@ export type ProtocolRequest =
   | CercaRequest
   | SeguiRequest
   | SmettiRequest
+  | StrettaRequest
   | ChiaviRequest
   | ChiaviDiFirmaRequest
   | HandshakeRequest
@@ -925,6 +950,7 @@ export type ProtocolResponse =
   | CercaResponse
   | SeguiResponse
   | SmettiResponse
+  | StrettaResponse
   | ChiaviResponse
   | ChiaviDiFirmaResponse
   | HandshakeResponse
@@ -1729,6 +1755,16 @@ export function parseRequest(value: unknown): { request?: ProtocolRequest; error
     return chi === undefined || da === undefined
       ? { error: errorResponse("malformata", "Mancano i nomi di chi segue o di chi è seguito.") }
       : { request: { chi, da, nome, tipo: value.tipo } };
+  }
+
+  if (value.tipo === "stretta") {
+    const chi = readShortText(value.chi, MAX_NAME_LENGTH);
+    const da = readShortText(value.da, MAX_NAME_LENGTH);
+    const azione = value.azione === "tendi" || value.azione === "ritira" ? value.azione : undefined;
+
+    return chi === undefined || da === undefined || azione === undefined
+      ? { error: errorResponse("malformata", "Mancano i nomi o l'azione della stretta.") }
+      : { request: { azione, chi, da, nome, tipo: "stretta" } };
   }
 
   if (value.tipo === "bacheca") {

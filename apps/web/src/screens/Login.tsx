@@ -5,7 +5,7 @@ import { api } from "../api.js";
 import { spiega } from "../errori.js";
 import { useT } from "../lingua.js";
 import { nomeIstanza, useApp } from "../state.js";
-import { Alert, Button, TextField } from "../ui/index.js";
+import { Alert, Button, Piastrella, TextField } from "../ui/index.js";
 
 export function Login(): React.ReactElement {
   const { instance, signIn } = useApp();
@@ -41,13 +41,15 @@ export function Login(): React.ReactElement {
   };
 
   return (
-    <main className="column column--narrow stack">
-      <div className="card">
-        <h1>{nomeIstanza(instance)}</h1>
+    <main className="porta">
+      <header className="porta__testa">
+        <Piastrella chiave={instance.publicKey} size={56} />
+        <h1 className="porta__nome">{nomeIstanza(instance)}</h1>
         {instance.description !== undefined && instance.description !== "" && (
-          <p className="muted">{instance.description}</p>
+          <p className="porta__descrizione">{instance.description}</p>
         )}
-
+      </header>
+      <div className="porta__corpo">
         {errore !== undefined && <Alert tone="error">{errore}</Alert>}
 
         <form onSubmit={(event) => void entra(event)}>
@@ -71,17 +73,17 @@ export function Login(): React.ReactElement {
             {occupato ? t("accesso.entro") : t("accesso.entra")}
           </Button>
         </form>
-      </div>
 
-      <p className="muted center">
-        {tc("accesso.hai_un_invito", {
-          link: <Link to="/entra">{t("accesso.chiedi_di_entrare")}</Link>,
-        })}
-        <br />
-        {tc("accesso.password_dimenticata", {
-          link: <Link to="/recupera">{t("accesso.usa_codice_recupero")}</Link>,
-        })}
-      </p>
+        <p className="muted center porta__piede">
+          {tc("accesso.hai_un_invito", {
+            link: <Link to="/entra">{t("accesso.chiedi_di_entrare")}</Link>,
+          })}
+          <br />
+          {tc("accesso.password_dimenticata", {
+            link: <Link to="/recupera">{t("accesso.usa_codice_recupero")}</Link>,
+          })}
+        </p>
+      </div>
     </main>
   );
 }

@@ -1,3 +1,4 @@
+import type { StretteDirectory } from "../profile/strette.js";
 import type { Frase } from "@estia/contracts";
 
 import { DomainError } from "../errors.js";
@@ -65,6 +66,7 @@ import {
   type PostRemoto,
   type SeguiResponse,
   type SmettiResponse,
+  type StrettaResponse,
   type PresentazioneResponse,
   type ProfiloRemoto,
   type ProfiloResponse,
@@ -237,6 +239,11 @@ export interface MessaggiDirectory {
    * o uno per dispositivo con `tutti`.
    */
   getKeyPackages(username: string, tutti?: boolean): Array<{ id: string; blob: string }>;
+  /**
+   * Se `da`, della casa `remoteKey`, ha la mano stretta con il membro
+   * `destinatario` di qui (ADR 0053 §4). È l'unica strada per le chiavi.
+   */
+  manoStretta?(remoteKey: string, da: string, destinatario: string): boolean;
   /**
    * Le chiavi di firma **approvate** di un membro di questa casa
    * ([ADR 0042](../../../../docs/adr/0042-come-mls-attraversa.md) §1).
@@ -476,6 +483,7 @@ export class FederationService implements AlpnService {
   readonly #timeoutDomanda: number;
   readonly #profiles: ProfileDirectory | undefined;
   #follows: FollowDirectory | undefined;
+  #strette: StretteDirectory | undefined;
   #boards: BoardDirectory | undefined;
   #messaggi: MessaggiDirectory | undefined;
   #segnalazioni: SegnalazioniDirectory | undefined;
@@ -510,6 +518,11 @@ export class FederationService implements AlpnService {
    */
   public useFollows(follows: FollowDirectory): void {
     this.#follows = follows;
+  }
+
+  /** La stretta di mano (ADR 0053) nasce dopo di qui, come i follow. */
+  public useStrette(strette: StretteDirectory): void {
+    this.#strette = strette;
   }
 
   /** Come `useFollows`, e per lo stesso motivo: il feed nasce dopo di qui. */
@@ -725,6 +738,7 @@ export class FederationService implements AlpnService {
     | CercaResponse
     | SeguiResponse
     | SmettiResponse
+    | StrettaResponse
     | BachecaResponse
     | ImmagineResponse
     | CuoreResponse
@@ -740,6 +754,7 @@ export class FederationService implements AlpnService {
         | CercaResponse
         | SeguiResponse
         | SmettiResponse
+        | StrettaResponse
         | BachecaResponse
         | ImmagineResponse
         | CuoreResponse
@@ -810,6 +825,22 @@ export class FederationService implements AlpnService {
           };
     }
 
+    // La stretta si chiede come il follow, anche da una casa che non è ancora
+    // nessuno: il permesso è il follow reciproco, controllato di qua sulle
+    // righe di qua (ADR 0053 §3). Senza, la risposta è quella di chi non c'è.
+    if (request.tipo === "stretta") {
+      const esito = this.#strette?.receiveStretta({
+        azione: request.azione,
+        chi: request.chi,
+        da: request.da,
+        instance: remoteKey,
+      });
+
+      return esito === undefined
+        ? errorResponse("non_trovato", "Nessun profilo con questo nome su questa istanza.")
+        : { ok: true, stato: esito };
+    }
+
     /*
      * La bacheca e l'immagine non passano dal livello del rapporto, e non è
      * una svista.
@@ -846,7 +877,23 @@ export class FederationService implements AlpnService {
       return this.#serveDettaglioPost(remoteKey, request);
     }
 
+    // Le chiavi di un membro vanno solo a chi ha la mano stretta con lui
+    // (ADR 0053 §4, che dal 2026-11-28 sostituisce le due strade di prima:
+    // Case collegate e follow accettato). Un KeyPackage dice che il nome
+    // esiste e si consuma: a una sconosciuta darebbe l'elenco di chi abita
+    // qui, e la possibilità di bruciare la scorta di tutti. Come per `cerca`,
+    // il rifiuto è uguale per chi non c'è e per chi c'è.
     if (request.tipo === "chiavi") {
+      const ammessa =
+        this.#messaggi?.manoStretta?.(remoteKey, request.da, request.destinatario) === true;
+
+      if (!ammessa) {
+        return errorResponse(
+          "non_collegata",
+          "Questa istanza dà le chiavi dei suoi membri solo alle istanze con cui è collegata.",
+        );
+      }
+
       return this.#serveChiavi(remoteKey, request);
     }
 
@@ -858,6 +905,11 @@ export class FederationService implements AlpnService {
     // collegate di validare l'albero della conversazione che `chiavi` aveva
     // appena permesso di aprire. Resta la regola di ADR 0020 §1: un nome che
     // non esiste e uno senza chiavi danno lo stesso elenco vuoto.
+    //
+    // Dal 2026-11-28 `chiavi` non risponde più a chiunque (sopra), e la ragione
+    // scritta qui vale a metà: resta aperto perché la casa di un membro di un
+    // gruppo deve validare le foglie delle altre case, anche non collegate.
+    // Restringerlo è una scelta del proprietario, ancora da fare.
     if (request.tipo === "chiavi-di-firma") {
       return this.#serveChiaviDiFirma(remoteKey, request);
     }
@@ -2051,6 +2103,36 @@ export class FederationService implements AlpnService {
       }
 
       return { bytes: new Uint8Array(bytes), mediaType };
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * Tende o ritira la mano verso `chi`, di là (ADR 0053 §3). `undefined` per
+   * una casa che non risponde e per una che dice di no: per chi tende è lo
+   * stesso, la mano resta tesa e la stretta si fa quando l'altra tende.
+   */
+  public async sendStretta(
+    instanceKey: string,
+    chi: string,
+    da: string,
+    azione: "tendi" | "ritira",
+  ): Promise<"tesa" | "stretta" | undefined> {
+    try {
+      const { response } = await this.#ask(instanceKey, {
+        azione,
+        chi,
+        da,
+        nome: this.#instanceName(),
+        tipo: "stretta",
+      });
+
+      if (!isOk(response)) {
+        return undefined;
+      }
+
+      return response.stato === "stretta" ? "stretta" : "tesa";
     } catch {
       return undefined;
     }

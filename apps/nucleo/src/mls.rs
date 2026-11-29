@@ -46,6 +46,47 @@ const ETICHETTA_ARCHIVIO: &str = "estia archive wrap v1";
 const ETICHETTA_ROTAZIONE: &str = "estia archive chain v1";
 /// Il nome sotto cui il nucleo scrive il proprio stato nel deposito.
 const NOME_STATO: &str = "nucleo/mls";
+
+/// Il nome sotto cui si mette da parte lo stato di un membro quando sullo
+/// stesso telefono entra un altro membro, o la stessa persona in un'altra Casa.
+pub(crate) fn messo_da_parte(nome: &str, membro: &str) -> String {
+    format!("{nome}#{membro}")
+}
+
+/// Chi è il membro dello stato nel deposito, se ce n'è uno leggibile.
+pub(crate) fn membro_nel_deposito(deposito: &dyn Deposito) -> Result<Option<String>, ErroreNucleo> {
+    Ok(match deposito.leggi(NOME_STATO.into())? {
+        Some(dati) if !dati.is_empty() => Stato::leggi(&dati).ok().map(|s| s.membro),
+        _ => None,
+    })
+}
+
+/// Il telefono entra come un altro membro (un'altra Casa, o la stessa Casa
+/// rifatta da capo): lo stato di prima non vale qui, e non va buttato. Ogni
+/// nome in `nomi` (lo stato MLS e i suoi compagni, come gli appunti della
+/// sessione) si mette da parte sotto il membro di prima, e si riprende quello
+/// di questo membro se c'era, altrimenti si parte vuoti.
+pub(crate) fn cambia_membro(
+    deposito: &dyn Deposito,
+    membro: &str,
+    compagni: &[&str],
+) -> Result<bool, ErroreNucleo> {
+    let Some(prima) = membro_nel_deposito(deposito)? else {
+        return Ok(false);
+    };
+    if prima == membro {
+        return Ok(false);
+    }
+    for nome in std::iter::once(NOME_STATO).chain(compagni.iter().copied()) {
+        let adesso = deposito.leggi(nome.into())?.unwrap_or_default();
+        let ripreso = deposito
+            .leggi(messo_da_parte(nome, membro))?
+            .unwrap_or_default();
+        deposito.scrivi(messo_da_parte(nome, &prima), adesso)?;
+        deposito.scrivi(nome.into(), ripreso)?;
+    }
+    Ok(true)
+}
 /// La versione 2 aggiunge in coda le catene d'archivio. Uno stato della
 /// versione 1 si legge ancora: le sue conversazioni non hanno una catena, e la
 /// ricevono dal mazzo.
@@ -426,7 +467,7 @@ impl Dispositivo {
         if !identita_valida(&membro) {
             return Err(ErroreNucleo::NonAutenticato(membro));
         }
-        let stato = match deposito.leggi(NOME_STATO.into())? {
+        let stato = match deposito.leggi(NOME_STATO.into())?.filter(|d| !d.is_empty()) {
             Some(dati) => {
                 let stato = Stato::leggi(&dati)?;
                 if stato.membro != membro {
@@ -939,6 +980,21 @@ impl Dispositivo {
                 chiave_di_firma: m.signature_key,
             })
             .collect())
+    }
+
+    /// La prova di possesso della chiave di firma (ADR 0040): la firma, DER,
+    /// di `messaggio` con la chiave privata. Il messaggio lo compone la
+    /// sessione, con il prefisso che lo lega a quell'uso
+    /// (`messaggioDiProvaChiave` di `packages/contracts`): niente che MLS
+    /// firmerebbe a sua volta.
+    pub fn firma_la_prova(&self, messaggio: &[u8]) -> Result<Vec<u8>, ErroreNucleo> {
+        use openmls_traits::signatures::Signer;
+        self.stato
+            .lock()
+            .unwrap()
+            .firma
+            .sign(messaggio)
+            .map_err(mls)
     }
 
     /// Il posto della propria foglia.

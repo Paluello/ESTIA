@@ -848,6 +848,12 @@ export interface CreateInviteResponse {
    * localhost porta comunque all'IP del NAS.
    */
   joinUrl: string;
+  /**
+   * Il testo del QR d'invito per l'app (`estia://invito?...`), con la chiave
+   * della Casa: c'è solo a rete accesa. Chi lo legge con l'app chiede di
+   * entrare via iroh, senza nessuna porta web.
+   */
+  qr?: string;
 }
 
 export const createInviteResponseSchema = {
@@ -858,6 +864,7 @@ export const createInviteResponseSchema = {
     code: { type: "string" },
     invite: inviteViewSchema,
     joinUrl: { type: "string", minLength: 1 },
+    qr: { type: "string", minLength: 1 },
   },
 } as const;
 
@@ -1852,6 +1859,8 @@ export interface PersonView {
    * Senza, si segue ma non si leggono i post — e l'interfaccia lo dice.
    */
   leggibile?: boolean;
+  /** La stretta di mano con chi guarda ([ADR 0053]). Assente sul proprio profilo. */
+  stretta?: StrettaView;
 }
 
 export const personViewSchema = {
@@ -1887,6 +1896,17 @@ export const personViewSchema = {
       },
     },
     leggibile: { type: "boolean" },
+    stretta: {
+      type: "object",
+      additionalProperties: false,
+      required: ["stato"],
+      properties: {
+        stato: { type: "string", enum: ["nessuna", "possibile", "tesa", "ricevuta", "stretta"] },
+        base: { type: "boolean" },
+        il: { type: "string" },
+        diPersona: { type: "boolean" },
+      },
+    },
   },
 } as const;
 
@@ -1983,6 +2003,136 @@ export const profileSearchResultSchema = {
     locali: { type: "array", items: profileViewSchema },
     remoti: { type: "array", items: remoteProfileHitSchema },
   },
+} as const;
+
+/**
+ * Chi abita la Casa, visto da chi ci abita: il nome e il ruolo.
+ *
+ * Serve alle app per la pagina della Casa e per dire a un membro a chi
+ * chiedere quando una funzione è di chi amministra («Per invitare qualcunə
+ * chiedi a…»). Solo per chi è entrato: fuori casa l'elenco non esce, e la
+ * presenza in EstiaNet non c'entra, perché è lo sguardo dei vicini.
+ */
+export interface PersonaDiCasa {
+  username: string;
+  displayName: string;
+  role: UserRole;
+}
+
+export const personaDiCasaSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["username", "displayName", "role"],
+  properties: {
+    username: { type: "string" },
+    displayName: { type: "string" },
+    role: { type: "string", enum: USER_ROLES },
+  },
+} as const;
+
+/**
+ * La stretta di mano fra chi guarda e la persona guardata ([ADR 0053]).
+ *
+ * - `nessuna`: niente, e non si può ancora tendere la mano (serve il follow
+ *   reciproco, fuori casa);
+ * - `possibile`: vi seguite a vicenda, o abitate la stessa Casa;
+ * - `tesa`: la tua mano è tesa, la sua non ancora;
+ * - `ricevuta`: la sua mano è tesa verso di te;
+ * - `stretta`: tutte e due.
+ *
+ * `base` dice che abitate la stessa Casa: la stretta di base c'è già, qualunque
+ * sia lo stato, e apre la chat e i gruppi come una stretta vera.
+ *
+ * [ADR 0053]: ../../../docs/adr/0053-la-stretta-di-mano.md
+ */
+export const STRETTA_STATI = ["nessuna", "possibile", "tesa", "ricevuta", "stretta"] as const;
+
+export type StrettaStato = (typeof STRETTA_STATI)[number];
+
+export interface StrettaView {
+  stato: StrettaStato;
+  base?: boolean;
+  /** Quando la stretta è avvenuta. Solo con `stretta`. */
+  il?: string;
+  /** Fatta di persona, inquadrandosi a vicenda. Non ancora possibile (ADR 0053 §6). */
+  diPersona?: boolean;
+}
+
+export const strettaViewSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["stato"],
+  properties: {
+    stato: { type: "string", enum: STRETTA_STATI },
+    base: { type: "boolean" },
+    il: { type: "string" },
+    diPersona: { type: "boolean" },
+  },
+} as const;
+
+/** Tendere o ritirare la mano. `instanceKey` assente o «locale» per chi abita qui. */
+export interface StrettaRequest {
+  username: string;
+  instanceKey?: string;
+}
+
+export const strettaRequestSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["username"],
+  properties: {
+    username: { type: "string", minLength: 1, maxLength: 120 },
+    instanceKey: { type: "string", minLength: 1, maxLength: 128 },
+  },
+} as const;
+
+/** Una persona con cui hai la mano stretta, fuori dalla base. Le vedi solo tu. */
+export interface StrettaPersona {
+  username: string;
+  displayName: string;
+  /** Assente per chi abita la tua Casa. */
+  instanceKey?: string;
+  /** Il nome che quella Casa dichiara per sé. */
+  istanza?: string;
+  il?: string;
+  diPersona?: boolean;
+}
+
+export const strettaPersonaSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["username", "displayName"],
+  properties: {
+    username: { type: "string" },
+    displayName: { type: "string" },
+    instanceKey: { type: "string" },
+    istanza: { type: "string" },
+    il: { type: "string" },
+    diPersona: { type: "boolean" },
+  },
+} as const;
+
+export interface StretteView {
+  strette: StrettaPersona[];
+}
+
+export const stretteViewSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["strette"],
+  properties: { strette: { type: "array", items: strettaPersonaSchema } },
+} as const;
+
+export interface PersoneDiCasa {
+  /** Prima chi amministra, poi chi modera, poi gli altri; per nome. */
+  persone: PersonaDiCasa[];
+}
+
+export const personeDiCasaSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["persone"],
+  properties: { persone: { type: "array", items: personaDiCasaSchema } },
 } as const;
 
 /**
@@ -2092,6 +2242,10 @@ export const NOTIFICA_TIPI = [
   "risposta_commento",
   "follow_richiesta",
   "follow_nuovo",
+  // ADR 0053: una mano tesa verso di te, e la stretta che chi aveva teso per
+  // primo scopre fatta.
+  "stretta_tesa",
+  "stretta_fatta",
 ] as const;
 
 export type NotificaTipo = (typeof NOTIFICA_TIPI)[number];
@@ -2903,7 +3057,8 @@ export interface ConversazioneView {
   ordinataQui: boolean;
   /**
    * Fin dove ha letto l'altra persona, in una conversazione diretta con
-   * qualcuno di questa casa. `null` se non ha ancora letto, o se abita
+   * qualcuno di questa casa; in un gruppo, il più avanti fra gli altri membri
+   * di questa casa. `null` se non ha ancora letto nessuno, o se abita
    * altrove: il cursore di lettura sta nella casa di chi legge, e non
    * attraversa.
    */
@@ -3514,6 +3669,47 @@ export interface DomandaDiIngresso {
   codice: string;
   /** Come il membro riconoscerà questo dispositivo nell'elenco, per esempio «iPhone di Anna». */
   etichetta: string;
+}
+
+/**
+ * La domanda di chi non è ancora membro e ha un invito: è la richiesta di
+ * `POST /api/v1/join/request`, mandata da una chiave nuova su `ALPN_INGRESSO`.
+ * Se l'amministratore approva, **quella chiave** è il primo dispositivo del
+ * nuovo account: l'app è dentro senza un secondo QR.
+ */
+export interface DomandaConInvito {
+  invito: {
+    codice: string;
+    username: string;
+    password: string;
+    displayName?: string;
+    message?: string;
+  };
+  etichetta: string;
+}
+
+/**
+ * La risposta a una domanda con invito. Un invito che non vale non riceve
+ * niente, come un codice d'ingresso sbagliato; uno che vale riceve la ragione
+ * del no, come dalla rotta HTTP (`username_taken`, `invite_requests_full`).
+ */
+export type EsitoDiRichiesta =
+  { esito: "richiesta"; richiestaId: string } | { esito: "rifiutata"; codice: string };
+
+/** Il contenuto del QR d'invito: come quello d'ingresso, con il codice dell'invito. */
+export type QrDiInvito = QrDiIngresso;
+
+export function formattaQrDiInvito(qr: QrDiInvito): string {
+  return formattaQrDiIngresso(qr).replace("estia://ingresso?", "estia://invito?");
+}
+
+/** `undefined` per tutto ciò che non è un QR d'invito di ESTIA. */
+export function leggiQrDiInvito(testo: string): QrDiInvito | undefined {
+  const prefisso = "estia://invito?";
+
+  return testo.startsWith(prefisso)
+    ? leggiQrDiIngresso(`estia://ingresso?${testo.slice(prefisso.length)}`)
+    : undefined;
 }
 
 /** La sola risposta che una domanda valida riceve. Una non valida non riceve niente. */

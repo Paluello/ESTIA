@@ -12,6 +12,7 @@ import { t, useT } from "../lingua.js";
 import { useSignedIn } from "../state.js";
 import { Alert, Avatar, Button, EmptyState, Live, Sheet, SkeletonPost } from "../ui/index.js";
 import { meseEAnno as daQuando } from "../tempo.js";
+import { BloccoStretta } from "./stretta/BloccoStretta.js";
 
 function presenzaBreve(presenza: string): string {
   switch (presenza) {
@@ -190,9 +191,14 @@ export function Profilo(): React.ReactElement {
     switch (chi.relazione) {
       case "sei_tu":
         return (
-          <Link className="btn btn--secondary" to="/modifica-profilo">
-            {t("profilo.modifica")}
-          </Link>
+          <div className="cluster">
+            <Link className="btn btn--secondary" to="/modifica-profilo">
+              {t("profilo.modifica")}
+            </Link>
+            <Link className="btn btn--secondary" to="/impostazioni/dispositivi">
+              {t("aggiungi_dispositivo.titolo")}
+            </Link>
+          </div>
         );
       case "seguito":
         if (remoto && chi.leggibile === false) {
@@ -299,6 +305,17 @@ export function Profilo(): React.ReactElement {
                       : persona.remoto.istanza,
                 })}
               </div>
+            )}
+
+            {persona.stretta !== undefined && persona.relazione !== "sei_tu" && (
+              <BloccoStretta
+                displayName={persona.displayName}
+                instanceKey={remoto ? instanceKey : undefined}
+                key={`${instanceKey ?? ""}:${persona.username}`}
+                stretta={persona.stretta}
+                token={token}
+                username={persona.username}
+              />
             )}
 
             {persona.bio !== "" && <p className="persona__bio">{persona.bio}</p>}

@@ -181,10 +181,25 @@ const SORGENTI = `
   FROM followers f
   LEFT JOIN users lu ON f.follower_instance = 'locale' AND lu.username = f.follower_username
   WHERE f.user_id = ?
+
+  UNION ALL
+
+  -- La stretta di mano (ADR 0053): «ti tende la mano» finché non l'ho tesa
+  -- anch'io, «vi siete stretti la mano» solo se ho teso per primo, cioè se
+  -- l'ultima mano a arrivare è stata la sua. Chi stringe per secondo lo sa già.
+  SELECT CASE WHEN s.mia = 0 THEN 'stretta_tesa' ELSE 'stretta_fatta' END,
+         COALESCE(s.stretta_il, s.sua_il), NULL, NULL,
+         s.altro_username, COALESCE(lu.display_name, s.altro_username),
+         CASE WHEN s.altra_casa = 'locale' THEN NULL ELSE s.altra_casa END,
+         NULL, NULL, NULL,
+         CASE WHEN s.altra_casa = 'locale' THEN 'istanza' ELSE 'rete' END
+  FROM strette s
+  LEFT JOIN users lu ON s.altra_casa = 'locale' AND lu.username = s.altro_username
+  WHERE s.user_id = ? AND s.sua = 1 AND (s.mia = 0 OR s.completata_da = 'sua')
 `;
 
 /** Quante volte `SORGENTI` chiede chi sta guardando. */
-const PARAMETRI_UTENTE = 10;
+const PARAMETRI_UTENTE = 11;
 
 type Riga = {
   tipo: string;

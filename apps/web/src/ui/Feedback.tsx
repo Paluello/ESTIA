@@ -91,7 +91,7 @@ export function EmptyState({ icon, title, children }: EmptyStateProps): React.Re
     <div className="empty">
       {icon !== undefined && (
         <span className="empty__icon">
-          <Icon name={icon} size={26} />
+          <Icon name={icon} size={32} />
         </span>
       )}
       <p className="empty__title">{title}</p>

@@ -1,3 +1,5 @@
+import type { PersonaDiCasa, UserRole } from "@estia/contracts";
+
 import { DomainError } from "../errors.js";
 import type { ProfileDirectory, RemoteSearchHit } from "../federation/service.js";
 import { MAX_BIO_LENGTH } from "../federation/protocol.js";
@@ -78,6 +80,15 @@ export class ProfileService implements ProfileDirectory {
     });
 
     return this.read(userId);
+  }
+
+  /** Chi abita la Casa, con il ruolo: per la pagina della Casa e per sapere a chi chiedere. */
+  public members(limit = 500): PersonaDiCasa[] {
+    return this.#profiles.listMembers(limit).map((m) => ({
+      displayName: m.displayName,
+      role: m.role as UserRole,
+      username: m.username,
+    }));
   }
 
   /** Members of this instance. Presence does not apply at home — see the repository. */

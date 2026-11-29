@@ -33,7 +33,7 @@ export function TabBar(): React.ReactElement {
               ? t("nav.notifiche_nuove", { voce: destinazione.etichetta, n: nuove })
               : destinazione.etichetta
           }
-          className="tabbar__item"
+          className={`tabbar__item ${destinazione.to === "/scrivi" ? "tabbar__item--scrivi" : ""}`}
           end={destinazione.esatta}
           key={destinazione.to}
           to={destinazione.to}

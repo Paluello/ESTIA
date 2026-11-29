@@ -906,6 +906,151 @@ async fn chi_e_fra_i_membri_senza_una_foglia_risulta_assente() {
     );
 }
 
+/* ---------- uscire, ritirare ---------- */
+
+/// Gli eventi dell'ultima pagina, come li legge quel telefono.
+async fn eventi(chi: &Telefono, conversazione: &str) -> Vec<Evento> {
+    chi.motore
+        .cronologia(conversazione.into(), None)
+        .await
+        .unwrap()
+        .messaggi
+        .into_iter()
+        .filter_map(|m| m.evento)
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn chi_esce_lo_racconta_poi_esce_e_chi_resta_toglie_la_sua_foglia() {
+    let (istanza, anna, bruno, carla, conv) = in_tre().await;
+
+    carla.motore.esci(conv.clone()).await.unwrap();
+    // Nessun commit parte da chi esce: la sua foglia c'è ancora.
+    assert_eq!(epoch_dei_commit(&istanza, &conv), [1]);
+
+    // Il racconto l'ha scritto lei, prima di uscire.
+    let uscita = Evento {
+        tipo: TipoEvento::Uscita,
+        chi: membro("carla"),
+    };
+    assert_eq!(eventi(&bruno, &conv).await, [uscita]);
+
+    // Per lei la conversazione è chiusa, e non scrive più.
+    assert_eq!(carla.aggiorna(&conv).await.apertura, Apertura::Tolto);
+    assert!(carla
+        .motore
+        .invia(conv.clone(), "ci sono ancora?".into(), None)
+        .await
+        .is_err());
+
+    // La casa che ordina la toglie dall'albero al primo giro, e la catena
+    // ruota: ciò che si scrive dopo lei non lo apre.
+    let giro = anna.aggiorna(&conv).await;
+    assert!(giro.estranei.is_empty());
+    assert_eq!(anna.epoch(&conv), 2);
+    assert_eq!(anna.membri_nell_albero(&conv), ["anna", "bruno"]);
+    let dopo = anna.scrive(&conv, "siamo in due").await;
+    let voce = istanza
+        .voci(&conv)
+        .into_iter()
+        .find(|v| v.id == dopo.id)
+        .unwrap();
+    assert_eq!(voce.voce.chiave_n, 2);
+    assert_eq!(
+        bruno.legge(&conv).await,
+        coppie(&[("anna", "siamo in due")])
+    );
+    assert!(carla
+        .motore
+        .dispositivo()
+        .rileggi(
+            conv.clone(),
+            VoceCifrata {
+                busta: voce.voce.busta.clone(),
+                chiave_n: voce.voce.chiave_n,
+            },
+            None,
+        )
+        .is_none());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn se_la_casa_non_lascia_uscire_il_racconto_si_ritira_e_si_resta() {
+    let (istanza, anna, _bruno, carla, conv) = in_tre().await;
+
+    istanza.spegni_la_casa_che_ordina(true);
+    let esito = carla.motore.esci(conv.clone()).await;
+    assert!(
+        matches!(&esito, Err(ErroreNucleo::Casa { stato: 503, codice }) if codice == "casa_che_ordina_non_raggiungibile"),
+        "{esito:?}"
+    );
+    // Niente resta scritto: né il racconto, né un commit.
+    assert!(istanza.voci(&conv).is_empty());
+    assert_eq!(epoch_dei_commit(&istanza, &conv), [1]);
+    // E si scrive come prima.
+    assert_eq!(carla.aggiorna(&conv).await.apertura, Apertura::Pronta);
+    carla.scrive(&conv, "sono ancora qui").await;
+    assert_eq!(
+        anna.legge(&conv).await,
+        coppie(&[("carla", "sono ancora qui")])
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn da_una_chat_a_due_non_si_esce() {
+    let (istanza, anna, _bruno, conv) = in_due().await;
+    let esito = anna.motore.esci(conv.clone()).await;
+    assert!(
+        matches!(&esito, Err(ErroreNucleo::Casa { stato: 400, codice }) if codice == "non_un_gruppo"),
+        "{esito:?}"
+    );
+    assert!(istanza.voci(&conv).is_empty());
+    assert_eq!(anna.aggiorna(&conv).await.apertura, Apertura::Pronta);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn un_messaggio_ritirato_sparisce_dalla_pagina_di_tutti_e_solo_chi_l_ha_scritto_lo_ritira() {
+    let (istanza, anna, bruno, conv) = in_due().await;
+    let primo = anna.scrive(&conv, "ops").await;
+    let secondo = anna.scrive(&conv, "volevo dire ciao").await;
+    // Scritti nello stesso millisecondo, l'ordine fra i due lo decide l'id:
+    // qui conta che ci siano tutti e due.
+    let mut pagina = bruno.aggiorna(&conv).await.pagina;
+    pagina.sort();
+    let mut attesi = vec![primo.id.clone(), secondo.id.clone()];
+    attesi.sort();
+    assert_eq!(pagina, attesi);
+
+    // Bruno non ritira ciò che ha scritto Anna.
+    let esito = bruno.motore.ritira(conv.clone(), primo.id.clone()).await;
+    assert!(
+        matches!(&esito, Err(ErroreNucleo::Casa { stato: 404, codice }) if codice == "messaggio_inesistente"),
+        "{esito:?}"
+    );
+    assert_eq!(istanza.voci(&conv).len(), 2);
+
+    // Anna sì: la voce esce dall'archivio, e al giro dopo non è nella pagina.
+    anna.motore
+        .ritira(conv.clone(), primo.id.clone())
+        .await
+        .unwrap();
+    assert_eq!(istanza.voci(&conv).len(), 1);
+    let giro = bruno.aggiorna(&conv).await;
+    assert_eq!(giro.pagina, std::slice::from_ref(&secondo.id));
+    assert!(giro.nuovi.is_empty());
+    assert_eq!(
+        anna.aggiorna(&conv).await.pagina,
+        std::slice::from_ref(&secondo.id)
+    );
+    assert_eq!(
+        bruno.legge(&conv).await,
+        coppie(&[("anna", "volevo dire ciao")])
+    );
+
+    // Una seconda volta non c'è più niente da ritirare.
+    assert!(anna.motore.ritira(conv.clone(), primo.id).await.is_err());
+}
+
 /* ---------- il registro delle chiavi di firma ---------- */
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1196,7 +1341,275 @@ async fn un_gruppo_congelato_si_legge_con_cio_che_il_dispositivo_aveva() {
     assert_eq!(epoch_dei_commit(&istanza, &conv), [1]);
 }
 
+/* ---------- l'elenco, il sì e la revoca dalla sessione (ADR 0040) ---------- */
+
+/// Un altro telefono della stessa persona, che parte da un deposito vuoto:
+/// una chiave nuova, e aspetta il sì.
+async fn secondo_telefono(istanza: &IstanzaFinta, nome: &str) -> Telefono {
+    let secondo = telefono(istanza, nome).await;
+    assert!(!secondo.motore.io().approvato);
+    secondo
+}
+
+/// La stessa chiave di `chi`, da una sessione nuova: è chi è uscito dalla
+/// Casa e ci rientra con il deposito di prima.
+async fn rientra_con_la_stessa_chiave(
+    istanza: &IstanzaFinta,
+    chi: &Telefono,
+    nome: &str,
+) -> Motore<VistaFinta> {
+    Motore::apri(istanza.per(nome), chi.deposito.clone())
+        .await
+        .unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn chi_aspetta_e_chi_approva_vedono_lo_stesso_codice_calcolato_qui() {
+    let (istanza, anna, _bruno, _conv) = in_due().await;
+    let secondo = secondo_telefono(&istanza, "anna").await;
+
+    let elenco = anna.motore.dispositivi().await.unwrap();
+    assert_eq!(elenco.len(), 2);
+    // Questo per primo, poi chi aspetta.
+    assert!(elenco[0].questo);
+    assert_eq!(elenco[0].stato, StatoDispositivo::Approvato);
+    assert_eq!(elenco[0].id, anna.motore.io().dispositivo);
+    assert_eq!(elenco[1].id, secondo.motore.io().dispositivo);
+    assert_eq!(elenco[1].stato, StatoDispositivo::InAttesa);
+    assert!(!elenco[1].questo);
+    // Il codice che chi approva vede è quello che chi aspetta mostra: lo
+    // calcolano entrambi dalla chiave, nessuno dei due lo riceve dalla Casa.
+    assert_eq!(elenco[1].codice, secondo.motore.io().codice);
+    assert_ne!(elenco[1].codice, anna.motore.io().codice);
+    assert_eq!(
+        elenco[1].etichetta.as_deref(),
+        Some(format!("Telefono {}", secondo.vista.dispositivo()).as_str())
+    );
+    assert!(elenco[1].visto_il.is_some());
+
+    // Chi aspetta vede la stessa riga, dal suo lato.
+    let suo = secondo.motore.dispositivi().await.unwrap();
+    assert!(suo[0].questo && suo[0].stato == StatoDispositivo::InAttesa);
+    assert_eq!(suo[0].codice, secondo.motore.io().codice);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn al_si_il_nuovo_telefono_entra_subito_in_ogni_conversazione_e_legge() {
+    let (istanza, anna, bruno, conv) = in_due().await;
+    let _carla = telefono(&istanza, "carla").await;
+    let altra = anna.motore.crea_diretta(persona("carla")).await.unwrap().id;
+    assert_eq!(
+        anna.motore.apri_conversazione(altra.clone()).await.unwrap(),
+        Apertura::Pronta
+    );
+    anna.scrive(&conv, "prima del secondo telefono").await;
+    let secondo = secondo_telefono(&istanza, "anna").await;
+
+    // Il sì entra nelle conversazioni subito, senza aspettare che qualcuno
+    // le guardi: un commit per ciascuna.
+    anna.motore
+        .approva_dispositivo(secondo.vista.dispositivo().into())
+        .await
+        .unwrap();
+    assert_eq!(epoch_dei_commit(&istanza, &conv), [1, 2]);
+    assert_eq!(epoch_dei_commit(&istanza, &altra), [1, 2]);
+    assert_eq!(anna.membri_nell_albero(&conv), ["anna", "anna", "bruno"]);
+    assert_eq!(anna.membri_nell_albero(&altra), ["anna", "anna", "carla"]);
+
+    // Chi aspettava se ne accorge dall'elenco.
+    assert!(!secondo.motore.io().approvato);
+    let suo = secondo.motore.dispositivi().await.unwrap();
+    assert_eq!(suo[0].stato, StatoDispositivo::Approvato);
+    assert!(secondo.motore.io().approvato);
+
+    assert_eq!(secondo.aggiorna(&conv).await.apertura, Apertura::Pronta);
+    assert_eq!(
+        secondo.legge(&conv).await,
+        coppie(&[("anna", "prima del secondo telefono")])
+    );
+    bruno.aggiorna(&conv).await;
+    assert_eq!(bruno.membri_nell_albero(&conv), ["anna", "anna", "bruno"]);
+    secondo.scrive(&conv, "dal telefono nuovo").await;
+    assert_eq!(
+        bruno.legge(&conv).await,
+        coppie(&[
+            ("anna", "prima del secondo telefono"),
+            ("anna", "dal telefono nuovo"),
+        ])
+    );
+
+    // Al giro dopo non si rifà niente: le foglie sono già d'accordo.
+    anna.aggiorna(&conv).await;
+    assert_eq!(epoch_dei_commit(&istanza, &conv), [1, 2]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn alla_revoca_il_telefono_esce_da_ogni_conversazione_e_non_legge_il_seguito() {
+    let (istanza, anna, bruno, conv) = in_due().await;
+    let secondo = secondo_telefono(&istanza, "anna").await;
+    anna.motore
+        .approva_dispositivo(secondo.vista.dispositivo().into())
+        .await
+        .unwrap();
+    assert_eq!(secondo.aggiorna(&conv).await.apertura, Apertura::Pronta);
+    bruno.aggiorna(&conv).await;
+
+    anna.motore
+        .revoca_dispositivo(secondo.vista.dispositivo().into())
+        .await
+        .unwrap();
+    assert_eq!(epoch_dei_commit(&istanza, &conv), [1, 2, 3]);
+    assert_eq!(anna.membri_nell_albero(&conv), ["anna", "bruno"]);
+
+    let elenco = anna.motore.dispositivi().await.unwrap();
+    let revocato = elenco
+        .iter()
+        .find(|d| d.id == secondo.vista.dispositivo())
+        .unwrap();
+    assert_eq!(revocato.stato, StatoDispositivo::Revocato);
+    // La Casa gli ha chiuso anche la sessione.
+    assert_eq!(revocato.etichetta, None);
+    assert!(revocato.revocato_il.is_some());
+    // L'elenco mette i revocati in fondo.
+    assert_eq!(elenco.last().unwrap().id, revocato.id);
+
+    let dopo = anna
+        .scrive(&conv, "il telefono revocato non lo legge")
+        .await;
+    assert_eq!(
+        istanza
+            .voci(&conv)
+            .iter()
+            .find(|v| v.id == dopo.id)
+            .unwrap()
+            .voce
+            .chiave_n,
+        2
+    );
+    assert_eq!(secondo.aggiorna(&conv).await.apertura, Apertura::Tolto);
+    assert_eq!(
+        bruno.legge(&conv).await.last().unwrap().1,
+        "il telefono revocato non lo legge"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn chi_aspetta_non_dice_si_e_non_dice_no_e_questo_non_si_revoca_da_qui() {
+    let (istanza, anna, bruno, conv) = in_due().await;
+    let secondo = secondo_telefono(&istanza, "anna").await;
+
+    let esito = secondo
+        .motore
+        .approva_dispositivo(secondo.vista.dispositivo().into())
+        .await;
+    assert!(
+        matches!(esito, Err(ErroreNucleo::Casa { stato: 403, ref codice }) if codice == "device_not_approved")
+    );
+    let esito = secondo
+        .motore
+        .revoca_dispositivo(anna.vista.dispositivo().into())
+        .await;
+    assert!(matches!(esito, Err(ErroreNucleo::Casa { stato: 403, .. })));
+    assert!(!secondo.motore.io().approvato);
+
+    // Un dispositivo d'altri non si nomina: è il 404 che non dice se esiste.
+    let esito = anna
+        .motore
+        .approva_dispositivo(bruno.vista.dispositivo().into())
+        .await;
+    assert!(matches!(esito, Err(ErroreNucleo::Casa { stato: 404, .. })));
+
+    let esito = anna
+        .motore
+        .revoca_dispositivo(anna.motore.io().dispositivo)
+        .await;
+    assert!(matches!(esito, Err(ErroreNucleo::Formato(_))));
+    assert_eq!(epoch_dei_commit(&istanza, &conv), [1]);
+    assert!(anna.motore.io().approvato);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn se_il_registro_non_risponde_il_si_vale_e_le_foglie_entrano_al_giro_dopo() {
+    let (istanza, anna, _bruno, conv) = in_due().await;
+    let secondo = secondo_telefono(&istanza, "anna").await;
+    // Il primo giro allinea subito: dopo, l'orologio direbbe di aspettare.
+    anna.aggiorna(&conv).await;
+
+    istanza.spegni_il_registro(true);
+    anna.motore
+        .approva_dispositivo(secondo.vista.dispositivo().into())
+        .await
+        .unwrap();
+    // Niente a metà: nessun commit, lo stato è quello di prima.
+    assert_eq!(epoch_dei_commit(&istanza, &conv), [1]);
+    assert_eq!(anna.epoch(&conv), 1);
+
+    // L'orologio è ripartito: il giro dopo ci riprova senza aspettare.
+    istanza.spegni_il_registro(false);
+    anna.aggiorna(&conv).await;
+    assert_eq!(epoch_dei_commit(&istanza, &conv), [1, 2]);
+    assert_eq!(anna.membri_nell_albero(&conv), ["anna", "anna", "bruno"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn chi_rientra_con_la_stessa_chiave_lo_prova_e_non_aspetta_il_si() {
+    let (istanza, anna, _bruno, conv) = in_due().await;
+
+    // Un'altra sessione, lo stesso deposito: la chiave è già approvata, e la
+    // firma della sfida dice che chi la presenta ha anche la privata.
+    let rientrata = rientra_con_la_stessa_chiave(&istanza, &anna, "anna").await;
+    assert!(rientrata.io().approvato);
+    assert_ne!(rientrata.io().dispositivo, anna.motore.io().dispositivo);
+    assert_eq!(rientrata.io().codice, anna.motore.io().codice);
+    assert_eq!(istanza.sfide_aperte(), 0);
+    assert_eq!(
+        rientrata.apri_conversazione(conv.clone()).await.unwrap(),
+        Apertura::Pronta
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn senza_la_sfida_o_con_una_chiave_revocata_si_aspetta_il_si() {
+    let (istanza, anna, _bruno, _conv) = in_due().await;
+
+    // Una Casa di prima: la chiave va senza prova, e aspetta come le altre.
+    istanza.senza_la_sfida(true);
+    let senza = rientra_con_la_stessa_chiave(&istanza, &anna, "anna").await;
+    assert!(!senza.io().approvato);
+    istanza.senza_la_sfida(false);
+
+    // Una chiave che qualcuno ha tolto non rientra ripresentandosi.
+    let secondo = secondo_telefono(&istanza, "anna").await;
+    anna.motore
+        .approva_dispositivo(secondo.vista.dispositivo().into())
+        .await
+        .unwrap();
+    anna.motore
+        .revoca_dispositivo(secondo.vista.dispositivo().into())
+        .await
+        .unwrap();
+    let di_nuovo = rientra_con_la_stessa_chiave(&istanza, &secondo, "anna").await;
+    assert!(!di_nuovo.io().approvato);
+}
+
 /* ---------- gli attrezzi ---------- */
+
+#[test]
+fn il_codice_di_un_dispositivo_e_quello_del_web() {
+    // I valori di `codiceDi` in `codice-dispositivo.ts`.
+    assert_eq!(codice_di("CHIAVE_DI_ANNA"), "9725 1948");
+    assert_eq!(codice_di("una chiave qualunque"), "8373 5420");
+    assert_eq!(codice_di("chiave-0"), "3502 3636");
+    for i in 0..2000 {
+        let codice = codice_di(&format!("chiave-{i}"));
+        assert_eq!(codice.len(), 9);
+        assert!(codice.chars().enumerate().all(|(n, c)| if n == 4 {
+            c == ' '
+        } else {
+            c.is_ascii_digit()
+        }));
+    }
+}
 
 #[test]
 fn l_ora_si_scrive_come_to_iso_string() {
@@ -1273,4 +1686,78 @@ fn chi_abita_altrove_porta_la_sua_casa_nell_id() {
     };
     assert_eq!(membro_di(&qui, "casa-mia"), "anna@casa-mia");
     assert_eq!(membro_di(&altrove, "casa-mia"), "bruno@ab12");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn la_lettura_di_bruno_arriva_ad_anna_e_l_elenco_ha_l_anteprima() {
+    let (_istanza, anna, bruno, conv) = in_due().await;
+    let scritto = anna.scrive(&conv, "ciao Bruno").await;
+
+    // L'anteprima dell'elenco è l'ultimo messaggio visto su questo telefono.
+    let elenco = anna.motore.conversazioni().await.unwrap();
+    assert_eq!(
+        elenco[0].ultimo.as_ref().and_then(|m| m.testo.clone()),
+        Some("ciao Bruno".into())
+    );
+    assert_eq!(anna.aggiorna(&conv).await.letta_fino_a, None);
+
+    // Bruno apre, legge, e segna: Anna lo vede al giro dopo.
+    let giro = bruno.aggiorna(&conv).await;
+    let ultimo = giro.nuovi.last().unwrap();
+    assert_eq!(ultimo.testo.as_deref(), Some("ciao Bruno"));
+    bruno
+        .motore
+        .segna_letta(conv.clone(), ultimo.creato_il.clone())
+        .await
+        .unwrap();
+    assert_eq!(
+        anna.aggiorna(&conv).await.letta_fino_a,
+        Some(scritto.creato_il.clone())
+    );
+    // E per Bruno, che l'ha letto lui, non c'è nessuno che abbia letto i suoi.
+    assert_eq!(bruno.aggiorna(&conv).await.letta_fino_a, None);
+
+    // Le novità dicono quali conversazioni rileggere.
+    let novita = anna.motore.novita(None, 0).await.unwrap();
+    assert_eq!(novita.conversazioni, vec![conv]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn lo_stesso_telefono_in_un_altra_casa_riparte_e_al_ritorno_ritrova_la_sua() {
+    // Ieri il telefono stava in una Casa come «anna@vecchia»; oggi entra come
+    // anna in un'altra (o nella stessa rifatta da capo): il deposito è lo
+    // stesso, e il membro no.
+    let deposito = Arc::new(DepositoFinto::default());
+    {
+        let vecchia = IstanzaFinta::default();
+        let _ = Motore::apri(vecchia.per("vecchio_nome"), deposito.clone())
+            .await
+            .unwrap();
+    }
+    let istanza = IstanzaFinta::default();
+    let anna = Motore::apri(istanza.per("anna"), deposito.clone())
+        .await
+        .expect("un deposito di un altro membro non deve fermare l'apertura");
+    let bruno = telefono(&istanza, "bruno").await;
+    let conv = anna.crea_diretta(persona("bruno")).await.unwrap().id;
+    assert_eq!(
+        anna.apri_conversazione(conv.clone()).await.unwrap(),
+        Apertura::Pronta
+    );
+    anna.invia(conv.clone(), "ciao".into(), None).await.unwrap();
+    assert_eq!(bruno.legge(&conv).await, coppie(&[("anna", "ciao")]));
+
+    // Si torna come il membro di prima: ritrova il suo stato, poi di nuovo
+    // anna ritrova il suo, con la conversazione.
+    drop(anna);
+    {
+        let vecchia = IstanzaFinta::default();
+        let _ = Motore::apri(vecchia.per("vecchio_nome"), deposito.clone())
+            .await
+            .unwrap();
+    }
+    let anna = Motore::apri(istanza.per("anna"), deposito.clone())
+        .await
+        .unwrap();
+    assert!(anna.dispositivo().conosce(&conv));
 }

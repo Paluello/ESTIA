@@ -3,6 +3,7 @@ import type {
   AdoptCommunityRelay,
   CommunityRelaysView,
   ErrorResponse,
+  IngressoEmessoView,
   BackupArchiveView,
   ConnectedInstanceView,
   ConnectionView,
@@ -41,6 +42,9 @@ import type {
   FederationView,
   FollowRequest,
   FollowsView,
+  StrettaRequest,
+  StrettaView,
+  StretteView,
   ProfileSearchResult,
   ProfileView,
   UpdateProfileRequest,
@@ -189,6 +193,10 @@ export const api = {
 
   sessions: (token: string): Promise<{ sessions: SessionView[] }> =>
     request("/api/v1/auth/sessions", { token }),
+
+  /** Un codice d'ingresso e il QR per collegare un'app nuova a questo account (ADR 0044 §5). */
+  emettiIngresso: (token: string): Promise<IngressoEmessoView> =>
+    request("/api/v1/dispositivi/ingressi", { method: "POST", token }),
 
   revokeSession: (token: string, id: string): Promise<void> =>
     request(`/api/v1/auth/sessions/${id}`, { method: "DELETE", token }),
@@ -482,6 +490,15 @@ export const api = {
 
   segnaNotificheViste: (token: string, lente: NotificaLente): Promise<NotificheNuove> =>
     request("/api/v1/notifiche/viste", { body: { lente }, method: "POST", token }),
+
+  /** Le mie strette di mano fuori dalla base ([ADR 0053]). Le vedo solo io. */
+  strette: (token: string): Promise<StretteView> => request("/api/v1/strette", { token }),
+
+  tendiLaMano: (token: string, body: StrettaRequest): Promise<StrettaView> =>
+    request("/api/v1/strette", { body, method: "POST", token }),
+
+  sciogliLaStretta: (token: string, body: StrettaRequest): Promise<StrettaView> =>
+    request("/api/v1/strette/sciogli", { body, method: "POST", token }),
 
   follows: (token: string): Promise<FollowsView> => request("/api/v1/profile/follows", { token }),
 

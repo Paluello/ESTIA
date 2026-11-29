@@ -21,6 +21,7 @@ import {
 import type { CodiceErrore } from "@estia/lingue";
 
 import { DomainError } from "../errors.js";
+import { Campanello } from "./campanello.js";
 import { casaValida, idDiVoce, istanteValido, nomeValido } from "./forma.js";
 import { codificaCursore, decodificaCursore } from "./repository.js";
 import type { UserRepository } from "../identity/repository.js";
@@ -314,6 +315,8 @@ export interface ChiPuoScrivere {
    * di qui? `casa` è la chiave della connessione; `da` è dichiarato da lei.
    */
   puoAprire(casa: string, da: string, destinatario: { id: string; username: string }): boolean;
+  /** C'è la stretta di mano fra le due persone (ADR 0053)? */
+  manoStretta?(casa: string, da: string, destinatario: { id: string; username: string }): boolean;
 }
 
 export interface MessaggiServiceOptions {
@@ -402,6 +405,9 @@ function casaCheOrdinaSpenta(): DomainError {
   return new DomainError("casa_che_ordina_non_raggiungibile", 503);
 }
 
+/** Le attese lunghe aperte insieme da una persona, su tutti i suoi dispositivi. */
+const ATTESE_PER_PERSONA = 8;
+
 export class MessaggiService {
   private readonly repo: MessaggiRepository;
   private readonly users: UserRepository;
@@ -414,6 +420,12 @@ export class MessaggiService {
   #chiPuoScrivere: ChiPuoScrivere | undefined;
   /** Quando si è chiesta la composizione l'ultima volta, per conversazione. Solo in memoria. */
   readonly #ultimeComposizioni = new Map<string, number>();
+  /**
+   * Suona a ogni cambiamento di una conversazione, perché chi aspetta con
+   * `novita` lo sappia subito invece che al giro dopo. Mai il contenuto.
+   */
+  readonly campanello = new Campanello();
+  readonly #attesePerPersona = new Map<string, number>();
 
   constructor(options: MessaggiServiceOptions) {
     this.repo = options.repository;
@@ -477,6 +489,7 @@ export class MessaggiService {
         createdAt,
         membri: [callerId, recipientUserId],
       });
+      this.campanello.suona(conv.id);
     }
 
     const membri = this.repo.getMembers(conv.id);
@@ -906,6 +919,7 @@ export class MessaggiService {
       tipo: "gruppo",
     });
     this.repo.avanzaVersioneComposizione(conv.id);
+    this.campanello.suona(conv.id);
     void this.#annunciaComposizione(conv.id).catch(() => undefined);
 
     return { conversazione: this.#vista(callerId, conv.id) };
@@ -1112,6 +1126,7 @@ export class MessaggiService {
     }
 
     this.repo.avanzaVersioneComposizione(conversazioneId);
+    this.campanello.suona(conversazioneId);
   }
 
   /**
@@ -1645,6 +1660,7 @@ export class MessaggiService {
     // (ADR 0043 §3). Senza attendere: la spinta serve a non aspettare, e se
     // non arriva la recupera la prossima richiesta (ADR 0042 §4.1).
     if (scritte > 0) {
+      this.campanello.suona(conversazioneId);
       void this.#spingi(
         conversazioneId,
         voci.map((v) => v.id),
@@ -1798,12 +1814,16 @@ export class MessaggiService {
       return false;
     }
 
-    return this.repo.inserisciSegnapostiSpinti(
+    const inseriti = this.repo.inserisciSegnapostiSpinti(
       spinta.conversazioneId,
       spinta.remoteKey,
       spinta.voci,
       this.now(),
     );
+    if (inseriti) {
+      this.campanello.suona(spinta.conversazioneId);
+    }
+    return inseriti;
   }
 
   #creaDaAnnuncio(spinta: {
@@ -1849,6 +1869,7 @@ export class MessaggiService {
       membri,
       tipo: membri.length > 2 ? "gruppo" : "diretta",
     });
+    this.campanello.suona(spinta.conversazioneId);
 
     return true;
   }
@@ -1974,6 +1995,7 @@ export class MessaggiService {
     if (!this.repo.ritiraVoce(conversazioneId, callerId, voceId)) {
       throw new DomainError("messaggio_inesistente", 404);
     }
+    this.campanello.suona(conversazioneId);
   }
 
   /**
@@ -2247,6 +2269,7 @@ export class MessaggiService {
     if (!accettato) {
       throw commitSuperato();
     }
+    this.campanello.suona(conversazioneId);
 
     // Un Welcome per qualcuno di un'altra casa: quella casa deve sapere che la
     // conversazione esiste, o il suo membro non saprebbe dove cercarlo. È
@@ -2457,6 +2480,19 @@ export class MessaggiService {
     this.rete = rete;
   }
 
+  /**
+   * Se `da`, della casa `remoteKey`, e il membro `destinatario` di qui hanno
+   * la mano stretta (ADR 0053 §4): è ciò che dà le chiavi a un'altra casa.
+   */
+  manoStretta(remoteKey: string, da: string, destinatario: string): boolean {
+    const persona = this.users.findByUsername(destinatario);
+    return (
+      persona !== undefined &&
+      nomeValido(da) &&
+      this.#chiPuoScrivere?.manoStretta?.(remoteKey, da, persona) === true
+    );
+  }
+
   /** Come `useRete`: la regola di ADR 0030 nasce dopo questo servizio. */
   useChiPuoScrivere(regola: ChiPuoScrivere): void {
     this.#chiPuoScrivere = regola;
@@ -2537,6 +2573,10 @@ export class MessaggiService {
     if (accettato && destinatario?.startsWith("remote:") === true) {
       // Chi entra abita in una terza casa: deve saperlo da chi ordina.
       void this.#annunciaComposizione(record.conversazioneId).catch(() => undefined);
+    }
+
+    if (accettato) {
+      this.campanello.suona(record.conversazioneId);
     }
 
     return accettato ? { id } : "indietro";
@@ -2654,7 +2694,38 @@ export class MessaggiService {
 
   markRead(callerId: string, conversazioneId: string, finoA: string): void {
     this.#richiediMembro(conversazioneId, callerId);
-    this.repo.markRead(conversazioneId, callerId, finoA);
+    // Chi ha scritto vede la doppia spunta senza aspettare il giro dopo. Solo
+    // se il cursore è andato avanti: chi rilegge la stessa cosa non suona, o
+    // il proprio campanello lo sveglierebbe in un giro senza fine.
+    if (this.repo.markRead(conversazioneId, callerId, finoA)) {
+      this.campanello.suona(conversazioneId);
+    }
+  }
+
+  /**
+   * L'attesa lunga: risponde appena una conversazione di chi chiede cambia, o
+   * allo scadere di `ms` con niente. È ciò che rende la consegna immediata
+   * senza che l'app rilegga di continuo.
+   */
+  async novita(callerId: string, dopo: string | undefined, ms: number) {
+    // Un'app ne tiene aperta una, qualche dispositivo qualcuna in più. Oltre il
+    // tetto si risponde subito: ogni attesa aperta rifà i controlli di
+    // appartenenza a ogni suono, e un membro solo non deve poterne tenere
+    // aperte migliaia (revisione interna, 2026-11-28).
+    const aperte = this.#attesePerPersona.get(callerId) ?? 0;
+    const attesa = aperte >= ATTESE_PER_PERSONA ? 0 : ms;
+
+    this.#attesePerPersona.set(callerId, aperte + 1);
+    try {
+      return await this.campanello.attendi(dopo, (id) => this.repo.isMember(id, callerId), attesa);
+    } finally {
+      const rimaste = (this.#attesePerPersona.get(callerId) ?? 1) - 1;
+      if (rimaste > 0) {
+        this.#attesePerPersona.set(callerId, rimaste);
+      } else {
+        this.#attesePerPersona.delete(callerId);
+      }
+    }
   }
 
   deleteConversazione(callerId: string, conversazioneId: string): void {

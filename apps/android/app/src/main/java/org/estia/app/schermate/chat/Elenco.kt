@@ -1,0 +1,342 @@
+// L'elenco delle conversazioni: l'avatar, il nome, l'ultima riga, l'ora,
+// i non letti e la spunta del proprio ultimo messaggio. In alto la barra che
+// si richiude scorrendo, con la ricerca; in basso il tasto per cominciare.
+
+package org.estia.app.schermate.chat
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import org.estia.app.Frasi
+import org.estia.app.schermate.AttesaDelSi
+import org.estia.app.schermate.Avviso
+import org.estia.nucleo.Conversazione
+import org.estia.nucleo.Io
+import org.estia.nucleo.StatoMessaggio
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ElencoConversazioni(
+    conversazioni: List<Conversazione>,
+    io: Io?,
+    stato: StatoElenco,
+    aggiorno: Boolean,
+    onAggiorna: () -> Unit,
+    onRicontrolla: suspend () -> Unit,
+    onApri: (Conversazione) -> Unit,
+    onNuova: () -> Unit,
+    onNuovoGruppo: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var cerco by rememberSaveable { mutableStateOf(false) }
+    var cerca by rememberSaveable { mutableStateOf("") }
+    var menu by remember { mutableStateOf(false) }
+    val barra = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val orologio = ricordaOrologio()
+    val fuocoRicerca = remember { FocusRequester() }
+
+    fun smettiDiCercare() {
+        cerco = false
+        cerca = ""
+    }
+    BackHandler(enabled = cerco) { smettiDiCercare() }
+
+    val chiave = cerca.trim().lowercase()
+    val mostrate = if (chiave.isEmpty()) {
+        conversazioni
+    } else {
+        conversazioni.filter { c ->
+            nomeConversazione(c, io).lowercase().contains(chiave) ||
+                c.membri.any { it.username.lowercase().contains(chiave) || it.nome.lowercase().contains(chiave) }
+        }
+    }
+
+    Scaffold(
+        modifier = modifier.nestedScroll(barra.nestedScrollConnection),
+        topBar = {
+            if (cerco) {
+                LaunchedEffect(Unit) { runCatching { fuocoRicerca.requestFocus() } }
+                TopAppBar(
+                    navigationIcon = {
+                        IconButton(onClick = { smettiDiCercare() }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Frasi.t("comune.indietro"))
+                        }
+                    },
+                    title = {
+                        TextField(
+                            value = cerca,
+                            onValueChange = { cerca = it },
+                            placeholder = { Text(Frasi.t("app_chat.cerca")) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                            ),
+                            textStyle = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.fillMaxWidth().focusRequester(fuocoRicerca),
+                        )
+                    },
+                    actions = {
+                        if (cerca.isNotEmpty()) {
+                            IconButton(onClick = { cerca = "" }) {
+                                Icon(Icons.Filled.Close, contentDescription = Frasi.t("comune.annulla"))
+                            }
+                        }
+                    },
+                )
+            } else {
+                LargeTopAppBar(
+                    title = { Text(Frasi.t("messaggi.titolo")) },
+                    actions = {
+                        if (io?.approvato == true && conversazioni.isNotEmpty()) {
+                            IconButton(onClick = { cerco = true }) {
+                                Icon(Icons.Filled.Search, contentDescription = Frasi.t("app_chat.cerca"))
+                            }
+                        }
+                    },
+                    scrollBehavior = barra,
+                )
+            }
+        },
+        floatingActionButton = {
+            if (io?.approvato == true && !cerco) {
+                Box {
+                    FloatingActionButton(
+                        onClick = { menu = true },
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ) {
+                        Icon(Icons.Filled.Edit, contentDescription = Frasi.t("app_messaggi.nuova_o_gruppo"))
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(Frasi.t("app_messaggi.nuova")) },
+                            onClick = {
+                                menu = false
+                                onNuova()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(Frasi.t("gruppi.nuovo.voce")) },
+                            onClick = {
+                                menu = false
+                                onNuovoGruppo()
+                            },
+                        )
+                    }
+                }
+            }
+        },
+    ) { margini ->
+        PullToRefreshBox(
+            isRefreshing = aggiorno,
+            onRefresh = onAggiorna,
+            modifier = Modifier.padding(margini).fillMaxSize(),
+        ) {
+            when {
+                // Finché aspetta il sì non c'è niente da elencare: si dice
+                // perché, si mostra il codice, e dove andare a dirlo.
+                io != null && !io.approvato -> LazyColumn(Modifier.fillMaxSize()) {
+                    item(key = "attesa") {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            shape = RoundedCornerShape(20.dp),
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        ) {
+                            AttesaDelSi(io.codice, onRicontrolla = onRicontrolla, modifier = Modifier.padding(20.dp))
+                        }
+                    }
+                }
+                conversazioni.isEmpty() && stato == StatoElenco.Carico ->
+                    Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+                conversazioni.isEmpty() && stato == StatoElenco.Errore ->
+                    Avviso(Frasi.t("app_chat.errore_elenco"), Frasi.t("comune.non_ha_funzionato"))
+                conversazioni.isEmpty() -> Avviso(Frasi.t("app_chat.nessuna"), Frasi.t("app_chat.nessuna.testo"))
+                mostrate.isEmpty() -> Avviso(Frasi.t("app_chat.nessuna"), "")
+                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+                    items(mostrate, key = { it.id }) { c ->
+                        RigaConversazione(c, io, orologio) { onApri(c) }
+                        HorizontalDivider(
+                            Modifier.padding(start = 80.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RigaConversazione(c: Conversazione, io: Io?, orologio: Orologio, onClick: () -> Unit) {
+    val nome = nomeConversazione(c, io)
+    val ultimo = c.ultimo
+    val nonLetti = c.nonLetti.toInt()
+    val tenue = MaterialTheme.colorScheme.onSurfaceVariant
+    val quando = (ultimo?.creatoIl ?: c.ultimoMessaggioIl)?.let { orologio.inElenco(it) } ?: ""
+
+    // L'ultima riga: «Tu: …» per i propri, il nome di chi scrive nei gruppi.
+    val forte = MaterialTheme.colorScheme.onSurface
+    val riga = buildAnnotatedString {
+        if (ultimo == null) {
+            if (c.ultimoMessaggioIl == null) {
+                append(Frasi.t("app_chat.nessun_messaggio"))
+            } else if (c.gruppo) {
+                append(Frasi.t("app_chat.membri", mapOf("n" to "${c.membri.size}")))
+            }
+        } else {
+            val evento = fraseEvento(ultimo, c)
+            if (evento != null) {
+                append(evento)
+            } else {
+                val chi = when {
+                    ultimo.mio -> Frasi.t("app_chat.tu")
+                    c.gruppo -> nomeNellaConversazione(c, ultimo.mittente).split(" ").first()
+                    else -> null
+                }
+                if (chi != null) {
+                    withStyle(SpanStyle(color = forte)) { append("$chi: ") }
+                }
+                if (ultimo.stato == StatoMessaggio.LETTO) {
+                    append(anteprima(ultimo).replace('\n', ' '))
+                } else {
+                    withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(anteprima(ultimo)) }
+                }
+            }
+        }
+    }
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Avatar(nome, c.id, 52.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    nome,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (ultimo != null && ultimo.mio && ultimo.evento == null) {
+                    Spacer(Modifier.width(6.dp))
+                    SegnoConsegna(consegnaDi(ultimo, c.lettaFinoA), tenue)
+                }
+                if (quando.isNotEmpty()) {
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        quando,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (nonLetti > 0) MaterialTheme.colorScheme.tertiary else tenue,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    riga,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tenue,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (nonLetti > 0) {
+                    Spacer(Modifier.width(8.dp))
+                    NonLetti(nonLetti)
+                }
+            }
+        }
+    }
+}
+
+/** La pillola dei non letti, nell'accento. */
+@Composable
+private fun NonLetti(quanti: Int) {
+    Box(
+        Modifier
+            .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
+            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            if (quanti > 99) "99+" else "$quanti",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onPrimary,
+        )
+    }
+}

@@ -1,6 +1,6 @@
 # ADR 0048 — Chi porta la sveglia: APNs su iPhone, UnifiedPush su Android, niente sul PC
 
-- Stato: **Proposed** — da accettare dal proprietario
+- Stato: **Accepted** — accettato dal proprietario il 2026-11-28
 - Data: 2026-11-27
 - Proprietario: progetto ESTIA
 - Dipende da: [ADR 0044](0044-il-dispositivo-e-l-app.md) §7, che fissa che cosa il servizio può vedere

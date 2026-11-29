@@ -79,6 +79,7 @@ import { FederationService } from "./federation/service.js";
 import { NetworkProbe } from "./network/probe.js";
 import { SqliteFollowRepository } from "./profile/follows.js";
 import { FollowService } from "./profile/follow-service.js";
+import { SqliteStretteRepository, StretteService } from "./profile/strette.js";
 import { SqliteProfileRepository } from "./profile/repository.js";
 import { registerProfileRoutes } from "./profile/routes.js";
 import { ProfileService } from "./profile/service.js";
@@ -555,6 +556,19 @@ export async function buildApp(
 
   federation.useFollows(followService);
 
+  // La stretta di mano (ADR 0053): dopo i follow, perché ne legge le righe.
+  const stretteService = new StretteService({
+    follows: followRepository,
+    nomeDi: (key) => federation.nomeDi(key),
+    profiles: profileRepository,
+    rete: federation,
+    selfKey: () => endpoint.endpointId,
+    strette: new SqliteStretteRepository(database),
+    ...clockOption,
+  });
+
+  federation.useStrette(stretteService);
+
   // I contenuti che attraversano, nelle due direzioni (ADR 0023). Quello che
   // esce passa dalla prova della coppia; quello che entra si compone con il
   // feed di casa in un elenco solo, e nessuna delle due sorgenti conserva
@@ -611,6 +625,20 @@ export async function buildApp(
   });
 
   identityService.useChiaviDiRete((sessionId) => accessoDispositivi.chiaveDellaSessione(sessionId));
+  accessoDispositivi.useAmmissioni(admissionService);
+  /** La chiave di rete della Casa per i QR, e il ticket solo dove la scoperta non c'è. */
+  const reteDellaCasa = (): { chiave: string; ticket?: string } | undefined =>
+    endpoint.endpointId === undefined
+      ? undefined
+      : {
+          chiave: endpoint.endpointId,
+          ...(endpoint.reachableByKey || endpoint.ticket === undefined
+            ? {}
+            : { ticket: endpoint.ticket }),
+        };
+  admissionService.useDopoApprovazione((requestId, userId) =>
+    accessoDispositivi.dopoApprovazione(requestId, userId),
+  );
 
   endpoint.register(networkProbe);
   endpoint.register(federation);
@@ -693,9 +721,8 @@ export async function buildApp(
   // Chi può far nascere qui una conversazione con un annuncio (ADR 0030 §1).
   messaggiService.useChiPuoScrivere(
     chiPuoScrivere({
-      follows: followRepository,
-      profiles: profileRepository,
       statoDi: (casa) => remoteInstanceRepository.findByKey(casa)?.state,
+      strette: stretteService,
     }),
   );
 
@@ -754,6 +781,7 @@ export async function buildApp(
       identity: identityService,
       profiles: profileService,
       rete: timelineDiRete,
+      strette: stretteService,
     },
     { maxBytes: config.media.maxBytes },
   );
@@ -762,15 +790,7 @@ export async function buildApp(
   registerDispositiviRoutes(app, {
     accesso: accessoDispositivi,
     casa: deriveNetworkPublicId(identity),
-    rete: () =>
-      endpoint.endpointId === undefined
-        ? undefined
-        : {
-            chiave: endpoint.endpointId,
-            ...(endpoint.reachableByKey || endpoint.ticket === undefined
-              ? {}
-              : { ticket: endpoint.ticket }),
-          },
+    rete: reteDellaCasa,
     dispositivi: dispositiviService,
     federation,
     identity: identityService,
@@ -810,7 +830,11 @@ export async function buildApp(
     ...(upgrade === undefined ? {} : { lastUpgrade: upgrade }),
   });
   registerBackupRoutes(app, { backups: backupSettings, identity: identityService });
-  registerAdmissionRoutes(app, { admission: admissionService, identity: identityService });
+  registerAdmissionRoutes(app, {
+    admission: admissionService,
+    identity: identityService,
+    rete: reteDellaCasa,
+  });
   registerFeedRoutes(app, {
     feed: feedService,
     identity: identityService,

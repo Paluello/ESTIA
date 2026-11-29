@@ -107,6 +107,43 @@ async function collega(a: Casa, b: Casa): Promise<void> {
   await b.app.federationService.accept(a.casa);
 }
 
+/**
+ * Due persone di Case diverse si stringono la mano, come nelle app: si seguono
+ * a vicenda e tendono la mano tutte e due (ADR 0053). Senza, nessuna delle due
+ * Case dà le chiavi o accetta l'annuncio di un gruppo.
+ */
+async function stringi(a: Casa, chiA: string, b: Casa, chiB: string): Promise<void> {
+  const profilo = (openFollows: boolean) => ({
+    bio: "",
+    openFollows,
+    presence: "presente_privato",
+  });
+  const coppie = [
+    [a, chiA, b, chiB],
+    [b, chiB, a, chiA],
+  ] as const;
+  for (const [io, chi] of coppie) {
+    expect((await chiama(io, chi, "PUT", "/api/v1/profile", profilo(true))).stato).toBe(200);
+  }
+  for (const [io, chi, altra, altro] of coppie) {
+    const seguito = await chiama(io, chi, "POST", "/api/v1/profile/follows", {
+      instanceKey: altra.casa,
+      username: altro,
+    });
+    expect(seguito.stato).toBe(204);
+  }
+  for (const [io, chi, altra, altro] of coppie) {
+    const teso = await chiama(io, chi, "POST", "/api/v1/strette", {
+      instanceKey: altra.casa,
+      username: altro,
+    });
+    expect(teso.stato).toBe(200);
+  }
+  for (const [io, chi] of coppie) {
+    await chiama(io, chi, "PUT", "/api/v1/profile", profilo(false));
+  }
+}
+
 /** Le spinte partono senza essere attese: si aspetta che una cosa diventi vera. */
 async function finche<T>(leggi: () => Promise<T>, vera: (valore: T) => boolean): Promise<T> {
   for (let giro = 0; giro < 200; giro += 1) {
@@ -139,6 +176,10 @@ async function treCase(
           // Aia con Borgo, Aia con Colle. Borgo e Colle non si conoscono.
           await collega(aia, borgo);
           await collega(aia, colle);
+          // Anna ha stretto la mano a tutti. Bruno e Dino a Carla no.
+          await stringi(aia, "anna", borgo, "bruno");
+          await stringi(aia, "anna", borgo, "dino");
+          await stringi(aia, "anna", colle, "carla");
 
           await use(aia, borgo, colle, filo);
         } finally {
@@ -430,7 +471,7 @@ describe("un gruppo fra tre case, sulle rotte e sul protocollo", () => {
     });
   }, 60_000);
 
-  it("una casa non collegata non mette nessuno di qui in un gruppo", async () => {
+  it("senza stretta di mano, una casa non collegata non mette nessuno di qui in un gruppo", async () => {
     await treCase(async (aia, borgo, colle) => {
       // Borgo e Colle non si conoscono: Bruno crea un gruppo con Carla e Dino.
       const creato = await chiama(borgo, "bruno", "POST", "/api/v1/gruppi", {
