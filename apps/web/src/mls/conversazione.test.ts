@@ -115,6 +115,45 @@ describe("aprire una conversazione", () => {
     expect(invito).toHaveBeenCalledTimes(1);
   });
 
+  it("due dispositivi di chi crea fanno la corsa: il secondo non fallisce, entra nel gruppo del primo", async () => {
+    const istanza = istanzaFinta();
+    const telefono = await portachiaviFinto("anna");
+    const browser = await portachiaviFinto("anna");
+    const chiaviBruno = await portachiaviFinto("bruno");
+    istanza.ammetti("anna", telefono.chiaveDiFirma);
+    istanza.ammetti("anna", browser.chiaveDiFirma);
+    istanza.ammetti("bruno", chiaviBruno.chiaveDiFirma);
+    const pacchettoBruno = await chiaviBruno.pubblica();
+    const invitaBruno: Invito = () =>
+      Promise.resolve({
+        idDiChiEntra: ID_BRUNO,
+        keyPackage: pacchettoBruno,
+        membro: { casa: CASA, username: "bruno" },
+      });
+    const dalTelefono: Contesto = {
+      deposito: depositoFinto(),
+      io: telefono,
+      istanza: istanza.per(ID_ANNA),
+    };
+    const dalBrowser: Contesto = {
+      deposito: depositoFinto(),
+      io: browser,
+      istanza: istanza.per(ID_ANNA),
+    };
+
+    // Il browser chiede l'invito, e mentre aspetta il telefono crea il gruppo.
+    const inRitardo: Invito = async () => {
+      await apriConversazione(dalTelefono, QUI, invitaBruno);
+      return invitaBruno();
+    };
+    const apertura = await apriConversazione(dalBrowser, QUI, inRitardo);
+
+    expect(apertura.kind).toBe("pronta");
+    // Un gruppo solo: il primo commit è quello del telefono.
+    const fila = (await dalBrowser.istanza.handshakeDopo("conv-1")).handshake;
+    expect(fila.filter((h) => h.tipo === "commit" && h.epoch === 1)).toHaveLength(1);
+  });
+
   it("chi sta altrove e non ha ancora un Welcome aspetta, e non crea un secondo gruppo", async () => {
     // Un gruppo creato da due parti è una corsa che uno dei due perde (§3).
     const { bruno } = await dueCase();

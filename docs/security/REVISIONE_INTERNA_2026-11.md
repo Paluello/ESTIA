@@ -44,13 +44,18 @@ Ogni rilievo «alto» è stato riprodotto prima di correggerlo. Ogni correzione 
 | Bassa   | Operazioni  | Il ripristino da root seguiva link già presenti e aveva tutte le capability                                                     | [#19](https://github.com/Paluello/ESTIA/pull/19) |
 | Bassa   | CI          | I workflow di verifica non limitavano i permessi del token                                                                      | [#14](https://github.com/Paluello/ESTIA/pull/14) |
 
-## Ancora aperti
+## Chiusi dopo la prima stesura
 
-Sono noti e hanno un responsabile. Qui sono descritti solo a grandi linee: il dettaglio arriva con la correzione.
+I tre punti che questa sezione lasciava aperti sono chiusi. Ricontrollati sul codice il 2026-11-29.
 
-- **Approvazione dei dispositivi.** Ci sono percorsi in cui un dispositivo nuovo risulta approvato senza esserlo. C'è una correzione pronta. Una parte tocca il comportamento dopo il logout, e quella è una scelta di prodotto ancora da fare.
-- **Provenienza dei messaggi nell'archivio delle conversazioni.** Il precondizionale di ADR 0043, «provenienza autenticata», non è ancora soddisfatto.
-- **Minori.** Qualche campo non limitato in lunghezza.
+- **Approvazione dei dispositivi.** Il primo dispositivo è quello di chi non ne ha mai avuto uno approvato, non di chi non ne ha uno attivo; una chiave già vista rientra solo con la prova di possesso; chi aspetta il sì non rientra in una conversazione da sé. La scelta sul logout l'ha fatta il proprietario con [ADR 0054](../adr/0054-ho-gia-un-account.md): la password da sola non fa vedere niente. [#22](https://github.com/Paluello/ESTIA/pull/22), [#68](https://github.com/Paluello/ESTIA/pull/68).
+- **Provenienza dei messaggi nell'archivio.** Ogni voce lega mittente, id e data nei dati autenticati di AES-GCM: una Casa che li cambia la rende illeggibile. Il precondizionale di [ADR 0043](../adr/0043-custodia-lato-mittente.md) è soddisfatto. [#26](https://github.com/Paluello/ESTIA/pull/26).
+- **Campi senza limite di lunghezza.** Gli ultimi otto campi delle richieste hanno un tetto: token di configurazione, id del commento a cui si risponde, destinatario di una conversazione, data di una voce d'archivio, destinatario di un handshake, punto di lettura. Un test guarda ogni schema di richiesta dei contratti, e fallisce se un campo nuovo arriva senza tetto.
+
+E due cose trovate dopo:
+
+- Dopo un sì o una revoca dal web, la foglia di quel dispositivo entra o esce subito da ogni chat del browser, non alla prossima lettura di ciascuna. Le app lo facevano già.
+- Due dispositivi della stessa persona che creano la stessa chat insieme non danno più errore: il secondo entra nel gruppo del primo. Un'uscita le cui chiavi non si cancellano si dice, e si riprova a ogni avvio.
 
 ## Che cosa è risultato a posto
 

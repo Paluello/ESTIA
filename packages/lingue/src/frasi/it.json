@@ -670,6 +670,8 @@
   "tempo.ore": "{n} h",
   "app.irraggiungibile.titolo": "Istanza non raggiungibile",
   "app.irraggiungibile.testo": "Il server dell'istanza non risponde. Se sei fuori casa, ricorda che ESTIA vive sulla rete locale della tua comunità.",
+  "app.uscita_incompleta": "L'uscita è fatta, ma le chiavi delle chat sono ancora in questo browser: non sono riuscito a cancellarle. Riprova, oppure cancella i dati del sito dalle impostazioni del browser.",
+  "app.uscita_riprova": "Riprova a cancellarle",
   "app.vai_al_contenuto": "Vai al contenuto",
   "comune.qualcosa_non_ha_funzionato": "Qualcosa non ha funzionato.",
   "comune.torna_indietro": "Torna indietro",

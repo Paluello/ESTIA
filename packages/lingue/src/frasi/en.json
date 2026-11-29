@@ -670,6 +670,8 @@
   "tempo.ore": "{n} h",
   "app.irraggiungibile.titolo": "Instance unreachable",
   "app.irraggiungibile.testo": "The instance's server is not answering. If you are away from home, remember that ESTIA lives on your community's local network.",
+  "app.uscita_incompleta": "You signed out, but the chat keys are still in this browser: I couldn't delete them. Try again, or clear this site's data in your browser settings.",
+  "app.uscita_riprova": "Try deleting them again",
   "app.vai_al_contenuto": "Skip to content",
   "comune.qualcosa_non_ha_funzionato": "Something went wrong.",
   "comune.torna_indietro": "Go back",

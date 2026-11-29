@@ -33,6 +33,7 @@ import { ambienteApp, dimenticaCasa, inApp, TOKEN_APP } from "./piattaforma/app.
 import { IngressoApp } from "./screens/IngressoApp.js";
 import { AppProvider } from "./state.js";
 import { AvvisiProvider } from "./avvisi.js";
+import { Alert, Button } from "./ui/index.js";
 import { impostaLinguaDellaCasa, t, useT } from "./lingua.js";
 
 type DeviceIdentityState = "loading" | "needs_restore" | "ready";
@@ -47,6 +48,9 @@ export function App(): React.ReactElement {
   const [ready, setReady] = useState(false);
   const [deviceIdentityState, setDeviceIdentityState] = useState<DeviceIdentityState>("ready");
   /** Nell'app, un dispositivo senza Casa: prima di tutto si entra (ADR 0044). */
+  // Un'uscita le cui chiavi MLS non si sono cancellate: si dice, e si riprova
+  // da capo a ogni avvio finché non riesce (vedi `finisciUscita`).
+  const [uscitaIncompleta, setUscitaIncompleta] = useState(() => uscitaDaFinire());
   const [ingresso, setIngresso] = useState<{ erroreCassaforte: string | null } | undefined>();
 
   /**
@@ -87,6 +91,12 @@ export function App(): React.ReactElement {
     setUser(aggiornato);
     applicaPreferenze(aggiornato.appearance);
     scriviPreferenzeLocali(aggiornato.appearance);
+  }, []);
+
+  useEffect(() => {
+    if (uscitaDaFinire()) {
+      void finisciUscita().then((finita) => setUscitaIncompleta(!finita));
+    }
   }, []);
 
   useEffect(() => {
@@ -181,7 +191,8 @@ export function App(): React.ReactElement {
     }
     // Via le chiavi MLS e lo stato dei gruppi: chi entra dopo su questo
     // browser non deve trovare niente.
-    void esci().catch(() => {});
+    segnaUscitaDaFinire();
+    void finisciUscita().then((finita) => setUscitaIncompleta(!finita));
     // Images already fetched go with the session that fetched them (ADR 0012).
     forgetLoadedMedia();
     setToken(undefined);
@@ -290,6 +301,19 @@ export function App(): React.ReactElement {
   return (
     <AppProvider value={state}>
       <AvvisiProvider>
+        {uscitaIncompleta && user === undefined && (
+          <div className="column column--narrow">
+            <Alert tone="error">
+              <p>{t("app.uscita_incompleta")}</p>
+              <Button
+                onClick={() => void finisciUscita().then((finita) => setUscitaIncompleta(!finita))}
+                variant="secondary"
+              >
+                {t("app.uscita_riprova")}
+              </Button>
+            </Alert>
+          </div>
+        )}
         <Routes>
           <Route element={<AppShell />}>
             <Route index element={riservata(<Home />)} />
@@ -380,4 +404,45 @@ export function App(): React.ReactElement {
       </AvvisiProvider>
     </AppProvider>
   );
+}
+
+/**
+ * Il segno di un'uscita da finire. Resta finché le chiavi MLS e lo stato dei
+ * gruppi non sono davvero cancellati: se il browser si chiude a metà, o
+ * IndexedDB rifiuta, al prossimo avvio si riprova prima di tutto il resto.
+ */
+const USCITA_DA_FINIRE = "estia.uscita-da-finire";
+
+function uscitaDaFinire(): boolean {
+  try {
+    return localStorage.getItem(USCITA_DA_FINIRE) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function segnaUscitaDaFinire(): void {
+  try {
+    localStorage.setItem(USCITA_DA_FINIRE, "1");
+  } catch {
+    // Senza localStorage resta il controllo all'accesso (`scartaSeDiAltri`).
+  }
+}
+
+/** Cancella le chiavi MLS di questo browser; `false` se non ci è riuscito. */
+async function finisciUscita(): Promise<boolean> {
+  for (let tentativo = 1; tentativo <= 2; tentativo++) {
+    try {
+      await esci();
+      try {
+        localStorage.removeItem(USCITA_DA_FINIRE);
+      } catch {
+        // Niente da togliere.
+      }
+      return true;
+    } catch {
+      // Un secondo tentativo, poi si dice.
+    }
+  }
+  return false;
 }
