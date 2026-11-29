@@ -47,6 +47,8 @@ struct SchermataImpostazioni: View {
     @EnvironmentObject private var persone: PersoneDellaCasa
     @AppStorage(InAlto.chiave) private var inAlto: InAlto = .cerca
     @State private var chiediConferma = false
+    @State private var rischio: RischioDiUscire = .nessuno
+    @State private var codiceNuovo: String?
     @State private var modifica = false
     @State private var avviso: AvvisoAmministrazione?
     /// Gli altri dispositivi che aspettano un sì.
@@ -155,7 +157,10 @@ struct SchermataImpostazioni: View {
 
             Section {
                 Button(Frasi.t("dispositivi.esci_da_questo"), role: .destructive) {
-                    chiediConferma = true
+                    Task {
+                        rischio = await casa.rischioDiUscire()
+                        chiediConferma = true
+                    }
                 }
                 .font(Tema.corpo())
             }
@@ -178,11 +183,28 @@ struct SchermataImpostazioni: View {
         } message: {
             Text(avviso.map { persone.avviso($0.azione) } ?? "")
         }
-        .confirmationDialog(Frasi.t("dispositivi.esci_da_questo"), isPresented: $chiediConferma, titleVisibility: .visible) {
-            Button(Frasi.t("menu.esci"), role: .destructive) {
+        .confirmationDialog(
+            Frasi.t(rischio == .nessuno ? "dispositivi.esci_da_questo" : "uscita.unico.titolo"),
+            isPresented: $chiediConferma, titleVisibility: .visible
+        ) {
+            if rischio == .unicoSenzaCodice {
+                Button(Frasi.t("uscita.prima_il_codice")) {
+                    Task { codiceNuovo = try? await casa.creaCodiceDiRecupero() }
+                }
+            }
+            Button(Frasi.t(rischio == .unicoSenzaCodice ? "uscita.esci_lo_stesso" : "menu.esci"), role: .destructive) {
                 Task { await casa.esci() }
             }
             Button(Frasi.t("comune.annulla"), role: .cancel) {}
+        } message: {
+            switch rischio {
+            case .nessuno: EmptyView()
+            case .unicoConCodice: Text(Frasi.t("uscita.unico.con_codice"))
+            case .unicoSenzaCodice: Text(Frasi.t("uscita.unico.senza_codice"))
+            }
+        }
+        .sheet(item: Binding(get: { codiceNuovo.map(CodiceMostrato.init) }, set: { codiceNuovo = $0?.codice })) {
+            FoglioCodiceNuovo(codice: $0.codice)
         }
     }
 

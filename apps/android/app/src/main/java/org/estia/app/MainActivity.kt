@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
     /** Il QR inquadrato con la fotocamera apre `estia://ingresso?...`. */
     private fun ricevi(intent: Intent?) {
         val dati = intent?.data ?: return
-        if (dati.scheme == "estia" && (dati.host == "ingresso" || dati.host == "invito")) {
+        if (dati.scheme == "estia" && (dati.host == "ingresso" || dati.host == "invito" || dati.host == "casa")) {
             casa.collegamentoArrivato.value = dati.toString()
         }
     }

@@ -87,6 +87,10 @@ struct Dentro: View {
         }
         .tint(Tema.segno(lente))
         .modifier(BarraCheSiRiduce())
+        // «Ho già un account» da un altro dispositivo (ADR 0054), e il codice
+        // di recupero da salvare dopo il primo ingresso.
+        .modifier(RichiesteDiAccesso())
+        .modifier(InvitoAlCodice())
         .sheet(isPresented: $sociale.compositoreAperto) {
             SchermataCrea()
                 .environmentObject(casa)

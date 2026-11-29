@@ -20,12 +20,15 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.estia.nucleo.Collegamento
 import org.estia.nucleo.DomandaDiEntrare
+import org.estia.nucleo.EsitoAccesso
 import org.estia.nucleo.Sessioni
 
 /**
@@ -209,6 +212,99 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
         aspetta()
     }
 
+    /**
+     * «Ho già un account» (ADR 0054), mentre si aspetta il sì: il numero da
+     * mostrare, chi può confermare, se c'è un codice di recupero. Nome e
+     * password restano in memoria solo per passare al codice di recupero.
+     */
+    private val _accesso = MutableStateFlow<EsitoAccesso?>(null)
+    val accesso: StateFlow<EsitoAccesso?> = _accesso.asStateFlow()
+    private var credenziali: Triple<String, String, String>? = null
+    val haCredenziali: Boolean get() = credenziali != null
+
+    private val etichetta: String get() = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
+
+    /** Nome e password: col primo dispositivo si entra, altrimenti si aspetta il numero. */
+    suspend fun accedi(testo: String, username: String, password: String) {
+        val aperto = collegamento ?: throw ErroreCasa(null, null)
+        val esito = aperto.accedi(testo.trim(), username, password, etichetta)
+        credenziali = Triple(testo.trim(), username, password)
+        dopoAccesso(esito)
+    }
+
+    /** Il codice di recupero, per chi non ha più nessun dispositivo. */
+    suspend fun recupera(codice: String, username: String? = null, password: String? = null, testo: String? = null) {
+        val aperto = collegamento ?: throw ErroreCasa(null, null)
+        val (t, u, p) = Triple(
+            testo ?: credenziali?.first ?: throw ErroreCasa(null, null),
+            username ?: credenziali?.second ?: throw ErroreCasa(null, null),
+            password ?: credenziali?.third ?: throw ErroreCasa(null, null),
+        )
+        val esito = aperto.recupera(t, u, p, codice, etichetta)
+        credenziali = Triple(t, u, p)
+        dopoAccesso(esito)
+    }
+
+    private suspend fun dopoAccesso(esito: EsitoAccesso) {
+        _fase.value = Fase.InAttesa
+        if (esito.ammesso) {
+            _accesso.value = null
+            credenziali = null
+            controllaRichiesta()
+        } else {
+            _accesso.value = esito
+        }
+        if (_fase.value == Fase.InAttesa) aspetta()
+    }
+
+    /** Gli accessi con la password che aspettano un sì da questo dispositivo. */
+    private val _accessiInAttesa = MutableStateFlow<List<AccessoInAttesa>>(emptyList())
+    val accessiInAttesa: StateFlow<List<AccessoInAttesa>> = _accessiInAttesa.asStateFlow()
+
+    /** Senza la sveglia (ADR 0048) il telefono vecchio si accorge del nuovo rileggendo. */
+    suspend fun tieniDOcchioGliAccessi() {
+        while (true) {
+            if (_fase.value == Fase.Dentro) {
+                _accessiInAttesa.value = runCatching {
+                    chiedi(ElencoAccessi.serializer(), "GET", "/api/v1/dispositivi/accessi").accessi
+                }.getOrDefault(emptyList())
+            }
+            delay(15_000)
+        }
+    }
+
+    suspend fun confermaAccesso(accesso: AccessoInAttesa, numero: Int) {
+        try {
+            fai("POST", "/api/v1/dispositivi/accessi/${accesso.id}/conferma", buildJsonObject { put("numero", JsonPrimitive(numero)) })
+        } finally {
+            _accessiInAttesa.value = _accessiInAttesa.value.filter { it.id != accesso.id }
+        }
+    }
+
+    suspend fun rifiutaAccesso(accesso: AccessoInAttesa) {
+        _accessiInAttesa.value = _accessiInAttesa.value.filter { it.id != accesso.id }
+        runCatching { fai("POST", "/api/v1/dispositivi/accessi/${accesso.id}/rifiuta") }
+    }
+
+    /** Un codice di recupero nuovo: alla Casa va solo la metà pubblica. */
+    suspend fun creaCodiceDiRecupero(): String {
+        val nuovo = org.estia.nucleo.nuovoCodiceDiRecupero()
+        fai("PUT", "/api/v1/dispositivi/recupero", buildJsonObject { put("chiave", JsonPrimitive(nuovo.chiavePubblica)) })
+        return nuovo.codice
+    }
+
+    suspend fun statoRecupero(): StatoRecupero? =
+        runCatching { chiedi(StatoRecupero.serializer(), "GET", "/api/v1/dispositivi/recupero") }.getOrNull()
+
+    /** Prima di «Esci»: se questo è l'unico dispositivo, e se c'è il codice per tornare. */
+    suspend fun rischioDiUscire(): RischioDiUscire {
+        val elenco = runCatching { sessioniPronte().dispositivi() }.getOrNull() ?: return RischioDiUscire.Nessuno
+        val altri = elenco.filter { !it.questo && it.stato == org.estia.nucleo.StatoDispositivo.APPROVATO }
+        val io = elenco.any { it.questo && it.stato == org.estia.nucleo.StatoDispositivo.APPROVATO }
+        if (altri.isNotEmpty() || !io) return RischioDiUscire.Nessuno
+        return if (statoRecupero()?.impostata == true) RischioDiUscire.UnicoConCodice else RischioDiUscire.UnicoSenzaCodice
+    }
+
     /** Se l'amministratore ha già detto di sì. Non dice mai di no: la Casa non lo dice. */
     suspend fun controllaRichiesta() {
         val aperto = collegamento ?: return
@@ -217,12 +313,16 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
             .onFailure { annota("attesa del sì", it) }
             .getOrNull() ?: return
         _utente.value = runCatching { json.decodeFromString(Utente.serializer(), ingresso.utente) }.getOrNull()
+        _accesso.value = null
+        credenziali = null
         _fase.value = Fase.Dentro
         aggiornaUtente()
     }
 
     fun smettiDiAspettare() {
         runCatching { collegamento?.dimenticaRichiesta() }
+        _accesso.value = null
+        credenziali = null
         attesa?.cancel()
         _fase.value = Fase.Ingresso
     }
@@ -246,6 +346,7 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
             posta.svuota()
             runCatching { collegamento?.dimenticaCasa() }
             serraturaSessioni.withLock { sessioni = null }
+            _accessiInAttesa.value = emptyList()
             // Le immagini sono materiale della sessione: non restano a chi entra dopo.
             immagini.dimentica()
             _istanza.value = null
@@ -358,3 +459,6 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
         _utente.value = _utente.value?.copy(displayName = nome)
     }
 }
+
+/** Prima di «Esci» (ADR 0054). */
+enum class RischioDiUscire { Nessuno, UnicoConCodice, UnicoSenzaCodice }

@@ -2,6 +2,9 @@
 // monouso del QR (ADR 0044, docs/ACCESSO_DEL_DISPOSITIVO.md). Il QR si
 // inquadra con la fotocamera di sistema, che apre `estia://ingresso`; in
 // alternativa il collegamento si incolla qui.
+//
+// Prima di tutto, due porte (ADR 0054): «Ho già un account», con la Casa, nome
+// e password, e «Entro per la prima volta», con un invito o un QR d'ingresso.
 
 package org.estia.app.schermate
 
@@ -49,9 +52,211 @@ import kotlinx.coroutines.launch
 import org.estia.app.Casa
 import org.estia.app.Frasi
 import org.estia.nucleo.ErroreNucleo
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import org.estia.nucleo.EsitoAccesso
 
 @Composable
 fun SchermataIngresso(casa: Casa) {
+    var modo by rememberSaveable { mutableStateOf("scelta") }
+    var casaDellAccount by rememberSaveable { mutableStateOf("") }
+    val arrivato by casa.collegamentoArrivato.collectAsState()
+
+    // Il QR della Casa è per chi ha già un account; il resto va alla porta di
+    // chi entra la prima volta, che lo legge da sé.
+    LaunchedEffect(arrivato) {
+        val testo = arrivato?.trim() ?: return@LaunchedEffect
+        if (testo.startsWith("estia://casa?") || (modo == "account" && testo.startsWith("estia://invito?"))) {
+            casaDellAccount = testo
+            casa.collegamentoArrivato.value = null
+            modo = "account"
+        } else {
+            modo = "prima"
+        }
+    }
+
+    when (modo) {
+        "account" -> SchermataAccount(casa, casaDellAccount, { casaDellAccount = it }) { modo = "scelta" }
+        "prima" -> SchermataPrimaVolta(casa) { modo = "scelta" }
+        else -> Benvenuto(account = { modo = "account" }, primaVolta = { modo = "prima" })
+    }
+}
+
+/** Le due porte. */
+@Composable
+private fun Benvenuto(account: () -> Unit, primaVolta: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .safeDrawingPadding(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier
+                .widthIn(max = 560.dp)
+                .fillMaxWidth()
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.size(64.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Home, contentDescription = null, modifier = Modifier.size(34.dp))
+                }
+            }
+            Text(
+                Frasi.t("ingresso_app.benvenuto.titolo"),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+                Frasi.t("ingresso_app.benvenuto.testo"),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Button(onClick = account, modifier = Modifier.fillMaxWidth()) {
+                Text(Frasi.t("ingresso_app.benvenuto.ho_un_account"), modifier = Modifier.padding(vertical = 6.dp))
+            }
+            OutlinedButton(onClick = primaVolta, modifier = Modifier.fillMaxWidth()) {
+                Text(Frasi.t("ingresso_app.benvenuto.prima_volta"), modifier = Modifier.padding(vertical = 6.dp))
+            }
+            Text(
+                Frasi.t("ingresso_app.benvenuto.prima_volta_nota"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/** «Ho già un account»: la Casa, poi nome e password. */
+@Composable
+private fun SchermataAccount(casa: Casa, collegamento: String, cambia: (String) -> Unit, indietro: () -> Unit) {
+    var username by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var inCorso by remember { mutableStateOf(false) }
+    var errore by remember { mutableStateOf<String?>(null) }
+    val ambito = rememberCoroutineScope()
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .safeDrawingPadding()
+            .imePadding(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            Modifier
+                .widthIn(max = 560.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            TextButton(onClick = indietro) { Text(Frasi.t("comune.indietro")) }
+            Text(
+                Frasi.t("ingresso_app.account.titolo"),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+                Frasi.t("ingresso_app.account.spiegazione"),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                value = collegamento,
+                onValueChange = cambia,
+                label = { Text(Frasi.t("ingresso_app.collegamento_incolla")) },
+                placeholder = { Text("estia://casa?…") },
+                maxLines = 4,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                    keyboardType = KeyboardType.Uri,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = username,
+                onValueChange = { username = it },
+                label = { Text(Frasi.t("ingresso_app.invito.username")) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = { Text(Frasi.t("ingresso_app.account.password")) },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            errore?.let { RiquadroErrore(it) }
+            Button(
+                onClick = {
+                    if (inCorso) return@Button
+                    inCorso = true
+                    errore = null
+                    ambito.launch {
+                        try {
+                            casa.accedi(collegamento, username, password)
+                        } catch (e: ErroreNucleo.Formato) {
+                            errore = Frasi.t("ingresso_app.account.casa_non_valida")
+                        } catch (e: ErroreNucleo.Casa) {
+                            errore = when (codiceDellaCasa(e)) {
+                                "invalid_credentials" -> Frasi.t("errori.invalid_credentials")
+                                else -> Frasi.t("ingresso_app.non_raggiungibile")
+                            }
+                        } catch (e: Exception) {
+                            errore = Frasi.t("ingresso_app.non_raggiungibile")
+                        } finally {
+                            inCorso = false
+                        }
+                    }
+                },
+                enabled = !inCorso && collegamento.isNotBlank() && username.isNotBlank() && password.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    Frasi.t(if (inCorso) "ingresso_app.collego" else "ingresso_app.account.continua"),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(vertical = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RiquadroErrore(testo: String) {
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(testo, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
+    }
+}
+
+/** «Entro per la prima volta»: un invito, o il QR di un dispositivo già dentro. */
+@Composable
+private fun SchermataPrimaVolta(casa: Casa, indietro: () -> Unit) {
     var collegamento by rememberSaveable { mutableStateOf("") }
     var inCorso by remember { mutableStateOf(false) }
     var errore by remember { mutableStateOf<String?>(null) }
@@ -128,6 +333,7 @@ fun SchermataIngresso(casa: Casa) {
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
+            TextButton(onClick = indietro) { Text(Frasi.t("comune.indietro")) }
             Surface(
                 color = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -240,6 +446,88 @@ fun SchermataIngresso(casa: Casa) {
  */
 @Composable
 fun SchermataInAttesa(casa: Casa) {
+    val accesso by casa.accesso.collectAsState()
+    accesso?.let {
+        SchermataConferma(casa, it)
+        return
+    }
+    SchermataAttesaInvito(casa)
+}
+
+/**
+ * «Ho già un account»: il numero da toccare sul dispositivo vecchio
+ * (ADR 0054), o le altre due strade quando non ce n'è nessuno.
+ */
+@Composable
+private fun SchermataConferma(casa: Casa, accesso: EsitoAccesso) {
+    var codice by remember { mutableStateOf(false) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .safeDrawingPadding(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            Modifier
+                .widthIn(max = 560.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                Frasi.t("ingresso_app.conferma.titolo"),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            val numero = accesso.numero
+            if (numero != null && accesso.dispositivi.isNotEmpty()) {
+                Text(
+                    Frasi.t("ingresso_app.conferma.testo", mapOf("dispositivi" to accesso.dispositivi.joinToString(", "))),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    numero.toString(),
+                    style = MaterialTheme.typography.displayLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.semantics {
+                        contentDescription = Frasi.t("ingresso_app.conferma.numero", mapOf("numero" to numero.toString()))
+                    },
+                )
+                CircularProgressIndicator()
+            } else {
+                Text(
+                    Frasi.t("ingresso_app.conferma.nessun_dispositivo"),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            if (accesso.recupero) {
+                OutlinedButton(onClick = { codice = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(Frasi.t("ingresso_app.conferma.usa_codice"), modifier = Modifier.padding(vertical = 6.dp))
+                }
+            }
+            Text(
+                Frasi.t("ingresso_app.conferma.amministratore"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            TextButton(onClick = { casa.smettiDiAspettare() }) {
+                Text(Frasi.t("ingresso_app.attesa.annulla"))
+            }
+        }
+    }
+    if (codice) DialogoUsaCodice(casa) { codice = false }
+}
+
+@Composable
+private fun SchermataAttesaInvito(casa: Casa) {
     var controllo by remember { mutableStateOf(false) }
     var dettagli by remember { mutableStateOf(false) }
     val ambito = rememberCoroutineScope()

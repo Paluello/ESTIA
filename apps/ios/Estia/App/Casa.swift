@@ -186,6 +186,20 @@ final class Casa: ObservableObject {
         return nuovo.codice
     }
 
+    /// Prima di «Esci» (ADR 0054): se questo è l'unico dispositivo, e se c'è
+    /// un codice di recupero per tornare. La disinstallazione non si vede:
+    /// questo è l'ultimo momento in cui si può dire.
+    func rischioDiUscire() async -> RischioDiUscire {
+        guard let sessioni = try? await sessioniPronte(),
+              let elenco = try? await sessioni.dispositivi()
+        else { return .nessuno }
+        let altri = elenco.filter { !$0.questo && $0.stato == .approvato }
+        guard altri.isEmpty, elenco.contains(where: { $0.questo && $0.stato == .approvato }) else {
+            return .nessuno
+        }
+        return await statoRecupero()?.impostata == true ? .unicoConCodice : .unicoSenzaCodice
+    }
+
     func statoRecupero() async -> StatoRecupero? {
         try? await chiedi(StatoRecupero.self, "GET", "/api/v1/dispositivi/recupero")
     }
@@ -356,4 +370,8 @@ struct ElencoAccessi: Decodable {
 struct StatoRecupero: Decodable {
     let impostata: Bool
     let creataIl: String?
+}
+
+enum RischioDiUscire {
+    case nessuno, unicoConCodice, unicoSenzaCodice
 }

@@ -131,3 +131,22 @@ Un invito fa chiedere, non entrare: la decisione resta all'amministratore ([ADR 
 5. Il token di un'altra persona, un cookie e un contrassegno inventato mandati dal Dispositivo non contano; il contrassegno falsificato via HTTP riceve 401.
 6. Fuori da `/api/`, anche con dot-segment codificati, e con un frame malformato: 400 leggibile.
 7. A rete spenta non si emette il QR.
+
+## «Ho già un account» (ADR 0054)
+
+Chi ha già un account entra da un dispositivo nuovo con la Casa, nome e password, senza il QR monouso. La specifica è in [ADR 0054](adr/0054-ho-gia-un-account.md); qui c'è la forma sul filo.
+
+1. La Casa arriva da un QR qualunque fra `estia://casa?casa=…`, `estia://invito?…` ed `estia://ingresso?…`. Ogni membro mostra il primo da Impostazioni → Dispositivi, con `GET /api/v1/dispositivi/casa`.
+2. Su `estia/ingresso/1` l'app manda `{"accedi": {"username", "password", "recupero"?: {"chiave", "firma"}}, "etichetta"}`. Le risposte possibili sono tre:
+   - `{"esito": "in_attesa", "numero", "dispositivi", "recupero"}`;
+   - `{"esito": "ammesso", …}`, per il primo dispositivo di un account o con la firma di recupero;
+   - `{"esito": "rifiutata", "codice"}`.
+
+   Oltre il tetto di venti domande in dieci minuti, da tutte le chiavi insieme, la Casa non risponde.
+
+3. Durante l'attesa la chiave non apre niente. L'app riprova `GET /api/v1/auth/me` come dopo un invito (`controlla_richiesta`).
+4. I dispositivi approvati leggono `GET /api/v1/dispositivi/accessi`, che mostra tre `scelte` e mai il numero, e confermano con `POST /api/v1/dispositivi/accessi/:id/conferma {numero}`. Un numero sbagliato chiude la domanda. `…/rifiuta` la chiude.
+5. Il codice di recupero lo genera il nucleo (`nuovo_codice_di_recupero`), e la metà pubblica va in `PUT /api/v1/dispositivi/recupero`. La firma è su `messaggioDiRecupero(chiaveDiRete, username)`.
+6. Chi amministra legge `GET /api/v1/admin/accessi` e riapre l'account con `POST /api/v1/admin/accessi/:id/riapri`: tutti i dispositivi di prima escono.
+
+La sessione nata da un sì è preapprovata (tabella `sessioni_preapprovate`, migrazione 39): la sua prima chiave di firma entra già approvata.

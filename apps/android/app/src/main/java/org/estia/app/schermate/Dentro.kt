@@ -401,6 +401,10 @@ fun Dentro(casa: Casa) {
             },
         )
     }
+    // «Ho già un account» da un altro dispositivo (ADR 0054), e il codice di
+    // recupero da salvare dopo il primo ingresso.
+    RichiesteDiAccesso(casa)
+    InvitoAlCodice(casa)
 }
 
 /** «Scrivi», al centro: basta un +, come le altre voci senza testo. */

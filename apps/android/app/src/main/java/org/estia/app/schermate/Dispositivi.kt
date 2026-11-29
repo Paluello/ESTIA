@@ -409,6 +409,18 @@ fun ElencoDispositivi(
                     }
                 }
 
+                // «Ho già un account» (ADR 0054): il QR della Casa per il
+                // telefono nuovo, e il codice di recupero per quando non ce n'è
+                // più nessuno.
+                item(key = "qr-casa") {
+                    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { SezioneQrDellaCasa(casa) }
+                }
+                if (decide) {
+                    item(key = "recupero") {
+                        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { SezioneRecupero(casa) }
+                    }
+                }
+
                 if (revocati.isNotEmpty()) {
                     item(key = "revocati") { Titoletto(Frasi.t("app_dispositivi.revocati")) }
                     items(revocati, key = { "revocato-${it.id}" }) { d -> RigaDispositivo(d, onRevoca = null) }

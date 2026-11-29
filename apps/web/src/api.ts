@@ -1,4 +1,5 @@
 import type {
+  AccessoDaRiaprireView,
   AdminDiagnostics,
   AdoptCommunityRelay,
   CommunityRelaysView,
@@ -559,6 +560,13 @@ export const api = {
 
   reject: (token: string, id: string): Promise<JoinRequestView> =>
     request(`/api/v1/admin/join-requests/${id}/reject`, { method: "POST", token }),
+
+  /** «Ho già un account» senza nessuno che confermi (ADR 0054). */
+  accessiDaRiaprire: (token: string): Promise<{ accessi: AccessoDaRiaprireView[] }> =>
+    request("/api/v1/admin/accessi", { token }),
+
+  riapriAccesso: (token: string, id: string): Promise<{ ok: true }> =>
+    request(`/api/v1/admin/accessi/${id}/riapri`, { method: "POST", token }),
 
   audit: (token: string): Promise<{ events: AuditEventView[] }> =>
     request("/api/v1/admin/audit", { token }),
