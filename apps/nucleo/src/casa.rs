@@ -239,7 +239,11 @@ impl Collegamento {
         etichetta: String,
     ) -> Result<EsitoAccesso, ErroreNucleo> {
         let username = username.trim().to_lowercase();
-        let messaggio = format!("ESTIA-recupero-v1\n{}\n{}", self.chiave_pubblica(), username);
+        let messaggio = format!(
+            "ESTIA-recupero-v1\n{}\n{}",
+            self.chiave_pubblica(),
+            username
+        );
         let (chiave, firma) = crate::recupero::firma(&codice, messaggio.as_bytes())?;
         let corpo = serde_json::json!({
             "username": username,

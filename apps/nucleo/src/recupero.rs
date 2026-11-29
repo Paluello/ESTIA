@@ -73,12 +73,16 @@ fn normalizza(codice: &str) -> Result<String, ErroreNucleo> {
         }
         let c = c.to_ascii_uppercase();
         if !c.is_ascii() || !ALFABETO.contains(&(c as u8)) {
-            return Err(ErroreNucleo::Formato("codice di recupero non valido".into()));
+            return Err(ErroreNucleo::Formato(
+                "codice di recupero non valido".into(),
+            ));
         }
         nudo.push(c);
     }
     if nudo.len() != LUNGHEZZA {
-        return Err(ErroreNucleo::Formato("codice di recupero non valido".into()));
+        return Err(ErroreNucleo::Formato(
+            "codice di recupero non valido".into(),
+        ));
     }
     Ok(nudo)
 }
