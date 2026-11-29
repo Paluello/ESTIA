@@ -1,0 +1,308 @@
+/**
+ * «Ho già un account» ([ADR 0054](../../../../docs/adr/0054-ho-gia-un-account.md)).
+ *
+ * La password dice di chi è il dispositivo nuovo e non lo fa entrare: la sua
+ * chiave di rete non apre niente finché un dispositivo già approvato non
+ * sceglie il numero giusto, non arriva la firma della chiave di recupero, o
+ * chi amministra non riapre l'account. Il servizio si chiama direttamente,
+ * senza iroh: la strada su `estia/ingresso/1` la prova già `accesso.test.ts`.
+ */
+import { generateKeyPairSync, randomBytes, sign } from "node:crypto";
+
+import { loadConfig, type AppConfig } from "@estia/config";
+import { messaggioDiRecupero, type EsitoDiAccesso } from "@estia/contracts";
+import { withTempDataDir } from "@estia/testing";
+import type { FastifyInstance } from "fastify";
+import { describe, expect, it } from "vitest";
+
+import { buildApp } from "../app.js";
+
+const SETUP_TOKEN = "setup-token-accessi";
+const ALGORITMO = "MLS-P256-v1";
+const PASSWORD = "password-lunga-anna";
+
+function configFor(dataDir: string): AppConfig {
+  return loadConfig({
+    ESTIA_DATA_DIR: dataDir,
+    ESTIA_HOST: "127.0.0.1",
+    ESTIA_LOG_LEVEL: "silent",
+  });
+}
+
+const bearer = (token: string): Record<string, string> => ({ authorization: `Bearer ${token}` });
+
+/** Una chiave pubblica P-256 come la scrive `ts-mls`. */
+function chiaveDiFirma(): string {
+  const { publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const jwk = publicKey.export({ format: "jwk" });
+  return Buffer.concat([
+    Buffer.from([4]),
+    Buffer.from(jwk.x ?? "", "base64url"),
+    Buffer.from(jwk.y ?? "", "base64url"),
+  ]).toString("base64");
+}
+
+/** Una chiave di rete qualunque: per il servizio è soltanto un nome. */
+const chiaveDiRete = (): string => randomBytes(32).toString("hex");
+
+interface Rig {
+  app: FastifyInstance;
+  admin: string;
+  /** Un browser di Anna con un dispositivo già approvato. */
+  approvato: () => Promise<string>;
+  accedi: (chiave: string, recupero?: { chiave: string; firma: string }) => Promise<EsitoDiAccesso>;
+}
+
+async function conLaCasa(use: (rig: Rig) => Promise<void>): Promise<void> {
+  await withTempDataDir(async (dataDir) => {
+    const app = await buildApp(configFor(dataDir), { setupToken: SETUP_TOKEN });
+
+    try {
+      await app.inject({
+        method: "POST",
+        payload: {
+          adminPassword: "password-valida-admin",
+          adminUsername: "admin",
+          name: "Casa",
+          setupToken: SETUP_TOKEN,
+        },
+        url: "/api/v1/instance/setup",
+      });
+      await app.identityService.createUser({
+        password: PASSWORD,
+        role: "member",
+        username: "anna",
+      });
+      const admin = (
+        await app.identityService.login({ password: "password-valida-admin", username: "admin" })
+      ).token;
+
+      await use({
+        accedi: async (chiave, recupero) =>
+          (await app.accessiConPassword.accedi(chiave, {
+            accedi: { password: PASSWORD, username: "Anna", ...(recupero ? { recupero } : {}) },
+            etichetta: "Tablet della cucina",
+          }))!,
+        admin,
+        app,
+        approvato: async () => {
+          const token = (await app.identityService.login({ password: PASSWORD, username: "anna" }))
+            .token;
+          const risposta = await app.inject({
+            headers: bearer(token),
+            method: "POST",
+            payload: { algorithm: ALGORITMO, publicKey: chiaveDiFirma() },
+            url: "/api/v1/dispositivi/chiave",
+          });
+          expect(risposta.json().device.approvatoIl).not.toBeNull();
+          return token;
+        },
+      });
+    } finally {
+      await app.close();
+    }
+  });
+}
+
+/** Se la chiave di rete apre una sessione. */
+const apre = (app: FastifyInstance, chiave: string): boolean =>
+  app.accessiConPassword.sessioneDi(chiave) !== undefined;
+
+describe("Ho già un account (ADR 0054)", () => {
+  it("al primo dispositivo basta la password: non c'è niente da proteggere", async () => {
+    await conLaCasa(async ({ app, accedi }) => {
+      const chiave = chiaveDiRete();
+      const esito = await accedi(chiave);
+      expect(esito.esito).toBe("ammesso");
+      expect(apre(app, chiave)).toBe(true);
+    });
+  });
+
+  it("una password sbagliata riceve il suo no", async () => {
+    await conLaCasa(async ({ app }) => {
+      const esito = await app.accessiConPassword.accedi(chiaveDiRete(), {
+        accedi: { password: "sbagliata-sbagliata", username: "anna" },
+        etichetta: "x",
+      });
+      expect(esito).toEqual({ codice: "invalid_credentials", esito: "rifiutata" });
+    });
+  });
+
+  it("con un dispositivo già approvato la password non apre niente finché non sceglie il numero", async () => {
+    await conLaCasa(async ({ app, accedi, approvato }) => {
+      const vecchio = await approvato();
+      const chiave = chiaveDiRete();
+      const esito = await accedi(chiave);
+
+      expect(esito.esito).toBe("in_attesa");
+      if (esito.esito !== "in_attesa") return;
+      expect(esito.recupero).toBe(false);
+      expect(esito.dispositivi.length).toBe(1);
+      expect(apre(app, chiave)).toBe(false);
+
+      const elenco = await app.inject({
+        headers: bearer(vecchio),
+        method: "GET",
+        url: "/api/v1/dispositivi/accessi",
+      });
+      const [accesso] = elenco.json().accessi as { id: string; scelte: number[] }[];
+      expect(accesso!.scelte).toContain(esito.numero);
+      expect(accesso!.scelte).toHaveLength(3);
+      expect(elenco.body).not.toContain(`"numero"`);
+
+      const si = await app.inject({
+        headers: bearer(vecchio),
+        method: "POST",
+        payload: { numero: esito.numero },
+        url: `/api/v1/dispositivi/accessi/${accesso!.id}/conferma`,
+      });
+      expect(si.statusCode).toBe(200);
+      expect(apre(app, chiave)).toBe(true);
+    });
+  });
+
+  it("la sessione confermata registra la sua chiave di firma già approvata", async () => {
+    await conLaCasa(async ({ app, accedi, approvato }) => {
+      const vecchio = await approvato();
+      const chiave = chiaveDiRete();
+      const esito = await accedi(chiave);
+      if (esito.esito !== "in_attesa") throw new Error(esito.esito);
+      const [accesso] = (
+        await app.inject({
+          headers: bearer(vecchio),
+          method: "GET",
+          url: "/api/v1/dispositivi/accessi",
+        })
+      ).json().accessi as { id: string }[];
+      app.accessiConPassword.conferma(
+        (await app.identityService.login({ password: PASSWORD, username: "anna" })).user.id,
+        app.identityService.authenticate(vecchio)!.sessionId,
+        accesso!.id,
+        esito.numero,
+      );
+
+      const { sessionId: sessione, userId: utente } = app.accessiConPassword.sessioneDi(chiave)!;
+      const device = app.dispositiviService.registerKey(utente, sessione, {
+        algorithm: ALGORITMO,
+        publicKey: chiaveDiFirma(),
+      });
+      expect(device.approvatoIl).not.toBeNull();
+    });
+  });
+
+  it("un numero sbagliato chiude la domanda", async () => {
+    await conLaCasa(async ({ app, accedi, approvato }) => {
+      const vecchio = await approvato();
+      const chiave = chiaveDiRete();
+      const esito = await accedi(chiave);
+      if (esito.esito !== "in_attesa") throw new Error(esito.esito);
+      const [accesso] = (
+        await app.inject({
+          headers: bearer(vecchio),
+          method: "GET",
+          url: "/api/v1/dispositivi/accessi",
+        })
+      ).json().accessi as { id: string; scelte: number[] }[];
+      const sbagliato = accesso!.scelte.find((n) => n !== esito.numero)!;
+
+      const no = await app.inject({
+        headers: bearer(vecchio),
+        method: "POST",
+        payload: { numero: sbagliato },
+        url: `/api/v1/dispositivi/accessi/${accesso!.id}/conferma`,
+      });
+      expect(no.statusCode).toBe(409);
+
+      const ancora = await app.inject({
+        headers: bearer(vecchio),
+        method: "POST",
+        payload: { numero: esito.numero },
+        url: `/api/v1/dispositivi/accessi/${accesso!.id}/conferma`,
+      });
+      expect(ancora.statusCode).toBe(404);
+      expect(apre(app, chiave)).toBe(false);
+    });
+  });
+
+  it("un dispositivo che aspetta ancora non conferma nessuno", async () => {
+    await conLaCasa(async ({ app, accedi, approvato }) => {
+      await approvato();
+      await accedi(chiaveDiRete());
+      // Una sessione con la sola password, senza dispositivo approvato.
+      const solaPassword = (
+        await app.identityService.login({ password: PASSWORD, username: "anna" })
+      ).token;
+      const elenco = await app.inject({
+        headers: bearer(solaPassword),
+        method: "GET",
+        url: "/api/v1/dispositivi/accessi",
+      });
+      expect(elenco.statusCode).toBe(403);
+    });
+  });
+
+  it("il codice di recupero fa entrare da solo, con la sua firma", async () => {
+    await conLaCasa(async ({ app, accedi, approvato }) => {
+      const vecchio = await approvato();
+      const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+      const pubblica = Buffer.from(
+        publicKey.export({ format: "jwk" }).x ?? "",
+        "base64url",
+      ).toString("base64");
+
+      const salvata = await app.inject({
+        headers: bearer(vecchio),
+        method: "PUT",
+        payload: { chiave: pubblica },
+        url: "/api/v1/dispositivi/recupero",
+      });
+      expect(salvata.json()).toMatchObject({ impostata: true });
+
+      const chiave = chiaveDiRete();
+      const firmaSbagliata = sign(null, Buffer.from("altro"), privateKey).toString("base64");
+      expect((await accedi(chiave, { chiave: pubblica, firma: firmaSbagliata })).esito).toBe(
+        "rifiutata",
+      );
+
+      const firma = sign(
+        null,
+        Buffer.from(messaggioDiRecupero(chiave, "anna")),
+        privateKey,
+      ).toString("base64");
+      expect((await accedi(chiave, { chiave: pubblica, firma })).esito).toBe("ammesso");
+      expect(apre(app, chiave)).toBe(true);
+    });
+  });
+
+  it("chi amministra riapre l'account: i dispositivi di prima escono", async () => {
+    await conLaCasa(async ({ app, admin, accedi, approvato }) => {
+      const vecchio = await approvato();
+      const chiave = chiaveDiRete();
+      expect((await accedi(chiave)).esito).toBe("in_attesa");
+
+      const elenco = await app.inject({
+        headers: bearer(admin),
+        method: "GET",
+        url: "/api/v1/admin/accessi",
+      });
+      const [accesso] = elenco.json().accessi as { id: string; username: string }[];
+      expect(accesso!.username).toBe("anna");
+
+      const membro = await app.inject({
+        headers: bearer(vecchio),
+        method: "POST",
+        url: `/api/v1/admin/accessi/${accesso!.id}/riapri`,
+      });
+      expect(membro.statusCode).toBe(403);
+
+      const riapri = await app.inject({
+        headers: bearer(admin),
+        method: "POST",
+        url: `/api/v1/admin/accessi/${accesso!.id}/riapri`,
+      });
+      expect(riapri.statusCode).toBe(200);
+      expect(apre(app, chiave)).toBe(true);
+      expect(app.identityService.authenticate(vecchio)).toBeUndefined();
+    });
+  });
+});

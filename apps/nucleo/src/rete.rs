@@ -206,6 +206,29 @@ impl Rete {
         Ok((casa, esito))
     }
 
+    /// «Ho già un account» (ADR 0054): nome e password su `estia/ingresso/1`.
+    /// La risposta è quella della Casa, in JSON: `in_attesa`, `ammesso` o
+    /// `rifiutata`. Il silenzio è il tetto dei tentativi.
+    pub async fn accedi(
+        &self,
+        casa: &Casa,
+        accedi: serde_json::Value,
+        etichetta: &str,
+    ) -> Result<serde_json::Value> {
+        let connessione = self.collega(casa, ALPN_INGRESSO).await?;
+        let (mut invio, mut ricezione) = connessione.open_bi().await.context("stream rifiutato")?;
+        let domanda = serde_json::json!({ "accedi": accedi, "etichetta": etichetta });
+        invio.write_all(&serde_json::to_vec(&domanda)?).await?;
+        invio.finish()?;
+        let grezzo =
+            tokio::time::timeout(ATTESA_RISPOSTA, ricezione.read_to_end(TETTO_INTESTAZIONE))
+                .await
+                .map_err(|_| anyhow!("la Casa non ha risposto"))?
+                .map_err(|_| anyhow!("accesso non accettato"))?;
+        connessione.close(0u32.into(), b"");
+        serde_json::from_slice(&grezzo).map_err(|_| anyhow!("accesso non accettato"))
+    }
+
     /// Una richiesta dell'API dei membri. Riusa la connessione; se è caduta ne
     /// apre una nuova e riprova **una volta**, e solo se la richiesta non era
     /// partita (altrimenti un POST si farebbe due volte).

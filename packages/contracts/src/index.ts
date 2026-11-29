@@ -3759,6 +3759,157 @@ export function leggiQrDiIngresso(testo: string): QrDiIngresso | undefined {
   return ticket === null || ticket === "" ? { casa, codice } : { casa, codice, ticket };
 }
 
+/**
+ * «Ho già un account» (ADR 0054): chi ha un account entra da un dispositivo
+ * nuovo con nome e password, su `ALPN_INGRESSO`. La password **non basta**:
+ * la chiave resta fuori finché un dispositivo già approvato non sceglie il
+ * numero giusto, o finché non arriva la firma della chiave di recupero.
+ */
+export interface DomandaDiAccesso {
+  accedi: {
+    username: string;
+    password: string;
+    /** Il codice di recupero, che non viaggia mai: viaggia la sua firma. */
+    recupero?: { chiave: string; firma: string };
+  };
+  etichetta: string;
+}
+
+/**
+ * La risposta a «Ho già un account». `in_attesa` porta il numero da mostrare
+ * sul dispositivo nuovo e i nomi di quelli che possono confermare; `ammesso`
+ * arriva subito solo con la firma di recupero.
+ */
+export type EsitoDiAccesso =
+  | { esito: "in_attesa"; numero: number; dispositivi: string[]; recupero: boolean }
+  | EsitoDiIngresso
+  | { esito: "rifiutata"; codice: string };
+
+/**
+ * Che cosa firma la chiave di recupero: la chiave di rete che deve entrare e
+ * il nome dell'account. Ripeterla non serve a niente senza la privata di
+ * quella chiave di rete, che QUIC chiede a ogni connessione.
+ */
+export function messaggioDiRecupero(chiaveDiRete: string, username: string): string {
+  return `ESTIA-recupero-v1\n${chiaveDiRete}\n${username.trim().toLowerCase()}`;
+}
+
+/** Quanto aspetta un accesso con la password prima di scadere. */
+export const ACCESSO_DURATA_MS = 10 * 60 * 1000;
+
+/** Un accesso che aspetta la conferma, visto da un dispositivo già approvato. */
+export interface AccessoInAttesaView {
+  id: string;
+  etichetta: string;
+  creatoIl: string;
+  scadeIl: string;
+  /** Tre numeri: uno è quello che mostra il dispositivo nuovo. */
+  scelte: number[];
+}
+
+export const accessoInAttesaViewSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["id", "etichetta", "creatoIl", "scadeIl", "scelte"],
+  properties: {
+    id: { type: "string" },
+    etichetta: { type: "string" },
+    creatoIl: { type: "string" },
+    scadeIl: { type: "string" },
+    scelte: { type: "array", items: { type: "integer" } },
+  },
+} as const;
+
+/** Lo stesso, per chi amministra: senza numeri, con di chi è l'account. */
+export interface AccessoDaRiaprireView {
+  id: string;
+  username: string;
+  displayName: string;
+  etichetta: string;
+  creatoIl: string;
+  scadeIl: string;
+}
+
+export const accessoDaRiaprireViewSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["id", "username", "displayName", "etichetta", "creatoIl", "scadeIl"],
+  properties: {
+    id: { type: "string" },
+    username: { type: "string" },
+    displayName: { type: "string" },
+    etichetta: { type: "string" },
+    creatoIl: { type: "string" },
+    scadeIl: { type: "string" },
+  },
+} as const;
+
+/** Se l'account ha una chiave di recupero, senza mai dire quale. */
+export interface ChiaveDiRecuperoView {
+  impostata: boolean;
+  creataIl?: string;
+}
+
+export const chiaveDiRecuperoViewSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["impostata"],
+  properties: { impostata: { type: "boolean" }, creataIl: { type: "string" } },
+} as const;
+
+/** Il QR della Casa senza nessun codice: dice soltanto dove bussare (ADR 0054). */
+export interface QrDellaCasa {
+  casa: string;
+  ticket?: string;
+}
+
+export function formattaQrDellaCasa(qr: QrDellaCasa): string {
+  const parametri = new URLSearchParams({ casa: qr.casa });
+
+  if (qr.ticket !== undefined) {
+    parametri.set("ticket", qr.ticket);
+  }
+
+  return `estia://casa?${parametri.toString()}`;
+}
+
+/**
+ * La Casa da un QR di ESTIA qualunque: quello della Casa, ma anche un invito o
+ * un ingresso, che la portano tutti e due. `undefined` per il resto.
+ */
+export function leggiQrDellaCasa(testo: string): QrDellaCasa | undefined {
+  const prefisso = ["estia://casa?", "estia://invito?", "estia://ingresso?"].find((p) =>
+    testo.startsWith(p),
+  );
+
+  if (prefisso === undefined) {
+    return undefined;
+  }
+
+  const parametri = new URLSearchParams(testo.slice(prefisso.length));
+  const casa = parametri.get("casa");
+  const ticket = parametri.get("ticket");
+
+  if (casa === null || casa === "") {
+    return undefined;
+  }
+
+  return ticket === null || ticket === "" ? { casa } : { casa, ticket };
+}
+
+export interface QrDellaCasaView {
+  casa: string;
+  ticket?: string;
+  qr: string;
+}
+
+export const qrDellaCasaViewSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["casa", "qr"],
+  properties: { casa: { type: "string" }, ticket: { type: "string" }, qr: { type: "string" } },
+} as const;
+
 export interface IngressoEmessoView {
   codice: string;
   casa: string;

@@ -1,5 +1,14 @@
 import {
+  accessoDaRiaprireViewSchema,
+  accessoInAttesaViewSchema,
   casaViewSchema,
+  chiaveDiRecuperoViewSchema,
+  formattaQrDellaCasa,
+  qrDellaCasaViewSchema,
+  type AccessoDaRiaprireView,
+  type AccessoInAttesaView,
+  type ChiaveDiRecuperoView,
+  type QrDellaCasaView,
   chiaviDiFirmaViewSchema,
   keyPackageMlsViewSchema,
   keyPackagesMlsViewSchema,
@@ -30,9 +39,10 @@ import {
 import type { FastifyInstance } from "fastify";
 
 import { DomainError } from "../errors.js";
-import { requireAuth } from "../identity/auth.js";
+import { requireAuth, requireRole } from "../identity/auth.js";
 import type { IdentityService } from "../identity/service.js";
 import type { FederationService } from "../federation/service.js";
+import type { AccessiConPassword } from "./accessi.js";
 import type { AccessoDispositivi } from "./accesso.js";
 import type { DispositiviService } from "./service.js";
 
@@ -53,6 +63,8 @@ export function registerDispositiviRoutes(
     federation?: FederationService | undefined;
     /** L'accesso del Dispositivo (ADR 0044 §5). Assente, la rotta del QR non esiste. */
     accesso?: AccessoDispositivi | undefined;
+    /** «Ho già un account» (ADR 0054). Assente, le sue rotte non esistono. */
+    accessi?: AccessiConPassword | undefined;
     /** La chiave di rete della Casa adesso, e il ticket dove la scoperta non c'è. */
     rete?: () => { chiave: string; ticket?: string } | undefined;
   },
@@ -88,6 +100,152 @@ export function registerDispositiviRoutes(
         }
 
         return accesso.emetti(request.caller!.user.id, casa);
+      },
+    );
+  }
+
+  /** Il QR della Casa, senza codice: dice dove bussare a chi ha già un account (ADR 0054). */
+  if (rete !== undefined) {
+    app.get<{ Reply: QrDellaCasaView }>(
+      "/api/v1/dispositivi/casa",
+      { preHandler: asMember, schema: { response: { 200: qrDellaCasaViewSchema } } },
+      async () => {
+        const casa = rete();
+        if (casa === undefined) {
+          throw new DomainError("rete_spenta", 409);
+        }
+
+        const qr = {
+          casa: casa.chiave,
+          ...(casa.ticket === undefined ? {} : { ticket: casa.ticket }),
+        };
+        return { ...qr, qr: formattaQrDellaCasa(qr) };
+      },
+    );
+  }
+
+  const accessi = services.accessi;
+  if (accessi !== undefined) {
+    const idParams = {
+      type: "object",
+      required: ["id"],
+      properties: { id: { type: "string" } },
+    } as const;
+
+    /** Chi sta entrando con la password, per i dispositivi che possono confermare. */
+    app.get<{ Reply: { accessi: AccessoInAttesaView[] } }>(
+      "/api/v1/dispositivi/accessi",
+      {
+        preHandler: asMember,
+        schema: {
+          response: {
+            200: {
+              type: "object",
+              additionalProperties: false,
+              required: ["accessi"],
+              properties: { accessi: { type: "array", items: accessoInAttesaViewSchema } },
+            },
+          },
+        },
+      },
+      async (request) => ({
+        accessi: accessi.inAttesa(request.caller!.user.id, request.caller!.sessionId),
+      }),
+    );
+
+    app.post<{ Params: { id: string }; Body: { numero: number }; Reply: { ok: true } }>(
+      "/api/v1/dispositivi/accessi/:id/conferma",
+      {
+        preHandler: asMember,
+        config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
+        schema: {
+          params: idParams,
+          body: {
+            type: "object",
+            additionalProperties: false,
+            required: ["numero"],
+            properties: { numero: { type: "integer", minimum: 0, maximum: 99 } },
+          },
+        },
+      },
+      async (request) => {
+        accessi.conferma(
+          request.caller!.user.id,
+          request.caller!.sessionId,
+          request.params.id,
+          request.body.numero,
+        );
+        return { ok: true as const };
+      },
+    );
+
+    app.post<{ Params: { id: string }; Reply: { ok: true } }>(
+      "/api/v1/dispositivi/accessi/:id/rifiuta",
+      { preHandler: asMember, schema: { params: idParams } },
+      async (request) => {
+        accessi.rifiuta(request.caller!.user.id, request.caller!.sessionId, request.params.id);
+        return { ok: true as const };
+      },
+    );
+
+    /** Se l'account ha un codice di recupero: lo chiede l'avviso su «Esci». */
+    app.get<{ Reply: ChiaveDiRecuperoView }>(
+      "/api/v1/dispositivi/recupero",
+      { preHandler: asMember, schema: { response: { 200: chiaveDiRecuperoViewSchema } } },
+      async (request) => accessi.statoRecupero(request.caller!.user.id),
+    );
+
+    /** La metà pubblica di un codice di recupero nuovo: sostituisce quella di prima. */
+    app.put<{ Body: { chiave: string }; Reply: ChiaveDiRecuperoView }>(
+      "/api/v1/dispositivi/recupero",
+      {
+        preHandler: asMember,
+        schema: {
+          body: {
+            type: "object",
+            additionalProperties: false,
+            required: ["chiave"],
+            properties: { chiave: { type: "string", maxLength: 64 } },
+          },
+          response: { 200: chiaveDiRecuperoViewSchema },
+        },
+      },
+      async (request) =>
+        accessi.impostaRecupero(
+          request.caller!.user.id,
+          request.caller!.sessionId,
+          request.body.chiave,
+        ),
+    );
+
+    const asAdmin = [requireAuth(services.identity), requireRole("instance_admin")];
+
+    /** Per chi amministra: chi bussa con la password e non ha nessuno che confermi. */
+    app.get<{ Reply: { accessi: AccessoDaRiaprireView[] } }>(
+      "/api/v1/admin/accessi",
+      {
+        preHandler: asAdmin,
+        schema: {
+          response: {
+            200: {
+              type: "object",
+              additionalProperties: false,
+              required: ["accessi"],
+              properties: { accessi: { type: "array", items: accessoDaRiaprireViewSchema } },
+            },
+          },
+        },
+      },
+      async () => ({ accessi: accessi.daRiaprire() }),
+    );
+
+    /** Riapre l'account: i dispositivi di prima escono, le chat ripartono da capo. */
+    app.post<{ Params: { id: string }; Reply: { ok: true } }>(
+      "/api/v1/admin/accessi/:id/riapri",
+      { preHandler: asAdmin, schema: { params: idParams } },
+      async (request) => {
+        accessi.riapri(request.params.id);
+        return { ok: true as const };
       },
     );
   }

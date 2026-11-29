@@ -137,6 +137,32 @@ impl CollegamentoIngresso {
         Self::leggi_con(testo, "estia://invito?")
     }
 
+    /// Soltanto la Casa, da un QR di ESTIA qualunque: quello della Casa
+    /// (`estia://casa?casa=...`), un invito o un ingresso. È quello che serve a
+    /// chi ha già un account (ADR 0054): il codice, se c'è, non conta.
+    pub fn leggi_casa(testo: &str) -> Result<(String, Option<String>)> {
+        let testo = testo.trim();
+        let Some(domanda) = ["estia://casa?", "estia://invito?", "estia://ingresso?"]
+            .iter()
+            .find_map(|p| testo.strip_prefix(p))
+        else {
+            bail!("non è un collegamento a una Casa ESTIA");
+        };
+        let (mut casa, mut ticket) = (None, None);
+        for coppia in domanda.split('&') {
+            let (k, v) = coppia.split_once('=').unwrap_or((coppia, ""));
+            match k {
+                "casa" => casa = Some(decodifica_percento(v)?),
+                "ticket" if !v.is_empty() => ticket = Some(decodifica_percento(v)?),
+                _ => {}
+            }
+        }
+        match casa {
+            Some(casa) if !casa.is_empty() => Ok((casa, ticket)),
+            _ => bail!("al collegamento manca la Casa"),
+        }
+    }
+
     fn leggi_con(testo: &str, prefisso: &str) -> Result<Self> {
         let testo = testo.trim();
         let Some(domanda) = testo.strip_prefix(prefisso) else {
@@ -276,5 +302,14 @@ mod prove {
         assert!(CollegamentoIngresso::leggi_invito("estia://ingresso?casa=a&codice=b").is_err());
         assert!(CollegamentoIngresso::leggi("estia://invito?casa=a&codice=b").is_err());
         assert!(CollegamentoIngresso::leggi("estia://ingresso?casa=a&codice=%2").is_err());
+        assert_eq!(
+            CollegamentoIngresso::leggi_casa("estia://casa?casa=abc&ticket=t").unwrap(),
+            ("abc".to_string(), Some("t".to_string()))
+        );
+        assert_eq!(
+            CollegamentoIngresso::leggi_casa("estia://invito?casa=abc&codice=x").unwrap(),
+            ("abc".to_string(), None)
+        );
+        assert!(CollegamentoIngresso::leggi_casa("estia://casa?ticket=t").is_err());
     }
 }

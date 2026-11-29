@@ -51,6 +51,20 @@ pub struct DomandaDiEntrare {
     pub messaggio: Option<String>,
 }
 
+/// Com'è andata «Ho già un account» (ADR 0054).
+#[derive(uniffi::Record)]
+pub struct EsitoAccesso {
+    /// La chiave è già dentro: primo dispositivo, o codice di recupero.
+    /// Altrimenti si aspetta con [`Collegamento::controlla_richiesta`].
+    pub ammesso: bool,
+    /// Il numero da mostrare: un dispositivo già dentro lo deve scegliere.
+    pub numero: Option<u8>,
+    /// I nomi dei dispositivi che possono confermare. Vuoto: non ce n'è.
+    pub dispositivi: Vec<String>,
+    /// Se l'account ha un codice di recupero.
+    pub recupero: bool,
+}
+
 #[derive(uniffi::Object)]
 pub struct Collegamento {
     rete: Rete,
@@ -194,6 +208,47 @@ impl Collegamento {
         }
     }
 
+    /// «Ho già un account» (ADR 0054): la Casa da un QR o un collegamento
+    /// (`estia://casa`, ma anche un invito), poi nome e password. La password
+    /// non fa entrare da sola: se l'account ha già un dispositivo, quello deve
+    /// scegliere [`EsitoAccesso::numero`]; intanto [`Self::controlla_richiesta`]
+    /// dice quando la chiave è dentro, come per un invito.
+    pub async fn accedi(
+        &self,
+        collegamento: String,
+        username: String,
+        password: String,
+        etichetta: String,
+    ) -> Result<EsitoAccesso, ErroreNucleo> {
+        let corpo = serde_json::json!({
+            "username": username.trim().to_lowercase(),
+            "password": password,
+        });
+        self.accedi_con(&collegamento, corpo, &etichetta).await
+    }
+
+    /// Lo stesso, con il codice di recupero di chi non ha più nessun
+    /// dispositivo. Il codice resta qui: alla Casa va la sua firma sulla
+    /// chiave di rete di questo dispositivo.
+    pub async fn recupera(
+        &self,
+        collegamento: String,
+        username: String,
+        password: String,
+        codice: String,
+        etichetta: String,
+    ) -> Result<EsitoAccesso, ErroreNucleo> {
+        let username = username.trim().to_lowercase();
+        let messaggio = format!("ESTIA-recupero-v1\n{}\n{}", self.chiave_pubblica(), username);
+        let (chiave, firma) = crate::recupero::firma(&codice, messaggio.as_bytes())?;
+        let corpo = serde_json::json!({
+            "username": username,
+            "password": password,
+            "recupero": { "chiave": chiave, "firma": firma },
+        });
+        self.accedi_con(&collegamento, corpo, &etichetta).await
+    }
+
     /// La Casa a cui si è chiesto di entrare e che non ha ancora deciso.
     pub fn in_attesa(&self) -> Option<String> {
         self.in_attesa
@@ -280,5 +335,63 @@ impl Collegamento {
             intestazioni: risposta.intestazioni.into_iter().collect(),
             corpo: risposta.corpo,
         })
+    }
+}
+
+impl Collegamento {
+    async fn accedi_con(
+        &self,
+        collegamento: &str,
+        corpo: serde_json::Value,
+        etichetta: &str,
+    ) -> Result<EsitoAccesso, ErroreNucleo> {
+        let (chiave, ticket) = CollegamentoIngresso::leggi_casa(collegamento)
+            .map_err(|e| ErroreNucleo::Formato(e.to_string()))?;
+        let casa = Casa { chiave, ticket };
+        let risposta = self
+            .rete
+            .accedi(&casa, corpo, etichetta.trim())
+            .await
+            .map_err(|e| rete(format!("{e:#}")))?;
+        let testo = |campo: &str| risposta.get(campo).and_then(|v| v.as_str());
+        let esito = match testo("esito") {
+            Some("ammesso") => EsitoAccesso {
+                ammesso: true,
+                numero: None,
+                dispositivi: Vec::new(),
+                recupero: false,
+            },
+            Some("in_attesa") => EsitoAccesso {
+                ammesso: false,
+                numero: risposta
+                    .get("numero")
+                    .and_then(|v| v.as_u64())
+                    .and_then(|n| u8::try_from(n).ok()),
+                dispositivi: risposta
+                    .get("dispositivi")
+                    .and_then(|v| v.as_array())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|d| d.as_str().map(str::to_string))
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                recupero: risposta
+                    .get("recupero")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false),
+            },
+            Some("rifiutata") => {
+                return Err(ErroreNucleo::Casa {
+                    stato: 401,
+                    codice: testo("codice").unwrap_or("invalid_credentials").to_string(),
+                })
+            }
+            _ => return Err(rete("risposta della Casa illeggibile")),
+        };
+        let byte = serde_json::to_vec(&casa).map_err(rete)?;
+        self.deposito.scrivi(NOME_IN_ATTESA.into(), byte)?;
+        *self.in_attesa.lock().unwrap() = Some(casa);
+        Ok(esito)
     }
 }
