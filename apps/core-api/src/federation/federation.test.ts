@@ -813,12 +813,10 @@ describe("chiavi-di-firma, fra due case", () => {
     });
   }, 30_000);
 
-  it("a una sconosciuta risponde come `chiavi`: il KeyPackage porta già la stessa chiave", async () => {
-    // Il 2026-09-17 il registro rispondeva solo a chi era collegato. Ma `chiavi`
-    // consegna un KeyPackage a chiunque non sia bloccata, e un KeyPackage
-    // contiene la chiave di firma: il controllo non nascondeva niente, e
-    // impediva a due case non collegate di validare l'albero della
-    // conversazione che `chiavi` aveva appena aperto.
+  it("a una sconosciuta risponde: è un dato pubblico, e serve fra le case di un gruppo", async () => {
+    // Deciso dal proprietario il 2026-11-29: resta aperto, mentre `chiavi` dal
+    // 2026-11-28 va solo alle collegate o a chi si segue. Le case dei membri
+    // di un gruppo devono validare le foglie delle altre, anche non collegate.
     await dueCase(async (a, b) => {
       b.federation.useMessaggi(registroFinto({ bruno: chiaviDiBruno }));
 
