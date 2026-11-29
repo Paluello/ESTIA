@@ -8,11 +8,13 @@ import {
   codificaFrame,
   decodificaFrame,
   type DomandaConInvito,
+  type DomandaDiAccesso,
   type RichiestaSuStream,
 } from "@estia/contracts";
 
 import { DomainError, errorBody } from "../errors.js";
 import type { AlpnService, IrohConnection, IrohStream } from "../federation/endpoint.js";
+import type { AccessiConPassword } from "./accessi.js";
 import type { AccessoDispositivi } from "./accesso.js";
 import { INTESTAZIONE_CANALE, conContrassegno } from "./canale.js";
 
@@ -80,9 +82,11 @@ export class ServizioIngresso implements AlpnService {
   public readonly alpn = ALPN_INGRESSO;
 
   readonly #accesso: AccessoDispositivi;
+  readonly #accessi: AccessiConPassword | undefined;
 
-  public constructor(accesso: AccessoDispositivi) {
+  public constructor(accesso: AccessoDispositivi, accessi?: AccessiConPassword) {
     this.#accesso = accesso;
+    this.#accessi = accessi;
   }
 
   public async serve(connection: IrohConnection): Promise<void> {
@@ -91,6 +95,20 @@ export class ServizioIngresso implements AlpnService {
       const stream = await entro(ATTESA_INGRESSO_MS, connection.acceptBi());
       const bytes = await entro(ATTESA_INGRESSO_MS, stream.recv.readToEnd(MAX_DOMANDA_INGRESSO));
       const domanda = JSON.parse(decoder.decode(Uint8Array.from(bytes))) as unknown;
+
+      // Chi ha già un account, con nome e password (ADR 0054): la chiave
+      // resta fuori finché uno dei suoi dispositivi non conferma.
+      const conPassword = this.#accessi === undefined ? undefined : domandaDiAccesso(domanda);
+      if (conPassword !== undefined) {
+        const esito = await this.#accessi!.accedi(chiave, conPassword);
+        if (esito === undefined) {
+          chiudi(connection);
+          return;
+        }
+
+        await rispondi(stream, connection, esito);
+        return;
+      }
 
       // Chi non è ancora membro, con un invito: chiede, e se gli dicono di sì
       // entra con questa chiave.
@@ -189,6 +207,46 @@ function domandaConInvito(domanda: unknown): DomandaConInvito | undefined {
       ...(campi.displayName === undefined ? {} : { displayName: campi.displayName as string }),
       ...(campi.message === undefined ? {} : { message: campi.message as string }),
     },
+  };
+}
+
+/** «Ho già un account», se `domanda` lo è davvero. */
+function domandaDiAccesso(domanda: unknown): DomandaDiAccesso | undefined {
+  if (typeof domanda !== "object" || domanda === null) {
+    return undefined;
+  }
+
+  const { accedi, etichetta } = domanda as { accedi?: unknown; etichetta?: unknown };
+  if (typeof accedi !== "object" || accedi === null || !testo(etichetta, 200)) {
+    return undefined;
+  }
+
+  const campi = accedi as Record<string, unknown>;
+  if (
+    !testo(campi.username, 32) ||
+    !NOME_VALIDO.test(campi.username.trim().toLowerCase()) ||
+    !testo(campi.password, 200) ||
+    campi.password.length === 0
+  ) {
+    return undefined;
+  }
+
+  let recupero: { chiave: string; firma: string } | undefined;
+  if (campi.recupero !== undefined) {
+    const r = campi.recupero as Record<string, unknown> | null;
+    if (r === null || typeof r !== "object" || !testo(r.chiave, 64) || !testo(r.firma, 128)) {
+      return undefined;
+    }
+    recupero = { chiave: r.chiave, firma: r.firma };
+  }
+
+  return {
+    accedi: {
+      password: campi.password,
+      username: campi.username,
+      ...(recupero === undefined ? {} : { recupero }),
+    },
+    etichetta,
   };
 }
 

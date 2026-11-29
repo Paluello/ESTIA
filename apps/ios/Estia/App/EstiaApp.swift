@@ -12,7 +12,7 @@ struct EstiaApp: App {
                 .task { await casa.avvia() }
                 // Il QR inquadrato con la fotocamera apre `estia://ingresso?...`.
                 .onOpenURL { url in
-                    if url.scheme == "estia", url.host == "ingresso" || url.host == "invito" {
+                    if url.scheme == "estia", url.host == "ingresso" || url.host == "invito" || url.host == "casa" {
                         casa.collegamentoArrivato = url.absoluteString
                     }
                 }

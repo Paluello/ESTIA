@@ -37,6 +37,8 @@
                 <data android:scheme="estia" android:host="ingresso" />
                 <!-- e quello d'invito, per chi non è ancora membro, estia://invito?... -->
                 <data android:scheme="estia" android:host="invito" />
+                <!-- e quello della Casa, per chi ha già un account (ADR 0054), estia://casa?... -->
+                <data android:scheme="estia" android:host="casa" />
             </intent-filter>
         </activity>
     </application>

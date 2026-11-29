@@ -264,6 +264,14 @@ struct ElencoDispositivi: View {
                 .listRowBackground(Tema.superficie)
             }
 
+            SezioneQRDellaCasa()
+                .listRowBackground(Tema.superficie)
+
+            if decide {
+                SezioneRecupero()
+                    .listRowBackground(Tema.superficie)
+            }
+
             if !revocati.isEmpty {
                 Section {
                     ForEach(revocati, id: \.id) { d in

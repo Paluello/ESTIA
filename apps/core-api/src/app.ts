@@ -36,6 +36,7 @@ import { FeedService } from "./feed/service.js";
 import { SqliteNotificheRepository } from "./notifiche/repository.js";
 import { registerNotificheRoutes } from "./notifiche/routes.js";
 import { NotificheService } from "./notifiche/service.js";
+import { AccessiConPassword, SqliteAccessiRepository } from "./dispositivi/accessi.js";
 import { AccessoDispositivi, SqliteAccessoRepository } from "./dispositivi/accesso.js";
 import { ServizioDispositivo, ServizioIngresso, type Iniettore } from "./dispositivi/alpn.js";
 import { INTESTAZIONE_CANALE, contrassegnoDi } from "./dispositivi/canale.js";
@@ -113,6 +114,8 @@ declare module "fastify" {
     federationService: FederationService;
     messaggiService: MessaggiService;
     dispositiviService: DispositiviService;
+    /** «Ho già un account» (ADR 0054): le prove lo chiamano senza la rete. */
+    accessiConPassword: AccessiConPassword;
     battito: BattitoDelleIstanze;
     relayWatch: RelayWatch;
   }
@@ -617,9 +620,18 @@ export async function buildApp(
 
   // L'accesso del Dispositivo (ADR 0044 §4–§5): due ALPN in più sullo stesso
   // endpoint, perché la chiave della Casa è una sola.
+  const chiaviDiRete = new SqliteAccessoRepository(database);
   const accessoDispositivi = new AccessoDispositivi({
     identity: identityService,
-    repository: new SqliteAccessoRepository(database),
+    repository: chiaviDiRete,
+    transaction: createTransactor(database),
+    ...clockOption,
+  });
+  // «Ho già un account» (ADR 0054): nome e password, e un sì.
+  const accessiConPassword = new AccessiConPassword({
+    chiavi: chiaviDiRete,
+    identity: identityService,
+    repository: new SqliteAccessiRepository(database),
     transaction: createTransactor(database),
     ...clockOption,
   });
@@ -642,7 +654,7 @@ export async function buildApp(
 
   endpoint.register(networkProbe);
   endpoint.register(federation);
-  endpoint.register(new ServizioIngresso(accessoDispositivi));
+  endpoint.register(new ServizioIngresso(accessoDispositivi, accessiConPassword));
   endpoint.register(
     new ServizioDispositivo(
       accessoDispositivi,
@@ -738,6 +750,7 @@ export async function buildApp(
 
   app.decorate("messaggiService", messaggiService);
   app.decorate("dispositiviService", dispositiviService);
+  app.decorate("accessiConPassword", accessiConPassword);
   app.decorate("battito", battito);
 
   registerFederationRoutes(app, { battito, endpoint, federation, identity: identityService });
@@ -789,6 +802,7 @@ export async function buildApp(
   registerIdentityRoutes(app, identityService);
   registerDispositiviRoutes(app, {
     accesso: accessoDispositivi,
+    accessi: accessiConPassword,
     casa: deriveNetworkPublicId(identity),
     rete: reteDellaCasa,
     dispositivi: dispositiviService,

@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -254,21 +253,9 @@ fun Impostazioni(
     avviso?.let { AvvisoSoloAdmin(it) { avviso = null } }
 
     if (chiediConferma) {
-        AlertDialog(
-            onDismissRequest = { chiediConferma = false },
-            title = { Text(Frasi.t("dispositivi.esci_da_questo")) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        chiediConferma = false
-                        casa.esci()
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(Frasi.t("menu.esci")) }
-            },
-            dismissButton = {
-                TextButton(onClick = { chiediConferma = false }) { Text(Frasi.t("comune.annulla")) }
-            },
-        )
+        // Prima di «Esci»: se è l'unico dispositivo, e se il codice c'è (ADR 0054).
+        var rischio by remember { mutableStateOf<org.estia.app.RischioDiUscire?>(null) }
+        LaunchedEffect(Unit) { rischio = casa.rischioDiUscire() }
+        rischio?.let { ConfermaUscita(casa, it) { chiediConferma = false } }
     }
 }

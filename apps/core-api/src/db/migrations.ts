@@ -1141,4 +1141,39 @@ export const migrations: readonly Migration[] = [
       `CREATE UNIQUE INDEX strette_coppia ON strette (user_id, altra_casa, altro_username)`,
     ],
   },
+  {
+    version: 39,
+    name: "accesso-con-password",
+    statements: [
+      // «Ho già un account» (ADR 0054). Nome e password fanno nascere una
+      // riga qui, e la chiave di rete resta fuori finché un dispositivo già
+      // approvato non sceglie `numero` fra `scelte`, o chi amministra non
+      // riapre l'account. `esito`: NULL finché aspetta.
+      `CREATE TABLE accessi_in_attesa (
+         id TEXT PRIMARY KEY NOT NULL,
+         chiave TEXT NOT NULL UNIQUE,
+         user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+         etichetta TEXT NOT NULL,
+         numero INTEGER NOT NULL,
+         scelte TEXT NOT NULL,
+         creato_il TEXT NOT NULL,
+         scade_il TEXT NOT NULL,
+         esito TEXT CHECK (esito IN ('approvato', 'rifiutato'))
+       ) STRICT`,
+      `CREATE INDEX accessi_in_attesa_di ON accessi_in_attesa (user_id)`,
+      // Una sessione nata da un accesso confermato: la prima chiave di firma
+      // che registra è già approvata, perché il sì l'ha già detto qualcuno.
+      `CREATE TABLE sessioni_preapprovate (
+         session_id TEXT PRIMARY KEY NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+         creato_il TEXT NOT NULL
+       ) STRICT`,
+      // La metà pubblica della chiave che il codice di recupero genera
+      // (Ed25519, base64). Il codice non passa mai di qui.
+      `CREATE TABLE chiavi_di_recupero (
+         user_id TEXT PRIMARY KEY NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+         chiave TEXT NOT NULL,
+         creata_il TEXT NOT NULL
+       ) STRICT`,
+    ],
+  },
 ];

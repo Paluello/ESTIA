@@ -99,18 +99,127 @@ final class Casa: ObservableObject {
         aspetta()
     }
 
+    /// «Ho già un account» (ADR 0054), mentre si aspetta il sì: il numero da
+    /// mostrare, chi può confermare, se c'è un codice di recupero. Resta in
+    /// memoria con nome e password, che servono di nuovo solo se si passa al
+    /// codice di recupero; riaprendo l'app si chiedono di nuovo.
+    @Published private(set) var accesso: EsitoAccesso?
+    private var credenziali: (collegamento: String, username: String, password: String)?
+
+    /// Se nome e password di «Ho già un account» sono ancora in memoria.
+    var haCredenziali: Bool { credenziali != nil }
+
+    /// Nome e password: con il primo dispositivo si entra subito, altrimenti
+    /// si aspetta che uno già dentro scelga il numero.
+    func accedi(_ testo: String, username: String, password: String) async throws {
+        guard let collegamento else { throw ErroreCasa.irraggiungibile }
+        let testo = testo.trimmingCharacters(in: .whitespacesAndNewlines)
+        let esito = try await collegamento.accedi(
+            collegamento: testo, username: username, password: password,
+            etichetta: UIDevice.current.name
+        )
+        credenziali = (testo, username, password)
+        try await dopoAccesso(esito)
+    }
+
+    /// Il codice di recupero, per chi non ha più nessun dispositivo.
+    func recupera(codice: String, username: String? = nil, password: String? = nil, collegamento testo: String? = nil) async throws {
+        guard let collegamento else { throw ErroreCasa.irraggiungibile }
+        guard let testo = testo ?? credenziali?.collegamento,
+              let username = username ?? credenziali?.username,
+              let password = password ?? credenziali?.password
+        else { throw ErroreCasa.irraggiungibile }
+        let esito = try await collegamento.recupera(
+            collegamento: testo, username: username, password: password, codice: codice,
+            etichetta: UIDevice.current.name
+        )
+        credenziali = (testo, username, password)
+        try await dopoAccesso(esito)
+    }
+
+    private func dopoAccesso(_ esito: EsitoAccesso) async throws {
+        if esito.ammesso {
+            accesso = nil
+            credenziali = nil
+            fase = .inAttesa
+            await controllaRichiesta()
+            if fase == .inAttesa { aspetta() }
+            return
+        }
+        accesso = esito
+        fase = .inAttesa
+        aspetta()
+    }
+
+    /// Gli accessi con la password che aspettano un sì da questo dispositivo.
+    @Published private(set) var accessiInAttesa: [AccessoInAttesa] = []
+
+    /// Si rilegge finché l'app è aperta e dentro: senza la sveglia (ADR 0048)
+    /// è il modo in cui il telefono vecchio si accorge del nuovo.
+    func tieniDOcchioGliAccessi() async {
+        while !Task.isCancelled {
+            if fase == .dentro {
+                if let elenco = try? await chiedi(ElencoAccessi.self, "GET", "/api/v1/dispositivi/accessi") {
+                    accessiInAttesa = elenco.accessi
+                } else {
+                    accessiInAttesa = []
+                }
+            }
+            try? await Task.sleep(for: .seconds(15))
+        }
+    }
+
+    func confermaAccesso(_ accesso: AccessoInAttesa, numero: Int) async throws {
+        defer { accessiInAttesa.removeAll { $0.id == accesso.id } }
+        try await esegui("POST", "/api/v1/dispositivi/accessi/\(accesso.id)/conferma", corpo: ["numero": numero])
+    }
+
+    func rifiutaAccesso(_ accesso: AccessoInAttesa) async {
+        accessiInAttesa.removeAll { $0.id == accesso.id }
+        try? await esegui("POST", "/api/v1/dispositivi/accessi/\(accesso.id)/rifiuta")
+    }
+
+    /// Un codice di recupero nuovo: alla Casa va solo la metà pubblica.
+    func creaCodiceDiRecupero() async throws -> String {
+        let nuovo = try nuovoCodiceDiRecupero()
+        try await esegui("PUT", "/api/v1/dispositivi/recupero", corpo: ["chiave": nuovo.chiavePubblica])
+        return nuovo.codice
+    }
+
+    /// Prima di «Esci» (ADR 0054): se questo è l'unico dispositivo, e se c'è
+    /// un codice di recupero per tornare. La disinstallazione non si vede:
+    /// questo è l'ultimo momento in cui si può dire.
+    func rischioDiUscire() async -> RischioDiUscire {
+        guard let sessioni = try? await sessioniPronte(),
+              let elenco = try? await sessioni.dispositivi()
+        else { return .nessuno }
+        let altri = elenco.filter { !$0.questo && $0.stato == .approvato }
+        guard altri.isEmpty, elenco.contains(where: { $0.questo && $0.stato == .approvato }) else {
+            return .nessuno
+        }
+        return await statoRecupero()?.impostata == true ? .unicoConCodice : .unicoSenzaCodice
+    }
+
+    func statoRecupero() async -> StatoRecupero? {
+        try? await chiedi(StatoRecupero.self, "GET", "/api/v1/dispositivi/recupero")
+    }
+
     /// Se l'amministratore ha già detto di sì. Non dice mai se ha detto di no:
     /// la Casa non lo dice.
     func controllaRichiesta() async {
         guard let collegamento, fase == .inAttesa else { return }
         guard let ingresso = try? await collegamento.controllaRichiesta() else { return }
         utente = try? JSONDecoder().decode(Utente.self, from: Data(ingresso.utente.utf8))
+        accesso = nil
+        credenziali = nil
         fase = .dentro
         await aggiornaUtente()
     }
 
     func smettiDiAspettare() {
         try? collegamento?.dimenticaRichiesta()
+        accesso = nil
+        credenziali = nil
         attesa?.cancel()
         fase = .ingresso
     }
@@ -135,6 +244,7 @@ final class Casa: ObservableObject {
         try? await collegamento?.dimenticaCasa()
         attesa?.cancel()
         sessioni = nil
+        accessiInAttesa = []
         utente = nil
         istanza = nil
         irraggiungibile = false
@@ -241,4 +351,27 @@ final class Casa: ObservableObject {
         if let nome = istanza?.name, !nome.isEmpty { return nome }
         return Frasi.t("comune.questa_istanza")
     }
+}
+
+/// Un accesso con la password che aspetta il sì (ADR 0054).
+struct AccessoInAttesa: Decodable, Identifiable, Equatable {
+    let id: String
+    let etichetta: String
+    let creatoIl: String
+    let scadeIl: String
+    let scelte: [Int]
+}
+
+struct ElencoAccessi: Decodable {
+    let accessi: [AccessoInAttesa]
+}
+
+/// Se l'account ha un codice di recupero.
+struct StatoRecupero: Decodable {
+    let impostata: Bool
+    let creataIl: String?
+}
+
+enum RischioDiUscire {
+    case nessuno, unicoConCodice, unicoSenzaCodice
 }

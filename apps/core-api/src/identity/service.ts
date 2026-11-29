@@ -357,6 +357,37 @@ export class IdentityService {
     return verifyPassword(password, user.passwordHash);
   }
 
+  /**
+   * Chi è, se nome e password sono giusti: «Ho già un account» (ADR 0054).
+   * Non apre nessuna sessione, e un nome sconosciuto costa quanto una password
+   * sbagliata.
+   */
+  public async verificaCredenziali(
+    username: string,
+    password: string,
+  ): Promise<{ id: string; username: string; displayName: string } | undefined> {
+    const user = this.users.findByUsername(username.trim().toLowerCase());
+
+    if (user === undefined || user.deletedAt !== null) {
+      await verifyPassword(password, await getDecoyHash());
+      return undefined;
+    }
+
+    if (!(await verifyPassword(password, user.passwordHash))) {
+      return undefined;
+    }
+
+    return { displayName: user.displayName, id: user.id, username: user.username };
+  }
+
+  /** Nome e nome visibile di un account, per chi amministra. */
+  public descrivi(userId: string): { username: string; displayName: string } | undefined {
+    const user = this.users.findById(userId);
+    return user === undefined || user.deletedAt !== null
+      ? undefined
+      : { displayName: user.displayName, username: user.username };
+  }
+
   /** Se la sessione vale adesso, senza toccarla. */
   public isSessionLive(sessionId: string): boolean {
     const session = this.sessions.findById(sessionId);

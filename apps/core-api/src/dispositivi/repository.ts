@@ -82,6 +82,11 @@ export interface DeviceKeysRepository {
    * essere lui, quindi non deve chiedere il permesso a nessuno.
    */
   isPublicKeyApproved(userId: string, publicKey: string): boolean;
+  /**
+   * Se la sessione è nata da un accesso già confermato (ADR 0054): la sua
+   * prima chiave entra approvata. Si consuma: vale una volta.
+   */
+  consumaPreapprovazione(sessionId: string): boolean;
   /** Toglie dal registro le chiavi della sessione revocata da qualcun altro. */
   revokeDeviceKeysOfSession(sessionId: string, revokedAt: string): void;
   getDeviceKeyById(id: string): DeviceKeyRecord | undefined;
@@ -171,6 +176,13 @@ export class SqliteDeviceKeysRepository implements DeviceKeysRepository {
     const row = this.db
       .prepare(`SELECT 1 FROM device_keys WHERE user_id = ? AND approvato_il IS NOT NULL LIMIT 1`)
       .get(userId);
+    return row !== undefined;
+  }
+
+  consumaPreapprovazione(sessionId: string): boolean {
+    const row = this.db
+      .prepare(`DELETE FROM sessioni_preapprovate WHERE session_id = ? RETURNING session_id`)
+      .get(sessionId);
     return row !== undefined;
   }
 

@@ -21,6 +21,7 @@ pub mod errore;
 pub mod filo;
 pub mod istanza;
 pub mod mls;
+pub mod recupero;
 pub mod rete;
 pub mod sessione;
 

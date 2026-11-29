@@ -238,3 +238,24 @@ data class RichiestaIngresso(
 
 @Serializable
 data class RichiesteIngresso(val requests: List<RichiestaIngresso> = emptyList())
+
+/** Un accesso con la password che aspetta il sì (ADR 0054). */
+@Serializable
+data class AccessoInAttesa(
+    val id: String,
+    val etichetta: String,
+    val creatoIl: String,
+    val scadeIl: String,
+    val scelte: List<Int>,
+)
+
+@Serializable
+data class ElencoAccessi(val accessi: List<AccessoInAttesa>)
+
+/** Se l'account ha un codice di recupero. */
+@Serializable
+data class StatoRecupero(val impostata: Boolean, val creataIl: String? = null)
+
+/** Il QR della Casa senza codice (ADR 0054). */
+@Serializable
+data class QrDellaCasa(val casa: String, val ticket: String? = null, val qr: String)

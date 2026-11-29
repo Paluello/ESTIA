@@ -1,4 +1,4 @@
-import type { InviteView, JoinRequestView } from "@estia/contracts";
+import type { AccessoDaRiaprireView, InviteView, JoinRequestView } from "@estia/contracts";
 import { useCallback, useEffect, useState } from "react";
 
 import { api } from "../../../api.js";
@@ -35,6 +35,10 @@ export function Inviti(): React.ReactElement {
   const { refreshInstance, token } = useSignedIn();
   const [inviti, setInviti] = useState<InviteView[]>([]);
   const [richieste, setRichieste] = useState<JoinRequestView[]>([]);
+  /** Chi bussa con la password e non ha più nessun dispositivo (ADR 0054). */
+  const [accessi, setAccessi] = useState<AccessoDaRiaprireView[]>([]);
+  /** L'accesso di cui si sta chiedendo conferma prima di riaprire. */
+  const [daRiaprire, setDaRiaprire] = useState<string | undefined>();
   const [caricato, setCaricato] = useState(false);
   const [etichetta, setEtichetta] = useState("");
   const [riutilizzabile, setRiutilizzabile] = useState(false);
@@ -50,13 +54,16 @@ export function Inviti(): React.ReactElement {
   const [lavoro, setLavoro] = useState<{ id: string; detto: string } | undefined>();
 
   const carica = useCallback(async () => {
-    const [elencoInviti, elencoRichieste] = await Promise.all([
+    const [elencoInviti, elencoRichieste, elencoAccessi] = await Promise.all([
       api.invites(token),
       api.joinRequests(token),
+      // Una Casa di prima, senza la rotta, non deve spegnere la pagina.
+      api.accessiDaRiaprire(token).catch(() => ({ accessi: [] })),
     ]);
 
     setInviti(elencoInviti.invites);
     setRichieste(elencoRichieste.requests);
+    setAccessi(elencoAccessi.accessi);
     setCaricato(true);
   }, [token]);
 
@@ -126,6 +133,17 @@ export function Inviti(): React.ReactElement {
         await refreshInstance();
       },
       entra ? t("inviti.entrato", { nome: nomeDi(richiesta) }) : t("inviti.rifiutata"),
+    );
+
+  const riapri = (accesso: AccessoDaRiaprireView): Promise<void> =>
+    agisci(
+      `riapri:${accesso.id}`,
+      t("comune.carico"),
+      async () => {
+        await api.riapriAccesso(token, accesso.id);
+        setDaRiaprire(undefined);
+      },
+      t("pannello_accessi.riaperto"),
     );
 
   if (!caricato) {
@@ -209,6 +227,49 @@ export function Inviti(): React.ReactElement {
           </div>
         ))}
       </div>
+
+      {accessi.length > 0 && (
+        <div className="card card--flush">
+          <h2 className="gruppo">
+            {t("pannello_accessi.titolo")} <Badge tone="on">{accessi.length}</Badge>
+          </h2>
+          <p className="empty-inline">{t("pannello_accessi.spiegazione")}</p>
+          {accessi.map((accesso) => {
+            const nome = accesso.displayName === "" ? accesso.username : accesso.displayName;
+            return (
+              <div className="row row--stack" key={accesso.id}>
+                <Avatar displayName={accesso.displayName} size="md" username={accesso.username} />
+                <span className="row__body">
+                  <span className="row__title">
+                    {t("pannello_accessi.riga", {
+                      dispositivo: accesso.etichetta,
+                      nome,
+                      username: accesso.username,
+                    })}
+                  </span>
+                  <span className="row__note">
+                    {daRiaprire === accesso.id
+                      ? t("pannello_accessi.conferma", { nome })
+                      : quando(accesso.creatoIl)}
+                  </span>
+                </span>
+                <span className="row__end row__end--actions">
+                  <Button
+                    aria-busy={lavoro?.id === `riapri:${accesso.id}`}
+                    disabled={occupato}
+                    onClick={() =>
+                      daRiaprire === accesso.id ? void riapri(accesso) : setDaRiaprire(accesso.id)
+                    }
+                    variant="danger"
+                  >
+                    {t("pannello_accessi.riapri")}
+                  </Button>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       <div className="card">
         <h2>{t("inviti.nuovo.titolo")}</h2>

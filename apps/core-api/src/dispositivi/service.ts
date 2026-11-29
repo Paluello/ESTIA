@@ -161,6 +161,7 @@ export class DispositiviService {
     // segreta, firma la sfida e rientra.
     const daSolo =
       !this.repo.hasApprovedDeviceKey(userId) ||
+      this.repo.consumaPreapprovazione(sessionId) ||
       (this.repo.isPublicKeyApproved(userId, req.publicKey) && this.provaValida(sessionId, req));
 
     const record = this.repo.registerDeviceKey({
