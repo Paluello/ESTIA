@@ -149,7 +149,7 @@ export const instanceSetupRequestSchema = {
   properties: {
     name: { type: "string", minLength: 1, maxLength: 100 },
     description: { type: "string", maxLength: 500 },
-    setupToken: { type: "string", minLength: 1 },
+    setupToken: { type: "string", minLength: 1, maxLength: 200 },
     adminUsername: { type: "string", pattern: USERNAME_PATTERN },
     adminPassword: { type: "string", minLength: PASSWORD_MIN_LENGTH, maxLength: 200 },
     adminDisplayName: { type: "string", maxLength: 100 },
@@ -673,7 +673,7 @@ export const createCommentRequestSchema = {
   required: ["body"],
   properties: {
     body: { type: "string", minLength: 1, maxLength: COMMENT_MAX_LENGTH },
-    parentId: { type: "string", minLength: 1 },
+    parentId: { type: "string", minLength: 1, maxLength: 128 },
   },
 } as const;
 
@@ -2827,7 +2827,7 @@ export const voceArchivioInputSchema = {
     id: { type: "string", minLength: 1, maxLength: 128 },
     chiaveN: { type: "integer", minimum: 1 },
     busta: { type: "string", minLength: 1, maxLength: MAX_VOCE_ARCHIVIO_CHARS },
-    createdAt: { type: "string", minLength: 1 },
+    createdAt: { type: "string", minLength: 1, maxLength: 64 },
   },
 } as const;
 
@@ -2985,7 +2985,7 @@ export const depositaHandshakeRequestSchema = {
     tipo: { type: "string", enum: HANDSHAKE_TIPI },
     epoch: { type: "integer", minimum: 0 },
     busta: { type: "string", minLength: 1, maxLength: MAX_HANDSHAKE_CHARS },
-    destinatario: { type: "string", minLength: 1 },
+    destinatario: { type: "string", minLength: 1, maxLength: 512 },
   },
 } as const;
 
@@ -3342,9 +3342,9 @@ export const createConversazioneRequestSchema = {
   type: "object",
   additionalProperties: false,
   properties: {
-    recipientUserId: { type: "string", minLength: 1 },
-    recipientUsername: { type: "string", minLength: 1 },
-    remoteInstanceKey: { type: "string", minLength: 1 },
+    recipientUserId: { type: "string", minLength: 1, maxLength: 128 },
+    recipientUsername: { type: "string", minLength: 1, maxLength: 128 },
+    remoteInstanceKey: { type: "string", minLength: 1, maxLength: 128 },
   },
 } as const;
 
@@ -3357,7 +3357,7 @@ export const segnaConversazioneLettaRequestSchema = {
   additionalProperties: false,
   required: ["finoA"],
   properties: {
-    finoA: { type: "string", minLength: 1 },
+    finoA: { type: "string", minLength: 1, maxLength: 128 },
   },
 } as const;
 

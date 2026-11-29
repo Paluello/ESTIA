@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { api } from "../../api.js";
+import { allineaOvunque } from "../../mls/ovunque.js";
 import { useAvvisi } from "../../avvisi.js";
 import { t, tc, tn, useT } from "../../lingua.js";
 import { FRASE_MINIMA } from "../../mls/dispositivo.js";
@@ -71,6 +72,9 @@ export function Chat(): React.ReactElement {
         await api.rifiutaDispositivo(token, deviceId);
         mostraSuccesso(t("chat_chiavi.rifiutato"));
       }
+      // Subito in ogni chat, non alla prossima lettura di ciascuna: chi ha
+      // avuto il no non legge il seguito nemmeno di quelle che nessuno apre.
+      void allineaOvunque(token, { id: user.id, username: user.username }).catch(() => 0);
       await ricarica();
     } catch (err: unknown) {
       mostraErrore(err, t("chat_chiavi.risposta_fallita"));

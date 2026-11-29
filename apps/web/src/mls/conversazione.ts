@@ -203,8 +203,22 @@ export async function apriConversazione(
     throw new ChiaveDiUnAltro();
   }
 
-  return { kind: "pronta", sessione: await apriCon(ctx, conversazione.id, ingressi) };
+  try {
+    return { kind: "pronta", sessione: await apriCon(ctx, conversazione.id, ingressi) };
+  } catch (causa) {
+    // **La corsa a creare.** Un altro dispositivo di chi crea — il telefono
+    // accanto al browser — ha creato lo stesso gruppo un attimo prima, e la
+    // fila ha rifiutato il secondo (409). Il gruppo c'è: si riparte dall'inizio
+    // senza più crearlo, e si entra dal suo invito o dal punto di rientro.
+    if (!eUnConflitto(causa)) {
+      throw causa;
+    }
+    return apriConversazione(ctx, { ...conversazione, creaQui: false, ordinataQui: false }, invito);
+  }
 }
+
+const eUnConflitto = (causa: unknown): boolean =>
+  causa instanceof Error && "status" in causa && causa.status === 409;
 
 /* ------------------------------ i gruppi (M8) ------------------------------ */
 

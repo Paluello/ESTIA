@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { api } from "../../api.js";
+import { allineaOvunque } from "../../mls/ovunque.js";
 import { AggiungiDispositivo } from "../../components/AggiungiDispositivo.js";
 import { useAvvisi } from "../../avvisi.js";
 import { t, useT } from "../../lingua.js";
@@ -22,7 +23,7 @@ import { quandoMedio as quando } from "../../tempo.js";
  */
 export function Dispositivi(): React.ReactElement {
   useT();
-  const { signOut, token } = useSignedIn();
+  const { signOut, token, user } = useSignedIn();
   const { errore: mostraErrore } = useAvvisi();
   const [sessioni, setSessioni] = useState<SessionView[]>([]);
   const [confermaUscita, setConfermaUscita] = useState(false);
@@ -69,6 +70,8 @@ export function Dispositivi(): React.ReactElement {
     }
 
     await api.revokeSession(token, sessione.id);
+    // La sua foglia esce subito da ogni chat, non alla prossima lettura.
+    void allineaOvunque(token, { id: user.id, username: user.username }).catch(() => 0);
     await carica();
   };
 
