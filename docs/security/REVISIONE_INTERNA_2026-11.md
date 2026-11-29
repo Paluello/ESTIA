@@ -50,7 +50,6 @@ Sono noti e hanno un responsabile. Qui sono descritti solo a grandi linee: il de
 
 - **Approvazione dei dispositivi.** Ci sono percorsi in cui un dispositivo nuovo risulta approvato senza esserlo. C'è una correzione pronta. Una parte tocca il comportamento dopo il logout, e quella è una scelta di prodotto ancora da fare.
 - **Provenienza dei messaggi nell'archivio delle conversazioni.** Il precondizionale di ADR 0043, «provenienza autenticata», non è ancora soddisfatto.
-- **Federazione verso istanze sconosciute.** `chiavi-di-firma` risponde ancora a chi non è collegata: serve alle Case dei membri di un gruppo per validarsi a vicenda, e restringerlo è una scelta ancora da fare.
 - **Minori.** Qualche campo non limitato in lunghezza.
 
 ## Che cosa è risultato a posto
@@ -67,3 +66,5 @@ Sono stati controllati senza trovare niente:
 - CSP stretta e nessun punto di iniezione HTML nel client;
 - workflow senza `pull_request_target`;
 - Dockerfile e Compose con utente non root, filesystem in sola lettura e nessuna capability.
+
+E una scelta presa: `chiavi-di-firma` risponde anche alle Case non collegate. È la chiave pubblica di firma dei dispositivi, un dato pubblico che serve alle Case dei membri di un gruppo per validarsi a vicenda. Il proprietario ha deciso il 2026-11-29 di lasciarlo così.

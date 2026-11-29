@@ -908,8 +908,9 @@ export class FederationService implements AlpnService {
     //
     // Dal 2026-11-28 `chiavi` non risponde più a chiunque (sopra), e la ragione
     // scritta qui vale a metà: resta aperto perché la casa di un membro di un
-    // gruppo deve validare le foglie delle altre case, anche non collegate.
-    // Restringerlo è una scelta del proprietario, ancora da fare.
+    // gruppo deve validare le foglie delle altre case, anche non collegate, ed
+    // è un dato pubblico: il proprietario ha deciso il 2026-11-29 di lasciarlo
+    // aperto.
     if (request.tipo === "chiavi-di-firma") {
       return this.#serveChiaviDiFirma(remoteKey, request);
     }
