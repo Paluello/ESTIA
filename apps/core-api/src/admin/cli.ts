@@ -38,7 +38,7 @@ interface Errore {
 class ErroreCli extends Error {}
 
 async function chiama<T>(
-  metodo: "GET" | "POST",
+  metodo: "GET" | "POST" | "PUT" | "DELETE",
   percorso: string,
   corpo?: unknown,
   token?: string,
@@ -339,23 +339,52 @@ async function invito(usi: string | undefined, ore: string | undefined): Promise
   const token = await accedi();
   const maxUses = numero(usi, 1);
   const expiresInHours = numero(ore, 24 * 7);
-  const creato = await chiama<{ code: string; qr?: string }>(
-    "POST",
-    "/api/v1/admin/invites",
-    { label: "Dal terminale", maxUses, expiresInHours },
-    token,
-  );
+  const crea = (): Promise<{ invite: { id: string }; qr?: string }> =>
+    chiama(
+      "POST",
+      "/api/v1/admin/invites",
+      { label: "Dal terminale", maxUses, expiresInHours },
+      token,
+    );
+  const ritira = (id: string): Promise<void> =>
+    chiama("DELETE", `/api/v1/admin/invites/${id}`, undefined, token);
+
+  let creato = await crea();
 
   if (creato.qr === undefined) {
-    process.stdout.write(
-      [
-        "",
-        "L'invito c'è, ma la rete della Casa non è ancora accesa: senza, l'app",
-        "non saprebbe a chi bussare. Aspetta un minuto e riprova.",
-        "",
-      ].join("\n"),
-    );
-    return;
+    // Senza la rete della Casa l'app non ha a chi bussare, e la rete parte
+    // spenta (ADR 0018): la si accende qui, come dal pannello, chiedendolo.
+    // L'invito senza QR si ritira, per non lasciarne in giro uno inutile.
+    await ritira(creato.invite.id);
+
+    const risposta = (
+      await chiedi("\nLa rete della Casa è spenta, e senza l'app non la trova. La accendo? [S/n] ")
+    ).trim();
+
+    if (/^n/i.test(risposta)) {
+      process.stdout.write("Va bene. Senza rete l'invito con il QR non si può fare.\n");
+      return;
+    }
+
+    await chiama("PUT", "/api/v1/admin/network/settings", { mode: "internet" }, token);
+    process.stdout.write("Accendo la rete…\n");
+
+    for (let tentativo = 0; tentativo < 10; tentativo++) {
+      creato = await crea();
+
+      if (creato.qr !== undefined) {
+        break;
+      }
+
+      await ritira(creato.invite.id);
+      await new Promise((risolvi) => setTimeout(risolvi, 3000));
+    }
+
+    if (creato.qr === undefined) {
+      throw new ErroreCli(
+        "La rete non si è accesa entro mezzo minuto. Guarda i log del container (estia logs) e riprova.",
+      );
+    }
   }
 
   process.stdout.write(
