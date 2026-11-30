@@ -153,6 +153,8 @@ internal fun SchermataConversazione(
     var apertura by remember { mutableStateOf<Apertura?>(null) }
     var senzaCronologia by remember { mutableStateOf(false) }
     var estranei by remember { mutableStateOf<List<String>>(emptyList()) }
+    // Gli id di chi va fatto rientrare: l'account gli è stato riaperto (ADR 0054 §4).
+    var daRiaccogliere by remember { mutableStateOf<List<String>>(emptyList()) }
     // Questo dispositivo aspetta ancora il sì: non crea e non rientra.
     var aspettaIlSi by remember { mutableStateOf(false) }
     var lettaFinoA by remember { mutableStateOf(conversazione.lettaFinoA) }
@@ -312,7 +314,8 @@ internal fun SchermataConversazione(
     }
 
     // Il riquadro che spiega perché non si scrive sta in fondo, prima delle righe.
-    val primaDelleRighe = if (blocco != null) 1 else 0
+    val riaccogliere = conversazione.membri.filter { it.id in daRiaccogliere }
+    val primaDelleRighe = (if (blocco != null) 1 else 0) + riaccogliere.size
 
     fun inFondo(): Boolean = elenco.firstVisibleItemIndex == 0 && elenco.firstVisibleItemScrollOffset < 48
 
@@ -332,6 +335,7 @@ internal fun SchermataConversazione(
         apertura = a.apertura
         senzaCronologia = a.senzaCronologia
         estranei = a.estranei
+        daRiaccogliere = a.daRiaccogliere
         lettaFinoA = piuAvanti(lettaFinoA, a.lettaFinoA)
         if (!sfogliato) prima = a.prima
         val eraInFondo = inFondo()
@@ -618,6 +622,24 @@ internal fun SchermataConversazione(
                 blocco?.let { (titolo, spiegazione) ->
                     item(key = "blocco") { Riquadro(titolo, spiegazione) }
                 }
+                items(riaccogliere, key = { "riaccogli:" + it.id }) { persona ->
+                    val chi = mapOf("nome" to persona.nome)
+                    Riquadro(persona.nome, Frasi.t("messaggi.riaccogli.avviso", chi)) {
+                        TextButton(onClick = {
+                            ambito.launch {
+                                try {
+                                    casa.sessioniPronte().faiEntrare(conversazione.id, persona.id)
+                                    daRiaccogliere = daRiaccogliere - persona.id
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    errore = Frasi.t("gruppi.entra.errore", chi)
+                                }
+                                richieste.trySend(Unit)
+                            }
+                        }) { Text(Frasi.t("messaggi.riaccogli.fai_rientrare")) }
+                    }
+                }
                 items(righe, key = { it.chiave }, contentType = { it::class }) { riga ->
                     when (riga) {
                         is RigaGiorno -> SeparatoreGiorno(riga.giorno, orologio)
@@ -772,7 +794,7 @@ internal fun SchermataConversazione(
 }
 
 @Composable
-private fun Riquadro(titolo: String, testo: String) {
+private fun Riquadro(titolo: String, testo: String?, azione: (@Composable () -> Unit)? = null) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = RoundedCornerShape(16.dp),
@@ -780,7 +802,10 @@ private fun Riquadro(titolo: String, testo: String) {
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(titolo, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text(testo, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (testo != null) {
+                Text(testo, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            azione?.invoke()
         }
     }
 }

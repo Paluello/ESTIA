@@ -41,6 +41,10 @@ Il codice si propone dopo il primo ingresso e si può rimandare (scelta 3). Il p
 
 Chi non ha dispositivi né codice bussa con la password, e chi amministra vede la richiesta nel pannello (Inviti → «Accessi da riaprire»). Riaprire l'account toglie **tutti** i dispositivi di prima e chiude tutte le sessioni. Il nuovo dispositivo entra con una chiave nuova, e le chat ripartono da capo (scelta 4). Chi scrive a quella persona vede il numero di sicurezza cambiare (ADR 0050).
 
+**I contatti riaccolgono.** Nelle conversazioni in cui la persona c'era già prima della riapertura, il dispositivo nuovo non rientra da sé. La sua Casa ricorda la riapertura (tabella `riaperture`) e non gli dà il punto di rientro di quelle chat, quindi il dispositivo resta in attesa di un invito. Gli altri vedono «X ha un dispositivo nuovo e non legge più questa chat» con il pulsante «Fai rientrare». Il client lo capisce da sé: X ha nell'albero solo foglie che il suo registro non riconosce più, e nel registro chiavi che nell'albero non ci sono. Chi preme il pulsante fa entrare la chiave nuova con un invito, e quella vecchia esce nello stesso commit. Senza questo, il dispositivo nuovo rientrava dal punto di rientro, e il primo contatto che applicava il commit gli riavvolgeva anche la cronologia. Così chi convince l'amministratore a riaprire un account non legge niente finché un contatto non lo fa rientrare.
+
+Questo vale contro chi inganna l'amministratore, non contro un amministratore che mente: la Casa custodisce il registro, e chi la controlla può aggiungere una chiave senza passare dalla riapertura. Contro di lui resta il numero di sicurezza.
+
 ### 5. Il primo dispositivo
 
 Un account che non ha mai avuto un dispositivo approvato, per esempio uno creato dal pannello e mai usato, entra con la sola password. È la regola del primo dispositivo di ADR 0040: non c'è niente da proteggere, e nessuno a cui chiedere.
@@ -61,11 +65,10 @@ La Casa si riconosce dalla sua chiave, che è troppo lunga da scrivere. C'è un 
 
 ## Quello che resta da fare
 
-- **«I contatti riaccolgono»** dopo una riapertura (scelta 4). Oggi il dispositivo riaperto rientra da sé dal punto di rientro, come il primo dispositivo, e la protezione è il numero di sicurezza che cambia. Per far decidere ai contatti servono un blocco sul punto di rientro per quel dispositivo e una richiesta «fallo rientrare» in ogni chat: è un lavoro a parte.
 - **La sveglia** (ADR 0048). Senza push, il dispositivo vecchio si accorge del nuovo rileggendo ogni quindici secondi mentre l'app è aperta.
 - **La Casa trovata sul wifi di casa**, senza QR: ADR 0003 lo permette, e non è costruito.
 - **Il QR della Casa nel pannello web.**
 
 ## Come si verifica
 
-`apps/core-api/src/dispositivi/accessi.test.ts` copre questi casi: il primo dispositivo con la sola password, la password sbagliata, l'attesa che non apre niente finché non arriva il numero giusto, la chiave di firma preapprovata, il numero sbagliato che chiude, il dispositivo in attesa che non conferma, il codice di recupero con firma giusta e sbagliata, la riapertura da parte di chi amministra. `apps/nucleo/src/recupero.rs` prova il codice e la firma.
+`apps/core-api/src/dispositivi/accessi.test.ts` copre questi casi: il primo dispositivo con la sola password, la password sbagliata, l'attesa che non apre niente finché non arriva il numero giusto, la chiave di firma preapprovata, il numero sbagliato che chiude, il dispositivo in attesa che non conferma, il codice di recupero con firma giusta e sbagliata, la riapertura da parte di chi amministra. `apps/nucleo/src/recupero.rs` prova il codice e la firma. Il riaccogliere lo provano `accessi.test.ts` (il punto di rientro che sparisce), `conversazione.test.ts` nel web e `sessione/prove.rs` nel nucleo (il dispositivo nuovo che aspetta, il contatto che lo fa rientrare, e chi ha ancora un dispositivo che non va riaccolto).

@@ -48,6 +48,11 @@ export const CASA = "casa-di-prova";
 export interface IstanzaFinta {
   /** Registra una chiave di firma come riconosciuta per quel membro. */
   ammetti: (username: string, chiaveDiFirma: Uint8Array, casa?: string) => void;
+  /**
+   * Chi amministra riapre l'account (ADR 0054 §4): le chiavi di prima escono
+   * dal registro, e a quella persona il punto di rientro non si dà più.
+   */
+  riapri: (username: string, casa?: string) => void;
   /** Ciò che è stato depositato, per guardarlo dai test. */
   depositati: () => readonly BustaDepositata[];
   chiamate: { salvaMazzo: number; depositaArchivio: number };
@@ -88,6 +93,7 @@ export function istanzaFinta(): IstanzaFinta {
   const chiamate = { depositaArchivio: 0, salvaMazzo: 0 };
   const indirizzi = new Map<string, string>();
   const falsi = new Map<string, { mittente?: string; createdAt?: string }>();
+  const riaperti = new Set<string>();
   let seq = 0;
 
   /** `username@casa` di chi ha quell'id: è ciò che la rotta vera mette in `mittente`. */
@@ -103,6 +109,11 @@ export function istanzaFinta(): IstanzaFinta {
     ammetti(username, chiaveDiFirma, casa = CASA) {
       const chi = scriviIdentita({ casa, username });
       chiavi.set(chi, [...(chiavi.get(chi) ?? []), chiaveDiFirma]);
+    },
+    riapri(username, casa = CASA) {
+      const chi = scriviIdentita({ casa, username });
+      chiavi.delete(chi);
+      riaperti.add(chi);
     },
     abita(id, membro) {
       indirizzi.set(id, scriviIdentita(membro));
@@ -139,7 +150,10 @@ export function istanzaFinta(): IstanzaFinta {
             })),
         }),
 
-      puntoDiRientro: (conversazioneId) => Promise.resolve(rientri.get(conversazioneId)),
+      puntoDiRientro: (conversazioneId) =>
+        Promise.resolve(
+          riaperti.has(indirizzoDi(idDiChiLegge)) ? undefined : rientri.get(conversazioneId),
+        ),
 
       // Un registro per casa, come quello vero: il nome da solo non è una
       // chiave di ricerca, e cercarlo sarebbe trovare l'omonimo dell'altra casa.

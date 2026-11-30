@@ -1176,4 +1176,17 @@ export const migrations: readonly Migration[] = [
        ) STRICT`,
     ],
   },
+  {
+    version: 40,
+    name: "riaperture",
+    statements: [
+      // Quando chi amministra ha riaperto l'account (ADR 0054 §4). Nelle
+      // conversazioni in cui la persona era già prima, il dispositivo nuovo
+      // non rientra da sé dal punto di rientro: lo fanno rientrare i contatti.
+      `CREATE TABLE riaperture (
+         user_id TEXT PRIMARY KEY NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+         riaperto_il TEXT NOT NULL
+       ) STRICT`,
+    ],
+  },
 ];

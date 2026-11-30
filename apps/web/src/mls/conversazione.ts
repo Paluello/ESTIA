@@ -328,6 +328,51 @@ export async function allineaMieiDispositivi(
   return ingressi.length === 0 ? attuale : aggiungiFoglie(ctx, attuale, io.membro, ingressi);
 }
 
+/**
+ * Chi, fra le altre persone della conversazione, **va fatto rientrare** da un
+ * contatto.
+ *
+ * È chi ha nell'albero solo foglie che il suo registro non riconosce più, e
+ * nel registro chiavi che nell'albero non ci sono: il caso di chi amministra
+ * che riapre un account (ADR 0054 §4). Tutti i dispositivi di prima sono
+ * usciti, e il nuovo non rientra da sé, perché la sua Casa non gli dà il punto
+ * di rientro. Nessun suo dispositivo può farlo entrare, quindi lo decide un
+ * contatto: con un invito, come la prima volta.
+ *
+ * Chi ha ancora un dispositivo nel gruppo non è qui: il nuovo lo fa entrare
+ * quello ([`allineaMieiDispositivi`](#allineaMieiDispositivi)). Una Casa che
+ * non risponde non fa comparire nessuno.
+ */
+export async function daRiaccogliere(
+  ctx: Contesto,
+  sessione: Sessione,
+  altri: readonly Membro[],
+): Promise<Membro[]> {
+  if (sessione.tolto === true) {
+    return [];
+  }
+
+  const fuori: Membro[] = [];
+  for (const membro of altri) {
+    const nellAlbero = foglieDi(sessione.stato, membro);
+    if (nellAlbero.length === 0) {
+      continue;
+    }
+    const registro = await ctx.istanza.chiaviDiFirmaDi(membro).catch(() => undefined);
+    if (registro === undefined || registro.length === 0) {
+      continue;
+    }
+    const nelRegistro = (k: Uint8Array): boolean => registro.some((r) => stessiByte(r, k));
+    const viva = nellAlbero.some((f) => nelRegistro(f.chiaveDiFirma));
+    const nuove = registro.some((r) => !nellAlbero.some((f) => stessiByte(f.chiaveDiFirma, r)));
+    if (!viva && nuove) {
+      fuori.push(membro);
+    }
+  }
+
+  return fuori;
+}
+
 const stessiByte = (a: Uint8Array, b: Uint8Array): boolean =>
   a.length === b.length && a.every((byte, i) => byte === b[i]);
 

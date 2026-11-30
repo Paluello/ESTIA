@@ -1761,3 +1761,34 @@ async fn lo_stesso_telefono_in_un_altra_casa_riparte_e_al_ritorno_ritrova_la_sua
         .unwrap();
     assert!(anna.dispositivo().conosce(&conv));
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn chi_e_stato_riaperto_non_rientra_da_se_e_lo_fa_rientrare_un_contatto() {
+    let (istanza, anna, bruno, conv) = in_due().await;
+    bruno.scrive(&conv, "prima della riapertura").await;
+
+    // Chi amministra riapre l'account di Bruno: entra un telefono nuovo.
+    istanza.riapri("bruno");
+    let nuovo = telefono(&istanza, "bruno").await;
+    assert!(nuovo.motore.io().approvato);
+    assert_eq!(nuovo.aggiorna(&conv).await.apertura, Apertura::InAttesa);
+
+    // Anna vede che c'è da decidere, e decide lei.
+    let visto = anna.aggiorna(&conv).await;
+    assert_eq!(visto.da_riaccogliere, [id_di("bruno")]);
+    anna.motore
+        .fai_entrare(conv.clone(), id_di("bruno"))
+        .await
+        .unwrap();
+    assert_eq!(anna.membri_nell_albero(&conv), ["anna", "bruno"]);
+
+    assert_eq!(nuovo.aggiorna(&conv).await.apertura, Apertura::Pronta);
+    anna.scrive(&conv, "bentornato").await;
+    assert_eq!(nuovo.legge(&conv).await.last().unwrap().1, "bentornato");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn chi_ha_ancora_un_dispositivo_nel_gruppo_non_va_riaccolto() {
+    let (_istanza, anna, _bruno, conv) = in_due().await;
+    assert!(anna.aggiorna(&conv).await.da_riaccogliere.is_empty());
+}

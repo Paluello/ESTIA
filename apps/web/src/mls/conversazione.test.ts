@@ -10,9 +10,17 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { CASA, depositoFinto, istanzaFinta, portachiaviFinto } from "./finte.js";
-import { annuncia, apriConversazione, leggi, manda, type Invito } from "./conversazione.js";
+import {
+  annuncia,
+  apriConversazione,
+  daRiaccogliere,
+  faiEntrare,
+  leggi,
+  manda,
+  type Invito,
+} from "./conversazione.js";
 import { foglie } from "./gruppo.js";
-import { ChiaveDiUnAltro, type Contesto } from "./sessione.js";
+import { ChiaveDiUnAltro, riprendi, type Contesto } from "./sessione.js";
 import type { KeyPackage } from "ts-mls";
 
 const ID_ANNA = "u-anna";
@@ -323,5 +331,64 @@ describe("un gruppo congelato (ADR 0042 §3, «Il trasloco»)", () => {
     expect(
       await apriConversazione(senzaChiOrdina(bruno), { ...ALTROVE, congelata: true }, nessunInvito),
     ).toEqual({ kind: "in-attesa" });
+  });
+});
+
+describe("riaccogliere chi è stato riaperto (ADR 0054 §4)", () => {
+  it("il dispositivo nuovo non rientra da sé: lo fa rientrare un contatto, e allora legge", async () => {
+    const istanza = istanzaFinta();
+    const chiaviAnna = await portachiaviFinto("anna");
+    const vecchioBruno = await portachiaviFinto("bruno");
+    istanza.ammetti("anna", chiaviAnna.chiaveDiFirma);
+    istanza.ammetti("bruno", vecchioBruno.chiaveDiFirma);
+    const pacchetto = await vecchioBruno.pubblica();
+    const bruno = { casa: CASA, username: "bruno" };
+    const anna: Contesto = {
+      deposito: depositoFinto(),
+      io: chiaviAnna,
+      istanza: istanza.per(ID_ANNA),
+    };
+    const prima: Contesto = {
+      deposito: depositoFinto(),
+      io: vecchioBruno,
+      istanza: istanza.per(ID_BRUNO),
+    };
+    await apriConversazione(anna, QUI, () =>
+      Promise.resolve({ idDiChiEntra: ID_BRUNO, keyPackage: pacchetto, membro: bruno }),
+    );
+    expect((await apriConversazione(prima, ALTROVE, nessunInvito)).kind).toBe("pronta");
+
+    // Chi amministra riapre l'account di Bruno: entra un telefono nuovo.
+    istanza.riapri("bruno");
+    const nuovoBruno = await portachiaviFinto("bruno");
+    istanza.ammetti("bruno", nuovoBruno.chiaveDiFirma);
+    const telefono: Contesto = {
+      deposito: depositoFinto(),
+      io: nuovoBruno,
+      istanza: istanza.per(ID_BRUNO),
+    };
+
+    // Il telefono nuovo aspetta, e Anna vede che c'è da decidere.
+    expect(await apriConversazione(telefono, ALTROVE, nessunInvito)).toEqual({
+      kind: "in-attesa",
+    });
+    const sessione = (await riprendi(anna, "conv-1"))!;
+    expect(await daRiaccogliere(anna, sessione, [bruno])).toEqual([bruno]);
+
+    // Anna lo fa rientrare: la foglia vecchia esce nello stesso commit.
+    const dopo = await faiEntrare(anna, sessione, { id: ID_BRUNO, membro: bruno }, [
+      await nuovoBruno.pubblica(),
+    ]);
+    expect(await daRiaccogliere(anna, dopo, [bruno])).toEqual([]);
+    expect((await apriConversazione(telefono, ALTROVE, nessunInvito)).kind).toBe("pronta");
+  });
+
+  it("chi ha ancora un dispositivo nel gruppo non va riaccolto: il nuovo lo fa entrare quello", async () => {
+    const { anna, bruno, invitaBruno } = await dueCase();
+    await apriConversazione(anna, QUI, invitaBruno);
+    await apriConversazione(bruno, ALTROVE, nessunInvito);
+
+    const sessione = (await riprendi(anna, "conv-1"))!;
+    expect(await daRiaccogliere(anna, sessione, [{ casa: CASA, username: "bruno" }])).toEqual([]);
   });
 });

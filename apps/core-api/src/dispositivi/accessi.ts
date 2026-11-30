@@ -174,6 +174,16 @@ export class SqliteAccessiRepository {
       .run(adesso, userId);
   }
 
+  /** Ricorda la riapertura: è da lì che il punto di rientro si chiude. */
+  public segnaRiapertura(userId: string, adesso: string): void {
+    this.db
+      .prepare(
+        `INSERT INTO riaperture (user_id, riaperto_il) VALUES (?, ?)
+         ON CONFLICT (user_id) DO UPDATE SET riaperto_il = excluded.riaperto_il`,
+      )
+      .run(userId, adesso);
+  }
+
   public chiaveDiRecupero(userId: string): { chiave: string; creata_il: string } | undefined {
     return this.db
       .prepare(`SELECT chiave, creata_il FROM chiavi_di_recupero WHERE user_id = ?`)
@@ -373,8 +383,9 @@ export class AccessiConPassword {
   /**
    * Chi amministra riapre l'account a chi non ha più niente: tutti i
    * dispositivi di prima escono, sessioni comprese, e il nuovo entra con una
-   * chiave nuova. Non apre le chat di prima: chi ci scrive vede la chiave
-   * cambiare (ADR 0050).
+   * chiave nuova. Non apre le chat di prima: nelle conversazioni in cui
+   * c'era già, il nuovo dispositivo aspetta che un contatto lo faccia
+   * rientrare, e chi ci scrive vede la chiave cambiare (ADR 0050).
    */
   public riapri(id: string): void {
     const adesso = this.#now().toISOString();
@@ -385,6 +396,7 @@ export class AccessiConPassword {
 
     this.#transaction(() => {
       this.#repo.revocaTutteLeChiavi(riga.user_id, adesso);
+      this.#repo.segnaRiapertura(riga.user_id, adesso);
       this.#identity.revokeAllSessions(riga.user_id);
       this.#apri(riga.user_id, riga.chiave, riga.etichetta);
       this.#repo.chiudi(id, "approvato");
