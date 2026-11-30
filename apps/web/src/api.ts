@@ -18,6 +18,7 @@ import type {
   FeedSourcesResponse,
   LikeResponse,
   MediaView,
+  StatoSvegliaView,
   PersonView,
   PostView,
   TimelinePage,
@@ -225,6 +226,13 @@ export const api = {
 
     return payload as MediaView;
   },
+
+  /** La sveglia dei telefoni (ADR 0048): lo stato visto da questa sessione. */
+  statoSveglia: (token: string): Promise<StatoSvegliaView> =>
+    request("/api/v1/dispositivi/sveglia", { token }),
+
+  attivaSveglia: (token: string, attiva: boolean): Promise<StatoSvegliaView> =>
+    request("/api/v1/admin/sveglia", { body: { attiva }, method: "PUT", token }),
 
   /** La foto del profilo (ADR 0055): un'immagine appena caricata con `uploadMedia`. */
   setAvatar: (token: string, mediaId: string): Promise<{ avatarId: string }> =>

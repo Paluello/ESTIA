@@ -33,6 +33,12 @@ export interface AppConfig {
    */
   lingua: string;
   /**
+   * Dove sta `estia-sveglia`, il servizio che porta la sveglia ad APNs e FCM
+   * ([ADR 0048]). Assente, la Casa sveglia soltanto i telefoni con UnifiedPush,
+   * che non hanno bisogno di nessuno in mezzo. Solo `https:`.
+   */
+  svegliaUrl?: string;
+  /**
    * Lets the instance be configured even where its data will not survive an
    * update (ADR 0019). Off by default, and it is meant for one thing: looking
    * at ESTIA for ten minutes with `docker run` and throwing it away.
@@ -121,6 +127,7 @@ export interface ConfigEnvironment {
   ESTIA_ALLOW_EPHEMERAL_DATA?: string;
   ESTIA_GIT_SHA?: string;
   ESTIA_LINGUA?: string;
+  ESTIA_SVEGLIA_URL?: string;
 }
 
 const allowedLogLevels: ReadonlySet<AppLogLevel> = new Set([
@@ -432,5 +439,23 @@ export function loadConfig(environment: ConfigEnvironment): AppConfig {
     backup: Object.freeze(parseBackup(environment)),
     gitSha: parseGitSha(environment.ESTIA_GIT_SHA),
     lingua: parseLingua(environment.ESTIA_LINGUA),
+    ...parseSvegliaUrl(environment.ESTIA_SVEGLIA_URL),
   });
+}
+
+function parseSvegliaUrl(raw: string | undefined): { svegliaUrl?: string } {
+  const testo = raw?.trim() ?? "";
+  if (testo === "") {
+    return {};
+  }
+  let url: URL;
+  try {
+    url = new URL(testo);
+  } catch {
+    throw new ConfigurationError(`ESTIA_SVEGLIA_URL must be an https URL. It is «${testo}».`);
+  }
+  if (url.protocol !== "https:" || url.username !== "" || url.password !== "") {
+    throw new ConfigurationError(`ESTIA_SVEGLIA_URL must be an https URL. It is «${testo}».`);
+  }
+  return { svegliaUrl: url.toString().replace(/\/$/, "") };
 }

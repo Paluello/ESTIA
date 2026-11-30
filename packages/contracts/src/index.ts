@@ -4086,3 +4086,63 @@ export const removeCommunityRelaySchema = {
   required: ["url"],
   properties: { url: { type: "string", minLength: 1, maxLength: 512 } },
 } as const;
+
+/**
+ * La sveglia del telefono ([ADR 0048]): dove la Casa manda un «svegliati»
+ * vuoto quando arriva qualcosa. Una per dispositivo, legata alla sua sessione.
+ */
+export const TIPI_SVEGLIA = ["unifiedpush", "apns", "fcm"] as const;
+
+export type TipoSveglia = (typeof TIPI_SVEGLIA)[number];
+
+export interface SvegliaRequest {
+  tipo: TipoSveglia;
+  /** L'URL del distributore UnifiedPush, o il token di APNs / FCM. */
+  destinazione: string;
+}
+
+export const svegliaRequestSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["tipo", "destinazione"],
+  properties: {
+    tipo: { type: "string", enum: TIPI_SVEGLIA },
+    destinazione: { type: "string", minLength: 1, maxLength: 4096 },
+  },
+} as const;
+
+export interface StatoSvegliaView {
+  /** Se la Casa sveglia i telefoni: lo decide chi amministra, ed è spento all'inizio. */
+  attiva: boolean;
+  /** Se la Casa sa dov'è `estia-sveglia`: senza, APNs e FCM non partono. */
+  inoltro: boolean;
+  /** La sveglia di questo dispositivo, se ne ha una. */
+  mia?: { tipo: TipoSveglia };
+}
+
+export const statoSvegliaViewSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["attiva", "inoltro"],
+  properties: {
+    attiva: { type: "boolean" },
+    inoltro: { type: "boolean" },
+    mia: {
+      type: "object",
+      additionalProperties: false,
+      required: ["tipo"],
+      properties: { tipo: { type: "string", enum: TIPI_SVEGLIA } },
+    },
+  },
+} as const;
+
+export interface AttivaSvegliaRequest {
+  attiva: boolean;
+}
+
+export const attivaSvegliaRequestSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["attiva"],
+  properties: { attiva: { type: "boolean" } },
+} as const;

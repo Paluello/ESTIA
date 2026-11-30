@@ -43,3 +43,27 @@ I vincoli sono tre, e non si scelgono:
 - Un iPhone con l'app chiusa riceve un messaggio entro un minuto dall'invio, sul campo fra due Case.
 - Un Android con un distributore UnifiedPush riceve senza che il traffico passi da `estia-sveglia`.
 - Un test sul servizio verifica che il corpo inoltrato è vuoto e che non viene scritto niente su disco.
+
+## Com'è fatto (2026-11-30)
+
+**La Casa.**
+
+- `PUT /api/v1/dispositivi/sveglia { tipo, destinazione }` registra la sveglia del dispositivo che chiama, con una riga per sessione (tabella `sveglie`, migrazione 42). `DELETE` la toglie, `GET` dice se la Casa sveglia e se sa dov'è `estia-sveglia`.
+- Una sessione revocata o scaduta non si sveglia più, e la sua riga va via con la sessione.
+- Chi amministra accende e spegne con `PUT /api/v1/admin/sveglia { attiva }`, dal pannello (Stato). Il pannello dice che cosa vede chi sta in mezzo (§5). Spenta, la Casa rifiuta le registrazioni nuove e non manda niente.
+- Si sveglia chi fa parte di una conversazione quando una voce viene depositata qui o arriva un segnaposto da un'altra Casa. Chi ha scritto non si sveglia.
+- Ogni dispositivo riceve al più una sveglia al minuto, e quelle che arrivano nel frattempo partono insieme alla fine del minuto (§4).
+- La sveglia non porta mittente, conversazione né testo: è un corpo di un byte.
+
+**UnifiedPush.** L'URL del distributore lo sceglie la persona, quindi la Casa lo tratta come un indirizzo ostile ([`sveglia/indirizzo.ts`](../../apps/core-api/src/sveglia/indirizzo.ts)):
+
+- solo `https:` sulla 443, senza credenziali;
+- nessun nome di rete locale;
+- il nome si risolve a ogni chiamata, e ogni indirizzo deve essere pubblico (niente loopback, reti private, link-local, CGNAT, riservati);
+- la connessione usa l'indirizzo controllato;
+- nessun reindirizzamento, dieci secondi al più;
+- un 404 o un 410 tolgono la riga.
+
+**APNs e FCM** partono solo se la Casa ha `ESTIA_SVEGLIA_URL`. Il corpo è `{ tipo, token }` e nient'altro.
+
+**Prove**: `apps/core-api/src/sveglia/sveglia.test.ts`.
