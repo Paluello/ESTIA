@@ -158,6 +158,20 @@ suspend fun Casa.togliSeguace(id: String) = fai("DELETE", "/api/v1/profile/follo
 
 suspend fun Casa.mioProfilo(): ProfiloMio = chiedi(ProfiloMio.serializer(), "GET", "/api/v1/profile")
 
+/** La sveglia di questo telefono (ADR 0048). */
+suspend fun Casa.statoSveglia(): StatoSveglia = chiedi(StatoSveglia.serializer(), "GET", "/api/v1/dispositivi/sveglia")
+
+suspend fun Casa.registraSveglia(url: String) = fai(
+    "PUT",
+    "/api/v1/dispositivi/sveglia",
+    buildJsonObject {
+        put("tipo", "unifiedpush")
+        put("destinazione", url)
+    },
+)
+
+suspend fun Casa.togliSveglia() = fai("DELETE", "/api/v1/dispositivi/sveglia")
+
 /** La foto del profilo (ADR 0055): un'immagine appena caricata con `caricaImmagine`. */
 suspend fun Casa.mettiFoto(mediaId: String): String =
     chiedi(AvatarMesso.serializer(), "PUT", "/api/v1/profile/avatar", buildJsonObject { put("mediaId", mediaId) })

@@ -1637,5 +1637,12 @@
   "sveglia.spenta.nota": "Apps receive messages while they are open.",
   "sveglia.accesa": "On",
   "sveglia.accesa.nota": "For now they reach Android phones with UnifiedPush. iPhone needs estia-sveglia (ESTIA_SVEGLIA_URL).",
-  "sveglia.accesa.nota_inoltro": "They reach Android phones with UnifiedPush and, through estia-sveglia, the others."
+  "sveglia.accesa.nota_inoltro": "They reach Android phones with UnifiedPush and, through estia-sveglia, the others.",
+  "app_sveglia.titolo": "Notifications",
+  "app_sveglia.canale": "Messages",
+  "app_sveglia.nuovo": "You have a new message.",
+  "app_sveglia.serve_distributore": "Notifications without Google need a UnifiedPush distributor app, such as ntfy. Install it, then come back here.",
+  "app_sveglia.permesso": "Without the notification permission the phone can't tell you something arrived. You can grant it in Android settings.",
+  "app_sveglia.spenta_dalla_casa": "Your home has not turned on phone notifications yet. Whoever runs it can do so from the panel, under Status.",
+  "app_sveglia.non_disponibili": "Not available"
 }

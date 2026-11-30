@@ -102,6 +102,13 @@ data class Commenti(val comments: List<Commento>)
 @Serializable
 data class MediaCaricato(val id: String, val width: Int, val height: Int)
 
+/** Se la Casa sveglia i telefoni, e se questo ha la sua sveglia (ADR 0048). */
+@Serializable
+data class StatoSveglia(val attiva: Boolean = false, val inoltro: Boolean = false, val mia: SvegliaMia? = null)
+
+@Serializable
+data class SvegliaMia(val tipo: String)
+
 /** La risposta a `PUT /api/v1/profile/avatar` (ADR 0055). */
 @Serializable
 data class AvatarMesso(val avatarId: String)

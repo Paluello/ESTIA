@@ -65,6 +65,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
     // Solo per disegnare il QR d'invito: niente fotocamera, niente rete.
     implementation("com.google.zxing:core:3.5.3")
+    // La sveglia senza Google (ADR 0048): parla col distributore che la persona sceglie.
+    implementation("org.unifiedpush.android:connector:3.0.10")
+    implementation("androidx.core:core-ktx:1.16.0")
     // I legami di UniFFI chiamano il nucleo attraverso JNA.
     implementation("net.java.dev.jna:jna:5.17.0@aar")
 }

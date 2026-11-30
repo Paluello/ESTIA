@@ -230,6 +230,8 @@ fun Impostazioni(
                 valore = Frasi.t(if (inAlto == "cerca") "nav.cerca" else "nav.notifiche"),
             )
             Divisore()
+            org.estia.app.sveglia.RigaNotifiche(casa)
+            Divisore()
             RigaImpostazione(
                 Frasi.t("app_ui.diagnostica"),
                 Icons.Filled.Build,

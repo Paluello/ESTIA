@@ -1637,5 +1637,12 @@
   "sveglia.spenta.nota": "Le app ricevono i messaggi quando sono aperte.",
   "sveglia.accesa": "Accese",
   "sveglia.accesa.nota": "Per ora arrivano ai telefoni Android con UnifiedPush. Per iPhone serve estia-sveglia (ESTIA_SVEGLIA_URL).",
-  "sveglia.accesa.nota_inoltro": "Arrivano ai telefoni Android con UnifiedPush e, attraverso estia-sveglia, agli altri."
+  "sveglia.accesa.nota_inoltro": "Arrivano ai telefoni Android con UnifiedPush e, attraverso estia-sveglia, agli altri.",
+  "app_sveglia.titolo": "Notifiche",
+  "app_sveglia.canale": "Messaggi",
+  "app_sveglia.nuovo": "Hai un messaggio nuovo.",
+  "app_sveglia.serve_distributore": "Per le notifiche senza Google serve un'app distributrice UnifiedPush, per esempio ntfy. Installala, poi torna qui.",
+  "app_sveglia.permesso": "Senza il permesso per le notifiche il telefono non può dirti che è arrivato qualcosa. Puoi darlo dalle impostazioni di Android.",
+  "app_sveglia.spenta_dalla_casa": "La tua Casa non ha ancora acceso le notifiche sui telefoni. Chi la amministra può farlo dal pannello, in Stato.",
+  "app_sveglia.non_disponibili": "Non disponibili"
 }

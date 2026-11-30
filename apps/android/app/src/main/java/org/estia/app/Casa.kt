@@ -157,6 +157,22 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
     fun inPrimoPiano(attivo: Boolean) {
         _primoPiano.value = attivo
         if (attivo) ascolto.avvia() else ascolto.ferma()
+        if (attivo) inviaSveglia()
+    }
+
+    /**
+     * L'indirizzo che il distributore UnifiedPush ha dato mentre l'app era
+     * chiusa: la Casa lo riceve appena si può (ADR 0048).
+     */
+    fun inviaSveglia() {
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val url = org.estia.app.sveglia.Sveglia.daInviare(app) ?: return@launch
+            _fase.first { it == Fase.Dentro }
+            runCatching { registraSveglia(url) }
+                .onSuccess { org.estia.app.sveglia.Sveglia.inviato(app, url) }
+                .onFailure { if (it !is ErroreCasa) annota("sveglia", it) }
+        }
     }
 
     init {
