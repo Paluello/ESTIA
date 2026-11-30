@@ -132,6 +132,7 @@ cmd_info() {
 		if [ -n "$DETECTED_PORT" ]; then
 			PORT="$DETECTED_PORT"
 		fi
+		BIND_IP="$(docker inspect -f '{{range $p, $conf := .HostConfig.PortBindings}}{{range $conf}}{{.HostIp}}{{end}}{{end}}' "$NAME" 2>/dev/null || true)"
 
 		MOUNT_DATA="$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{if .Name}}{{.Name}}{{else}}{{.Source}}{{end}}{{end}}{{end}}' "$NAME" 2>/dev/null || true)"
 		if [ -n "$MOUNT_DATA" ]; then
@@ -144,25 +145,42 @@ cmd_info() {
 		fi
 	fi
 
+	# Un pannello legato a 127.0.0.1 (una VPS) non si apre dal nome .local:
+	# si dice come ci si arriva davvero, e che il terminale basta.
+	case "${BIND_IP:-}" in
+	127.0.0.1 | ::1)
+		WEB="solo da questa macchina (tunnel SSH: ssh -L ${PORT}:127.0.0.1:${PORT} …)"
+		;;
+	*)
+		WEB="${CBLUE}http://${HOSTNAME_LOCAL}.local:${PORT}${C0}"
+		;;
+	esac
+
 	printf '%b\n' "
 ${CCYAN}╔════════════════════════════════════════════════════════════════════╗
 ║  🏡 ESTIA — Bacheca e messaggi privati per la tua casa             ║
 ╚════════════════════════════════════════════════════════════════════╝${C0}
 
 📍 ${C1}ACCESSO ALL'ISTANZA${C0}
-   ${CCYAN}├──${C0} Web:            ${CBLUE}http://${HOSTNAME_LOCAL}.local:${PORT}${C0}
+   ${CCYAN}├──${C0} Pannello web:   ${WEB}
    ${CCYAN}├──${C0} Container:      ${NAME} (${STATUS})
    ${CCYAN}└──${C0} Porta:          ${PORT}
 
-💾 ${C1}DATI E BACKUP (sul NAS)${C0}
+💾 ${C1}DATI E BACKUP (su questa macchina)${C0}
    ${CCYAN}├──${C0} Volume dati:    ${DATA_MOUNT} → /data
    ${CCYAN}└──${C0} Backup:         ${BACKUP_MOUNT}
 
 🔐 ${C1}CRITTOGRAFIA & PRIVACY${C0}
    ${CCYAN}├──${C0} Backup cifrati: Age (X25519) — la chiave privata non tocca il server
-   ${CCYAN}└──${C0} Messaggi:       E2E cifrati (MLS RFC 9420) — nessun testo in chiaro sul NAS
+   ${CCYAN}└──${C0} Messaggi:       E2E cifrati (MLS RFC 9420) — nessun testo in chiaro sulla macchina
 
-🛠  ${C1}COMANDI UTILI${C0}
+👥 ${C1}AMMINISTRARE, ANCHE SENZA BROWSER${C0}
+   ${CCYAN}├──${C0} ${C1}estia configura${C0}             Prima configurazione: nome e amministratore
+   ${CCYAN}├──${C0} ${C1}estia invito${C0}                Crea un invito, con il QR da inquadrare
+   ${CCYAN}├──${C0} ${C1}estia richieste${C0}             Approva chi ha chiesto di entrare
+   ${CCYAN}└──${C0} ${C1}estia collega [chiave]${C0}      Collega questa Casa a un'altra
+
+🛠  ${C1}MANUTENZIONE${C0}
    ${CCYAN}├──${C0} ${C1}estia info${C0}                  Mostra questa panoramica
    ${CCYAN}├──${C0} ${C1}estia stato${C0}                 Dettagli tecnici e diagnostica Docker
    ${CCYAN}├──${C0} ${C1}estia ripristino-backup${C0}     Ripristina un backup cifrato
@@ -172,7 +190,6 @@ ${CCYAN}╔═══════════════════════
    ${CCYAN}├──${C0} ${C1}estia aggiorna${C0}              Aggiorna all'ultima versione
    ${CCYAN}└──${C0} ${C1}estia riavvia${C0}               Riavvia il container
 
-📖 ${CDIM}Il codice di configurazione e' in cima ai log: estia logs${C0}
 📖 ${CDIM}Documentazione e codice: https://github.com/Paluello/ESTIA${C0}
 "
 }
