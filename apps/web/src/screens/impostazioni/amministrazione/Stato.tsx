@@ -12,6 +12,7 @@ import { t, tc, tf, useT } from "../../../lingua.js";
 import { useSignedIn } from "../../../state.js";
 import { Alert, Badge, Button } from "../../../ui/index.js";
 import { Sezione } from "../Sezione.js";
+import { SvegliaDeiTelefoni } from "./Sveglia.js";
 import { quandoMedio as quando } from "../../../tempo.js";
 
 const A_RIPOSO: Readonly<Record<AdminDiagnostics["atRest"]["detected"], Chiave>> = {
@@ -320,6 +321,8 @@ export function Stato(): React.ReactElement {
       {/* Controlla il registry e scrive i comandi di questa installazione.
           Aggiornare resta un gesto sul Docker della macchina: l'istanza non ha
           il socket di Docker, e non deve averlo. */}
+      <SvegliaDeiTelefoni />
+
       <div className="card">
         <h2>{t("stato.aggiornamenti")}</h2>
         <p className="muted">

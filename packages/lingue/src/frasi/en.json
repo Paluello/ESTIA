@@ -242,6 +242,8 @@
   "errori.motivo_non_valido": "Write why, in at most {max} characters.",
   "errori.nessun_archivio": "This conversation has no archive yet.",
   "errori.nessun_punto_di_rientro": "This conversation has no point to re-enter from yet.",
+  "errori.sveglia_spenta": "This home has not turned on phone notifications yet: ask whoever runs it.",
+  "errori.sveglia_indirizzo_non_valido": "This notification address can't be used.",
   "errori.nessuna_richiesta": "There is no connection request from this instance.",
   "errori.network_probe_from_environment": "The network setting comes from ESTIA_NETWORK_PROBE: a change made here would only last until the next restart, so it cannot be changed here.",
   "errori.no_device_available": "This person has no device ready for messages yet: it will have one as soon as they open ESTIA.",
@@ -1625,5 +1627,15 @@
   "pannello_accessi.conferma": "Reopen {nome}'s account? Their previous devices are removed, and their chats start over.",
   "pannello_accessi.riaperto": "Account reopened.",
   "dispositivi_app.qr_casa": "Show the Home's QR code",
-  "dispositivi_app.qr_casa.testo": "Someone who already has an account scans it from a new phone, then enters username and password."
+  "dispositivi_app.qr_casa.testo": "Someone who already has an account scans it from a new phone, then enters username and password.",
+  "sveglia.titolo": "Phone notifications",
+  "sveglia.intro": "When a message arrives, the home can wake the app on the recipient's phone. The wake-up is empty: it only says «something is there», and the app reads on its own.",
+  "sveglia.vede.unifiedpush": "On Android with UnifiedPush the wake-up goes to the distributor the person chose, which sees which home wakes which phone, and when.",
+  "sveglia.vede.apple_google": "On iPhone, and on Android without UnifiedPush, it goes through Apple or Google via estia-sveglia: they see when, not who writes or what.",
+  "sveglia.vede.niente": "Nobody in between sees the text, the sender or the conversation.",
+  "sveglia.spenta": "Off",
+  "sveglia.spenta.nota": "Apps receive messages while they are open.",
+  "sveglia.accesa": "On",
+  "sveglia.accesa.nota": "For now they reach Android phones with UnifiedPush. iPhone needs estia-sveglia (ESTIA_SVEGLIA_URL).",
+  "sveglia.accesa.nota_inoltro": "They reach Android phones with UnifiedPush and, through estia-sveglia, the others."
 }

@@ -46,6 +46,8 @@ import { DispositiviService } from "./dispositivi/service.js";
 import { chiPuoScrivere, direttorioMessaggi, reteFraCase } from "./messaggi/direttorio.js";
 import { SqliteMessaggiRepository } from "./messaggi/repository.js";
 import { registerMessaggiRoutes } from "./messaggi/routes.js";
+import { registerSvegliaRoutes } from "./sveglia/routes.js";
+import { Svegliatore, type Consegna } from "./sveglia/service.js";
 import { MessaggiService } from "./messaggi/service.js";
 import { DomainError, errorBody } from "./errors.js";
 import {
@@ -118,6 +120,7 @@ declare module "fastify" {
     accessiConPassword: AccessiConPassword;
     battito: BattitoDelleIstanze;
     relayWatch: RelayWatch;
+    svegliatore: Svegliatore;
   }
 }
 
@@ -169,6 +172,8 @@ export interface BuildAppOptions {
    * (`federation/filo-finto.ts`).
    */
   createEndpoint?: (chiavi: { secretKey: Uint8Array; publicKey: string }) => InstanceEndpoint;
+  /** Al posto della chiamata vera al distributore o a `estia-sveglia`: per le prove. */
+  consegnaSveglia?: Consegna;
 }
 
 export async function buildApp(
@@ -748,6 +753,17 @@ export async function buildApp(
     ...(options.now === undefined ? {} : { now: () => (options.now?.() ?? new Date()).getTime() }),
   });
 
+  // La sveglia dei telefoni (ADR 0048): spenta finché chi amministra non l'accende.
+  const svegliatore = new Svegliatore({
+    database,
+    settings: settingsRepository,
+    svegliaUrl: config.svegliaUrl,
+    ...(options.now === undefined ? {} : { now: options.now }),
+    ...(options.consegnaSveglia === undefined ? {} : { consegna: options.consegnaSveglia }),
+  });
+  messaggiService.useSveglia((conversazione, tranne) => svegliatore.sveglia(conversazione, tranne));
+  app.decorate("svegliatore", svegliatore);
+
   app.decorate("messaggiService", messaggiService);
   app.decorate("dispositiviService", dispositiviService);
   app.decorate("accessiConPassword", accessiConPassword);
@@ -810,6 +826,7 @@ export async function buildApp(
     identity: identityService,
   });
   registerMessaggiRoutes(app, { identity: identityService, messaggi: messaggiService });
+  registerSvegliaRoutes(app, { identity: identityService, sveglia: svegliatore });
   registerAdminRoutes(app, {
     atRest: atRestReport,
     backups: () =>
@@ -867,6 +884,7 @@ export async function buildApp(
 
   app.addHook("onClose", async (instance) => {
     battito.stop();
+    svegliatore.chiudi();
     relayWatch.stop();
     backupSchedule.stop();
     await networkProbe.close();

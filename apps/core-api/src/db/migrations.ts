@@ -1199,4 +1199,21 @@ export const migrations: readonly Migration[] = [
       `ALTER TABLE users ADD COLUMN avatar_id TEXT REFERENCES media (id) ON DELETE SET NULL`,
     ],
   },
+  {
+    version: 42,
+    name: "sveglie",
+    statements: [
+      // Dove svegliare un dispositivo quando arriva qualcosa (ADR 0048). Una
+      // riga per sessione: il dispositivo revocato non si sveglia più, perché
+      // la sua sessione non vale più, e la riga va via con la sessione.
+      `CREATE TABLE sveglie (
+         session_id TEXT PRIMARY KEY NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+         user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+         tipo TEXT NOT NULL CHECK (tipo IN ('unifiedpush', 'apns', 'fcm')),
+         destinazione TEXT NOT NULL,
+         creata_il TEXT NOT NULL
+       ) STRICT`,
+      `CREATE INDEX sveglie_user ON sveglie (user_id)`,
+    ],
+  },
 ];

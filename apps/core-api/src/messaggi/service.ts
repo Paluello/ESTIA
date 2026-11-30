@@ -413,6 +413,8 @@ export class MessaggiService {
   private readonly users: UserRepository;
   private readonly now: () => string;
   private rete: ReteFraCase | undefined;
+  /** La sveglia dei telefoni (ADR 0048): chi deve sapere che è arrivato qualcosa. */
+  private sveglia: ((conversazioneId: string, tranne?: string) => void) | undefined;
   /** Quando si sono chiesti i segnaposto l'ultima volta, per casa e conversazione. Solo in memoria. */
   readonly #ultimeRichieste = new Map<string, number>();
   /** I Welcome depositati da ogni casa nella finestra: gli istanti, in memoria. */
@@ -1670,6 +1672,7 @@ export class MessaggiService {
     // non arriva la recupera la prossima richiesta (ADR 0042 §4.1).
     if (scritte > 0) {
       this.campanello.suona(conversazioneId);
+      this.sveglia?.(conversazioneId, callerId);
       void this.#spingi(
         conversazioneId,
         voci.map((v) => v.id),
@@ -1831,6 +1834,7 @@ export class MessaggiService {
     );
     if (inseriti) {
       this.campanello.suona(spinta.conversazioneId);
+      this.sveglia?.(spinta.conversazioneId);
     }
     return inseriti;
   }
@@ -2487,6 +2491,10 @@ export class MessaggiService {
   /** Si collega dopo, come il resto della rete. */
   useRete(rete: ReteFraCase): void {
     this.rete = rete;
+  }
+
+  useSveglia(sveglia: (conversazioneId: string, tranne?: string) => void): void {
+    this.sveglia = sveglia;
   }
 
   /**

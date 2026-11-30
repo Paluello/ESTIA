@@ -242,6 +242,8 @@
   "errori.motivo_non_valido": "Scrivi il motivo, in al massimo {max} caratteri.",
   "errori.nessun_archivio": "Questa conversazione non ha ancora un archivio.",
   "errori.nessun_punto_di_rientro": "Questa conversazione non ha ancora un punto da cui rientrare.",
+  "errori.sveglia_spenta": "Questa Casa non ha ancora acceso le notifiche sul telefono: chiedi a chi la amministra.",
+  "errori.sveglia_indirizzo_non_valido": "Questo indirizzo per le notifiche non si può usare.",
   "errori.nessuna_richiesta": "Non c'è nessuna richiesta di collegamento da questa istanza.",
   "errori.network_probe_from_environment": "La prova di rete è impostata da ESTIA_NETWORK_PROBE: cambiarla da qui durerebbe fino al prossimo riavvio, quindi non si cambia da qui.",
   "errori.no_device_available": "Questa persona non ha ancora un dispositivo pronto per i messaggi: succede appena apre ESTIA.",
@@ -1625,5 +1627,15 @@
   "pannello_accessi.conferma": "Riaprire l'account di {nome}? I suoi dispositivi di prima escono, e le sue chat ripartono da capo.",
   "pannello_accessi.riaperto": "Account riaperto.",
   "dispositivi_app.qr_casa": "Mostra il QR della Casa",
-  "dispositivi_app.qr_casa.testo": "Chi ha già un account lo inquadra da un telefono nuovo, poi scrive nome e password."
+  "dispositivi_app.qr_casa.testo": "Chi ha già un account lo inquadra da un telefono nuovo, poi scrive nome e password.",
+  "sveglia.titolo": "Notifiche sui telefoni",
+  "sveglia.intro": "Quando arriva un messaggio, la Casa può svegliare l'app sul telefono di chi lo riceve. La sveglia è vuota: dice solo «c'è qualcosa», e l'app va a leggere da sé.",
+  "sveglia.vede.unifiedpush": "Su Android con UnifiedPush la sveglia va al distributore scelto dalla persona, che vede quale Casa sveglia quale telefono e quando.",
+  "sveglia.vede.apple_google": "Su iPhone, e su Android senza UnifiedPush, passa da Apple o da Google attraverso estia-sveglia: vedono quando, non chi scrive né che cosa.",
+  "sveglia.vede.niente": "Nessuno in mezzo vede il testo, il mittente o la conversazione.",
+  "sveglia.spenta": "Spente",
+  "sveglia.spenta.nota": "Le app ricevono i messaggi quando sono aperte.",
+  "sveglia.accesa": "Accese",
+  "sveglia.accesa.nota": "Per ora arrivano ai telefoni Android con UnifiedPush. Per iPhone serve estia-sveglia (ESTIA_SVEGLIA_URL).",
+  "sveglia.accesa.nota_inoltro": "Arrivano ai telefoni Android con UnifiedPush e, attraverso estia-sveglia, agli altri."
 }
