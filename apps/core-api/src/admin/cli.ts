@@ -26,6 +26,9 @@ ESTIA — amministrare la Casa dal terminale
   invito [usi] [ore] Crea un invito e lo disegna come QR, da inquadrare con l'app.
                      Di default vale per 1 persona e 7 giorni.
   richieste          Mostra chi ha chiesto di entrare e ti fa approvare o rifiutare.
+  collega [chiave]   Senza chiave: mostra la chiave di questa Casa, le Case collegate
+                     e ti fa accettare chi ha chiesto di collegarsi. Con la chiave
+                     di un'altra Casa: le chiede di collegarsi.
 `;
 
 const BASE = `http://127.0.0.1:${process.env.ESTIA_PORT ?? "3000"}`;
@@ -446,6 +449,105 @@ async function richieste(): Promise<void> {
   }
 }
 
+interface CasaCollegata {
+  publicKey: string;
+  declaredName: string;
+  state: string;
+  lastSeenAt: string | null;
+}
+
+interface VistaRete {
+  instances: CasaCollegata[];
+  endpointId?: string;
+  networkOn: boolean;
+}
+
+const STATI: Record<string, string> = {
+  collegata: "collegata",
+  richiesta_inviata: "aspetta che l'altra Casa accetti",
+  richiesta_ricevuta: "ti ha chiesto di collegarsi",
+  bloccata: "bloccata",
+};
+
+/**
+ * Il collegamento fra Case (ADR 0020), come dalla sezione EstiaNet del
+ * pannello: è una decisione in due, quindi da qui o si chiede o si accetta.
+ */
+async function collega(chiave: string | undefined): Promise<void> {
+  const token = await accedi();
+  let vista = await chiama<VistaRete>("GET", "/api/v1/federation", undefined, token);
+
+  if (!vista.networkOn) {
+    const risposta = (
+      await chiedi(
+        "\nLa rete della Casa è spenta, e senza le Case non si parlano. La accendo? [S/n] ",
+      )
+    ).trim();
+
+    if (/^n/i.test(risposta)) {
+      process.stdout.write("Va bene. Senza rete non ci si collega.\n");
+      return;
+    }
+
+    await chiama("PUT", "/api/v1/admin/network/settings", { mode: "internet" }, token);
+    vista = await chiama<VistaRete>("GET", "/api/v1/federation", undefined, token);
+  }
+
+  if (chiave !== undefined) {
+    process.stdout.write("Chiedo il collegamento… può volerci qualche secondo.\n");
+    vista = await chiama<VistaRete>(
+      "POST",
+      "/api/v1/federation/connections",
+      { publicKey: chiave.trim() },
+      token,
+    );
+    const casa = vista.instances.find((voce) => voce.publicKey === chiave.trim());
+
+    process.stdout.write(
+      casa?.state === "collegata"
+        ? "Fatto: le due Case sono collegate.\n"
+        : "Richiesta mandata. Il collegamento parte quando dall'altra Casa dicono di sì.\n",
+    );
+    return;
+  }
+
+  process.stdout.write(
+    [
+      "",
+      "La chiave di questa Casa, da incollare nell'altra (pannello → EstiaNet →",
+      "«Collega un'altra casa», oppure estia collega <chiave> dall'altra parte):",
+      "",
+      `    ${vista.endpointId ?? "(non ancora pronta: riprova fra un minuto)"}`,
+      "",
+    ].join("\n"),
+  );
+
+  if (vista.instances.length === 0) {
+    process.stdout.write("\nNessuna Casa collegata, per ora.\n");
+    return;
+  }
+
+  for (const casa of vista.instances) {
+    const nome = casa.declaredName === "" ? "(senza nome)" : casa.declaredName;
+
+    process.stdout.write(`\n${nome}: ${STATI[casa.state] ?? casa.state}\n  ${casa.publicKey}\n`);
+
+    if (casa.state === "richiesta_ricevuta") {
+      const risposta = (await chiedi("  Accetti? [s = sì, invio = non ora] ")).trim();
+
+      if (/^s/i.test(risposta)) {
+        await chiama(
+          "POST",
+          "/api/v1/federation/connections/accept",
+          { publicKey: casa.publicKey },
+          token,
+        );
+        process.stdout.write("  Collegate: adesso le due Case si parlano.\n");
+      }
+    }
+  }
+}
+
 async function main(argomenti: string[]): Promise<void> {
   const [comando, ...resto] = argomenti;
 
@@ -456,6 +558,8 @@ async function main(argomenti: string[]): Promise<void> {
       return invito(resto[0], resto[1]);
     case "richieste":
       return richieste();
+    case "collega":
+      return collega(resto[0]);
     default:
       process.stdout.write(USAGE);
   }

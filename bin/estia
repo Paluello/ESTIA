@@ -96,6 +96,7 @@ ${CCYAN}╔═══════════════════════
    ${CCYAN}├──${C0} ${C1}estia configura${C0}             Prima configurazione, senza browser
    ${CCYAN}├──${C0} ${C1}estia invito [usi] [ore]${C0}    Crea un invito e lo mostra come QR
    ${CCYAN}├──${C0} ${C1}estia richieste${C0}             Approva chi ha chiesto di entrare
+   ${CCYAN}├──${C0} ${C1}estia collega [chiave]${C0}      Collega questa Casa a un'altra
    ${CCYAN}├──${C0} ${C1}estia ripristino-backup${C0}     Ripristina da un backup cifrato
    ${CCYAN}├──${C0} ${C1}estia backup${C0}                Backup immediato dell'istanza accesa
    ${CCYAN}├──${C0} ${C1}estia chiavi${C0}                Nuova coppia di chiavi age
@@ -603,6 +604,9 @@ case "$COMMAND" in
 		;;
 	richieste|requests)
 		cmd_admin richieste
+		;;
+	collega|connect)
+		cmd_admin collega "$@"
 		;;
 	logs|log)
 		cmd_logs "$@"
