@@ -71,7 +71,16 @@ check_docker() {
 		die "Docker non e' installato o non si trova nel PATH."
 	fi
 	if ! docker info >/dev/null 2>&1; then
-		die "Docker non risponde. Assicurati che il servizio sia attivo e il tuo utente appartenga al gruppo 'docker'."
+		# Appena installato, il gruppo docker vale solo dal prossimo accesso:
+		# come install.sh, per questa volta si passa da sudo invece di fermarsi.
+		if command -v sudo >/dev/null 2>&1 && id -nG "$(id -un)" 2>/dev/null | grep -qw docker; then
+			if sudo docker info >/dev/null 2>&1; then
+				docker() { sudo docker "$@"; }
+				say "${CDIM}Il gruppo docker vale dal prossimo accesso: per questa volta uso sudo.${C0}"
+				return 0
+			fi
+		fi
+		die "Docker non risponde. Assicurati che il servizio sia attivo e il tuo utente appartenga al gruppo 'docker' (vale dal prossimo accesso: esci e rientra)."
 	fi
 }
 
