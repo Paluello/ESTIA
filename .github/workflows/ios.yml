@@ -1,7 +1,10 @@
 name: ios
 
 # L'app iPhone in SwiftUI (apps/ios, ADR 0051), costruita per il simulatore
-# sopra il nucleo Rust. Senza firma: per un telefono vero serve l'account Apple.
+# sopra il nucleo Rust, e un .ipa senza firma per iPhone vero: su main va nella
+# release «iphone», e chi prova lo installa con Sideloadly o AltStore usando il
+# proprio Apple ID (anche gratuito: vale 7 giorni). Link fisso:
+#   https://github.com/Paluello/ESTIA/releases/download/iphone/estia-iphone.ipa
 
 on:
   push:
@@ -65,3 +68,72 @@ jobs:
           name: estia-ios-simulatore
           path: apps/ios/build/Build/Products/Debug-iphonesimulator/Estia.app
           retention-days: 7
+
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios, aarch64-apple-ios-sim
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/nucleo
+          key: ios-ipa
+
+      - name: Nucleo, legami e progetto Xcode
+        working-directory: apps/ios
+        run: ./scripts/prepara.sh
+
+      - name: Build per iPhone, senza firma
+        working-directory: apps/ios
+        run: |
+          set -euo pipefail
+          xcodebuild -project Estia.xcodeproj -scheme Estia -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | head -80; tail -20 build.log; exit 65; }
+          # Un .ipa è una cartella Payload con dentro l'app, compressa.
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Estia.app Payload/
+          zip -qry "$GITHUB_WORKSPACE/estia-iphone.ipa" Payload
+          ls -l "$GITHUB_WORKSPACE/estia-iphone.ipa"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: estia-iphone-ipa
+          path: estia-iphone.ipa
+          retention-days: 14
+
+      - name: Nella release «iphone»
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          data="$(date -u +%Y-%m-%d)"
+          link="https://github.com/${GITHUB_REPOSITORY}/releases/download/iphone/estia-iphone.ipa"
+          note="$(printf '%s\n' \
+            "L'app ESTIA per iPhone, costruita il ${data} da ${GITHUB_SHA::7}, **senza firma**. Il link resta sempre lo stesso: ${link}" \
+            "" \
+            "Non si installa toccando il file: Apple non lo permette senza un account sviluppatore a pagamento. Serve un computer (Mac o Windows) con **Sideloadly** (o AltStore): collega l'iPhone, trascina il file, inserisci il tuo Apple ID. Sideloadly lo firma a nome tuo e lo installa." \
+            "" \
+            "Con un Apple ID gratuito l'app smette di aprirsi dopo 7 giorni e va reinstallata allo stesso modo. Sull'iPhone serve la Modalità sviluppatore (Impostazioni → Privacy e sicurezza)." \
+            "" \
+            "Istruzioni complete: https://github.com/${GITHUB_REPOSITORY}#scarica-le-app")"
+          gh release view iphone >/dev/null 2>&1 || \
+            gh release create iphone --title "ESTIA per iPhone (da installare con Sideloadly)" --notes "$note" --target "$GITHUB_SHA" --latest=false
+          git tag -f iphone "$GITHUB_SHA"
+          git push -f origin refs/tags/iphone
+          gh release edit iphone --notes "$note" --latest=false
+          gh release upload iphone estia-iphone.ipa --clobber
