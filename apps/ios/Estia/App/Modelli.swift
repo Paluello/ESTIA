@@ -530,6 +530,14 @@ struct TrovatoRemoto: Decodable, Identifiable {
 struct RisultatiRicerca: Decodable {
     let locali: [MioProfilo]
     let remoti: [TrovatoRemoto]
+    /// Solo in Rete: quante Case collegate sono state chieste e quali non
+    /// hanno risposto, per dire perché non si trova nessuno.
+    let rete: EsitoRete?
+
+    struct EsitoRete: Decodable {
+        let collegate: Int
+        let senzaRisposta: [String]
+    }
 }
 
 struct IstanzeCollegate: Decodable {

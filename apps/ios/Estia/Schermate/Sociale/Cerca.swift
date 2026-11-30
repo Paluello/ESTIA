@@ -16,6 +16,8 @@ struct SchermataCerca: View {
     @State private var istanze: [IstanzeCollegate.Istanza] = []
     @State private var nota: String?
     @State private var lavoro: String?
+    @State private var suggeriti: RisultatiRicerca?
+    @State private var errore = false
 
     private static let minimo = 2
 
@@ -43,6 +45,12 @@ struct SchermataCerca: View {
                     primaDiCercare
                 } else if let risultati {
                     trovati(risultati)
+                } else if errore && !cercando {
+                    Section {
+                        Nota(testo: Frasi.t("cerca.errore"), guasto: true)
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    }
                 } else if cercando {
                     HStack {
                         Spacer()
@@ -72,21 +80,38 @@ struct SchermataCerca: View {
                     istanze = lette.instances
                 }
             }
+            // I suggeriti, prima di scrivere: in Casa i vicini, in Rete chi ha
+            // scelto di comparire nelle Case collegate.
+            .task(id: lente) {
+                suggeriti = nil
+                let percorso = Percorso.con("/api/v1/profiles/suggeriti", [("ambito", lente.ambito)])
+                if let letti = try? await casa.chiedi(RisultatiRicerca.self, "GET", percorso), !Task.isCancelled {
+                    suggeriti = letti
+                }
+            }
             // Si aspetta che smetta di scrivere, poi si chiede; una domanda
             // nuova cancella quella vecchia.
             .task(id: "\(lente.rawValue)|\(cercabile)") {
                 guard cercabile.count >= Self.minimo else {
                     risultati = nil
+                    errore = false
                     return
                 }
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled else { return }
                 cercando = true
                 nota = nil
+                errore = false
+                risultati = nil
                 defer { cercando = false }
                 let percorso = Percorso.con("/api/v1/profiles", [("q", cercabile), ("ambito", lente.ambito)])
-                if let trovati = try? await casa.chiedi(RisultatiRicerca.self, "GET", percorso), !Task.isCancelled {
-                    risultati = trovati
+                do {
+                    let trovati = try await casa.chiedi(RisultatiRicerca.self, "GET", percorso)
+                    if !Task.isCancelled { risultati = trovati }
+                } catch {
+                    // Prima l'errore spariva e restava una schermata vuota,
+                    // che sembrava «nessuno».
+                    if !Task.isCancelled { errore = true }
                 }
             }
     }
@@ -111,6 +136,21 @@ struct SchermataCerca: View {
                 .padding(.vertical, 24)
                 .listRowBackground(Color.clear)
             }
+            if let suggeriti, !suggeriti.locali.isEmpty {
+                Section {
+                    ForEach(suggeriti.locali, id: \.username) { p in
+                        RigaPersona(
+                            chi: RiferimentoPersona(username: p.username, instanceKey: nil),
+                            nome: p.displayName,
+                            sotto: p.bio.isEmpty ? "@\(p.username)" : "@\(p.username) · \(p.bio)",
+                            lavoro: $lavoro, nota: $nota
+                        )
+                    }
+                } header: {
+                    Text(Frasi.t("cerca.suggeriti.istanza")).font(Tema.corpo(.footnote, peso: .semibold))
+                }
+                .listRowBackground(Tema.superficie)
+            }
         } else {
             Section {
                 if istanze.isEmpty {
@@ -133,7 +173,45 @@ struct SchermataCerca: View {
                 }
             }
             .listRowBackground(Tema.superficie)
+            if !istanze.isEmpty, let suggeriti {
+                Section {
+                    if suggeriti.remoti.isEmpty {
+                        Text(perche(suggeriti.rete, ripiego: Frasi.t("cerca.suggeriti.vuoto")))
+                            .font(Tema.corpo(.subheadline))
+                            .foregroundStyle(Tema.testoTenue)
+                    } else {
+                        ForEach(suggeriti.remoti) { p in
+                            RigaPersona(
+                                chi: RiferimentoPersona(username: p.username, instanceKey: p.instanceKey),
+                                nome: p.displayName,
+                                sotto: "@\(p.username) · " + Frasi.t("cerca.trovato_tramite", [
+                                    "casa": p.tramite.isEmpty ? Frasi.t("cerca.senza_nome_minuscolo") : p.tramite,
+                                ]),
+                                lavoro: $lavoro, nota: $nota
+                            )
+                        }
+                    }
+                } header: {
+                    Text(Frasi.t("cerca.suggeriti.rete")).font(Tema.corpo(.footnote, peso: .semibold))
+                }
+                .listRowBackground(Tema.superficie)
+            }
         }
+    }
+
+    /// Perché la rete non ha dato nessuno: nessun collegamento, una Casa che
+    /// non ha risposto, o persone che non hanno scelto di comparire.
+    /// `ripiego` vale per una Casa più vecchia, che l'esito non lo manda.
+    private func perche(_ esito: RisultatiRicerca.EsitoRete?, ripiego: String) -> String {
+        guard let esito else { return ripiego }
+        if esito.collegate == 0 { return Frasi.t("cerca.nessuno.nessuna_collegata") }
+        if !esito.senzaRisposta.isEmpty {
+            let nomi = esito.senzaRisposta
+                .map { $0.isEmpty ? Frasi.t("cerca.senza_nome_minuscolo") : $0 }
+                .joined(separator: ", ")
+            return Frasi.t("cerca.nessuno.senza_risposta", ["case": nomi])
+        }
+        return Frasi.t("cerca.nessuno.invisibili")
     }
 
     @ViewBuilder
@@ -179,7 +257,7 @@ struct SchermataCerca: View {
                         .foregroundStyle(Tema.testo)
                     Text(lente == .istanza
                         ? Frasi.t("cerca.nessuno.istanza", ["rete": Frasi.t("cerca.nessuno.rete_lente")])
-                        : Frasi.t("cerca.nessuno.rete"))
+                        : perche(r.rete, ripiego: Frasi.t("cerca.nessuno.rete")))
                         .font(Tema.corpo(.subheadline))
                         .foregroundStyle(Tema.testoTenue)
                 }
