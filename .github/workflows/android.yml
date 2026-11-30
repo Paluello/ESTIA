@@ -127,7 +127,7 @@ jobs:
             "" \
             "Dal telefono: apri il link, scarica \`estia-android.apk\` e aprilo. La prima volta Android chiede di consentire l'installazione da questa fonte. Per aggiornare basta installare la nuova versione sopra la vecchia." \
             "" \
-            "Per iPhone non c'è un file da scaricare: vedi https://github.com/${GITHUB_REPOSITORY}#scarica-le-app")"
+            "Per iPhone c'è la release «iphone»: vedi https://github.com/${GITHUB_REPOSITORY}#scarica-le-app")"
           gh release view android >/dev/null 2>&1 || \
             gh release create android --title "ESTIA per Android" --notes "$note" --target "$GITHUB_SHA" --latest
           git tag -f android "$GITHUB_SHA"

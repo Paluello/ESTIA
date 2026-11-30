@@ -41,14 +41,14 @@ Se il repository sta su un disco esterno (exFAT), vale quello che dice [`apps/ap
 
 ## Su un iPhone vero
 
-Non c'è un file da scaricare: senza un account Apple Developer a pagamento (TestFlight, App Store) l'app si installa solo dal Mac.
+Il modo più semplice, anche senza Mac, è il file `estia-iphone.ipa` della release «iphone» installato con Sideloadly: lo spiega il [README](../../README.md#scarica-le-app). Chi ha il Mac con il repository può installarla da Xcode:
 
 1. `./scripts/prepara.sh` (come sopra), poi apri `Estia.xcodeproj` in Xcode.
 2. In Xcode → Settings → Accounts aggiungi il tuo Apple ID; nel target **Estia** → Signing & Capabilities scegli quel team.
 3. Collega l'iPhone (via cavo, o in Wi-Fi sulla stessa rete dopo il primo collegamento), sceglilo in alto come destinazione e premi Run.
 4. La prima volta, sull'iPhone: Impostazioni → Generali → VPN e gestione dispositivi → fidati dello sviluppatore; e attiva la Modalità sviluppatore se iOS la chiede.
 
-Con un Apple ID gratuito l'installazione vale 7 giorni: poi l'app non si apre più e va rifatto il passo 3. Chi prova l'app senza un Mac dovrà aspettare TestFlight.
+Con un Apple ID gratuito l'installazione vale 7 giorni: poi l'app non si apre più e va rifatto il passo 3.
 
 ## Regole
 
