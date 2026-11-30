@@ -60,7 +60,6 @@ import kotlinx.coroutines.launch
 import org.estia.app.Casa
 import org.estia.app.Frasi
 import org.estia.app.ProfiloMio
-import org.estia.app.caricaImmagine
 import org.estia.app.mettiFoto
 import org.estia.app.mioProfilo
 import org.estia.app.preparaAvatar
