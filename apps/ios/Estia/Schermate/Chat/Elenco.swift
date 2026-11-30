@@ -149,7 +149,7 @@ final class ElencoChat: ObservableObject {
         }) {
             return c
         }
-        guard let casa else { throw ErroreNucleo.NessunaCasa }
+        guard let casa else { throw ErroreNucleo.NessunaCasa(message: "nessuna casa") }
         let creata = try await casa.sessioniPronte().creaDiretta(con: persona)
         aggiungi(creata)
         return creata
