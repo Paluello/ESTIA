@@ -1,5 +1,7 @@
 import {
+  avatarRequestSchema,
   errorResponseSchema,
+  type AvatarRequest,
   mediaViewSchema,
   type ErrorResponse,
   type MediaView,
@@ -65,6 +67,49 @@ export function registerMediaRoutes(
       }
 
       return reply.status(201).send(await services.media.upload(request.caller!.user, body));
+    },
+  );
+
+  /**
+   * La foto del profilo (ADR 0055): un'immagine già caricata con la rotta qui
+   * sopra, che diventa la faccia di chi l'ha caricata. Si legge come ogni altra
+   * immagine, sotto la sessione.
+   */
+  app.put<{ Body: AvatarRequest; Reply: { avatarId: string } | ErrorResponse }>(
+    "/api/v1/profile/avatar",
+    {
+      preHandler: asMember,
+      config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
+      schema: {
+        body: avatarRequestSchema,
+        response: {
+          200: {
+            type: "object",
+            additionalProperties: false,
+            required: ["avatarId"],
+            properties: { avatarId: { type: "string" } },
+          },
+          404: errorResponseSchema,
+          409: errorResponseSchema,
+        },
+        tags: ["media", "profile"],
+      },
+    },
+    async (request) => ({
+      avatarId: await services.media.setAvatar(request.caller!.user, request.body.mediaId),
+    }),
+  );
+
+  app.delete(
+    "/api/v1/profile/avatar",
+    {
+      preHandler: asMember,
+      config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
+      schema: { tags: ["media", "profile"] },
+    },
+    async (request, reply) => {
+      await services.media.clearAvatar(request.caller!.user);
+      return reply.status(204).send();
     },
   );
 

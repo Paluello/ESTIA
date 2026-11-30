@@ -881,7 +881,7 @@ export class SqliteMessaggiRepository implements MessaggiRepository {
   getMembers(conversazioneId: string): AuthorView[] {
     const rows = this.db
       .prepare(
-        `SELECT cm.user_id, u.username, u.display_name
+        `SELECT cm.user_id, u.username, u.display_name, u.avatar_id
          FROM conversazione_membri cm
          LEFT JOIN users u ON u.id = cm.user_id
          WHERE cm.conversazione_id = ?
@@ -891,11 +891,13 @@ export class SqliteMessaggiRepository implements MessaggiRepository {
       user_id: string;
       username: string | null;
       display_name: string | null;
+      avatar_id: string | null;
     }>;
 
     return rows.map((r) => {
       if (r.username !== null && r.display_name !== null) {
         return {
+          ...(r.avatar_id === null ? {} : { avatarId: r.avatar_id }),
           id: r.user_id,
           username: r.username,
           displayName: r.display_name,

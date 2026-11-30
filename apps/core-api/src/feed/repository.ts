@@ -24,6 +24,7 @@ export interface PostWithContext extends PostRecord {
   sequence: number;
   authorUsername: string;
   authorDisplayName: string;
+  authorAvatarId?: string;
   likeCount: number;
   commentCount: number;
   likedByCaller: boolean;
@@ -44,6 +45,7 @@ export interface CommentRecord {
 export interface CommentWithAuthor extends CommentRecord {
   authorUsername: string;
   authorDisplayName: string;
+  authorAvatarId?: string;
   likeCount: number;
   likedByCaller: boolean;
 }
@@ -197,6 +199,7 @@ type PostRow = {
   hidden_at: string | null;
   username: string;
   display_name: string;
+  avatar_id: string | null;
   like_count: number;
   comment_count: number;
   liked: number;
@@ -214,6 +217,7 @@ type CommentRow = {
   hidden_at: string | null;
   username: string;
   display_name: string;
+  avatar_id: string | null;
   like_count: number;
   liked: number;
 };
@@ -221,7 +225,7 @@ type CommentRow = {
 const POST_SELECT = `
   SELECT p.id, p.rowid AS sequence,
          p.author_id, p.body, p.scope, p.created_at, p.edited_at, p.deleted_at, p.hidden_at,
-         u.username, u.display_name,
+         u.username, u.display_name, u.avatar_id,
          (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id)
            + (SELECT COUNT(*) FROM remote_post_likes r WHERE r.post_id = p.id) AS like_count,
          (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL)
@@ -233,6 +237,7 @@ const POST_SELECT = `
 
 function toPost(row: PostRow): PostWithContext {
   return {
+    ...(row.avatar_id === null ? {} : { authorAvatarId: row.avatar_id }),
     authorDisplayName: row.display_name,
     authorId: row.author_id,
     authorUsername: row.username,
@@ -252,6 +257,9 @@ function toPost(row: PostRow): PostWithContext {
 
 function toComment(row: CommentRow): CommentWithAuthor {
   return {
+    ...(row.avatar_id === null || row.avatar_id === undefined
+      ? {}
+      : { authorAvatarId: row.avatar_id }),
     authorDisplayName: row.display_name,
     authorId: row.author_id,
     authorUsername: row.username,
@@ -574,7 +582,7 @@ export class SqliteCommentRepository implements CommentRepository {
              JOIN tenuti t ON antenato.id = t.parent_id
          )
          SELECT c.id, c.post_id, c.parent_id, c.author_id, c.body, c.created_at, c.edited_at,
-                c.deleted_at, c.hidden_at, u.username, u.display_name,
+                c.deleted_at, c.hidden_at, u.username, u.display_name, u.avatar_id,
                 (SELECT COUNT(*) FROM comment_likes l WHERE l.comment_id = c.id) AS like_count,
                 EXISTS (SELECT 1 FROM comment_likes k WHERE k.comment_id = c.id AND k.user_id = ?)
                   AS liked

@@ -141,6 +141,8 @@ struct Avatar: View {
     let nome: String
     let chiave: String
     var lato: CGFloat = 40
+    /// La foto del profilo (ADR 0055): sopra le iniziali, quando arriva.
+    var foto: String? = nil
 
     private var iniziali: String {
         let parole = nome.split(whereSeparator: { $0 == " " || $0 == "," || $0 == "@" })
@@ -163,6 +165,9 @@ struct Avatar: View {
             .foregroundStyle(coppia.1)
             .frame(width: lato, height: lato)
             .background(coppia.0, in: Circle())
+            .overlay {
+                if let foto { FotoAvatar(id: foto, lato: lato) }
+            }
             .accessibilityHidden(true)
     }
 }

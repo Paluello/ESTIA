@@ -26,7 +26,8 @@ struct SchedaPost: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             NavigationLink(value: post.persona) {
-                Avatar(nome: post.author.displayName, chiave: post.author.username, lato: 40)
+                Avatar(nome: post.author.displayName, chiave: post.author.username, lato: 40,
+                       foto: post.author.avatarId)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(post.author.displayName)

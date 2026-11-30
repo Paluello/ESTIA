@@ -212,7 +212,12 @@ export function CommentThread({
             </p>
           )}
           <div className="comment-dock__riga">
-            <Avatar displayName={user.displayName} size="sm" username={user.username} />
+            <Avatar
+              avatarId={user.avatarId}
+              displayName={user.displayName}
+              size="sm"
+              username={user.username}
+            />
             <input
               aria-label={placeholder}
               className="input grow"
@@ -294,6 +299,7 @@ function CommentBranch({
             <Avatar
               displayName={primo.author.displayName}
               size="sm"
+              avatarId={primo.author.avatarId}
               username={primo.author.username}
             />
             {tn("post.mostra_risposte", n)}

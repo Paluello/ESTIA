@@ -5,9 +5,13 @@
 
 package org.estia.app.schermate.sociale
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -47,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -55,8 +60,12 @@ import kotlinx.coroutines.launch
 import org.estia.app.Casa
 import org.estia.app.Frasi
 import org.estia.app.ProfiloMio
+import org.estia.app.caricaImmagine
+import org.estia.app.mettiFoto
 import org.estia.app.mioProfilo
+import org.estia.app.preparaAvatar
 import org.estia.app.salvaProfilo
+import org.estia.app.togliFoto
 
 private const val BIO_MASSIMA = 500
 private const val NOME_MASSIMO = 100
@@ -72,7 +81,36 @@ fun ModificaProfilo(casa: Casa, onChiudi: () -> Unit, onSalvato: () -> Unit, mod
     var estiaNet by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var retePubblica by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var salvo by remember { mutableStateOf(false) }
+    var cambioFoto by remember { mutableStateOf(false) }
     val ambito = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    /** La foto si cambia subito, non con «Fine»: è un file, non un campo. */
+    fun foto(azione: suspend () -> String?) {
+        cambioFoto = true
+        errore = null
+        ambito.launch {
+            try {
+                val nuova = azione()
+                profilo = profilo?.copy(avatarId = nuova)
+                casa.cambiaFoto(nuova)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errore = Frasi.t("modifica.foto.errore")
+            } finally {
+                cambioFoto = false
+            }
+        }
+    }
+    val sceltaFoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            foto {
+                val pronta = preparaAvatar(context, uri)
+                casa.mettiFoto(casa.caricaImmagine(pronta.byte, pronta.tipo).id)
+            }
+        }
+    }
 
     suspend fun carica() {
         try {
@@ -165,8 +203,24 @@ fun ModificaProfilo(casa: Casa, onChiudi: () -> Unit, onSalvato: () -> Unit, mod
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(it, modifier = Modifier.padding(12.dp)) }
             }
-            Box(Modifier.fillMaxWidth(), Alignment.Center) {
-                Volto(nome.orEmpty().ifBlank { p.displayName }, p.username, 88.dp)
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Volto(nome.orEmpty().ifBlank { p.displayName }, p.username, 88.dp, foto = p.avatarId)
+                Row {
+                    TextButton(
+                        enabled = !cambioFoto,
+                        onClick = { sceltaFoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    ) {
+                        Text(
+                            if (cambioFoto) "…"
+                            else Frasi.t(if (p.avatarId == null) "modifica.foto.aggiungi" else "modifica.foto.cambia"),
+                        )
+                    }
+                    if (p.avatarId != null) {
+                        TextButton(enabled = !cambioFoto, onClick = { foto { casa.togliFoto(); null } }) {
+                            Text(Frasi.t("modifica.foto.togli"), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
             }
             OutlinedTextField(
                 value = nome.orEmpty(),

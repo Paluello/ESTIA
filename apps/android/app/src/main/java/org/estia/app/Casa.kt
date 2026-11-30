@@ -458,6 +458,11 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
     fun rinomina(nome: String) {
         _utente.value = _utente.value?.copy(displayName = nome)
     }
+
+    /** Dopo aver cambiato o tolto la foto del profilo. */
+    fun cambiaFoto(avatarId: String?) {
+        _utente.value = _utente.value?.copy(avatarId = avatarId)
+    }
 }
 
 /** Prima di «Esci» (ADR 0054). */

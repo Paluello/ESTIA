@@ -57,6 +57,7 @@ describe("instance database", () => {
           { name: "strette-di-mano", version: 38 },
           { name: "accesso-con-password", version: 39 },
           { name: "riaperture", version: 40 },
+          { name: "foto_del_profilo", version: 41 },
         ]);
 
         // Re-running must be a no-op rather than an error.

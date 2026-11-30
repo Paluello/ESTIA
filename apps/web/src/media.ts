@@ -100,6 +100,54 @@ export async function prepareImage(file: File): Promise<PreparedImage> {
   }
 }
 
+/** Lato della foto del profilo: quadrata, abbastanza per la misura più grande in cui si mostra. */
+const AVATAR_SIDE = 512;
+
+/**
+ * La foto del profilo: il quadrato centrale della foto scelta, a 512 punti,
+ * ricodificato come ogni altra immagine (niente metadati, niente luogo).
+ */
+export async function prepareAvatar(file: File): Promise<Blob> {
+  let bitmap: ImageBitmap;
+
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    throw new ImagePreparationError(t("media.non_apre"));
+  }
+
+  try {
+    const lato = Math.min(bitmap.width, bitmap.height);
+    const uscita = Math.min(AVATAR_SIDE, lato);
+    const canvas = document.createElement("canvas");
+
+    canvas.width = uscita;
+    canvas.height = uscita;
+
+    const context = canvas.getContext("2d");
+
+    if (context === null) {
+      throw new ImagePreparationError(t("media.non_elabora"));
+    }
+
+    context.drawImage(
+      bitmap,
+      (bitmap.width - lato) / 2,
+      (bitmap.height - lato) / 2,
+      lato,
+      lato,
+      0,
+      0,
+      uscita,
+      uscita,
+    );
+
+    return await toBlob(canvas);
+  } finally {
+    bitmap.close();
+  }
+}
+
 export function releasePreparedImage(image: PreparedImage): void {
   URL.revokeObjectURL(image.previewUrl);
 }

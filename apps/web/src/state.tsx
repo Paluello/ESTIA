@@ -54,3 +54,8 @@ export function useSignedIn(): AppState & { token: string; user: AuthenticatedUs
 
   return { ...state, token: state.token, user: state.user };
 }
+
+/** La sessione se c'è, senza pretenderla: per i pezzi che si mostrano anche fuori. */
+export function useTokenSeCe(): string | undefined {
+  return useContext(AppContext)?.token;
+}

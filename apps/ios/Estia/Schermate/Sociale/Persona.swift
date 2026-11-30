@@ -121,7 +121,7 @@ struct SchermataPersona: View {
                     }
                 }
                 Spacer(minLength: 0)
-                Avatar(nome: p.displayName, chiave: p.username, lato: 76)
+                Avatar(nome: p.displayName, chiave: p.username, lato: 76, foto: p.avatarId)
             }
             if !mio, let stretta = p.stretta {
                 BloccoStretta(chi: chi, nome: p.displayName, iniziale: stretta)

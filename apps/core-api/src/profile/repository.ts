@@ -35,6 +35,8 @@ export interface ProfileRecord {
   updatedAt: string;
   /** Da quando questa persona abita qui. È la data dell'account, non del profilo. */
   createdAt: string;
+  /** La foto del profilo (ADR 0055). */
+  avatarId?: string;
 }
 
 export interface ProfileRepository {
@@ -62,7 +64,9 @@ export interface ProfileRepository {
    */
   searchMembers(term: string, limit: number): ProfileRecord[];
   /** Chi abita la Casa con il suo ruolo: prima chi amministra, poi chi modera. */
-  listMembers(limit: number): Array<{ username: string; displayName: string; role: string }>;
+  listMembers(
+    limit: number,
+  ): Array<{ username: string; displayName: string; role: string; avatarId?: string }>;
 }
 
 type Row = {
@@ -74,6 +78,7 @@ type Row = {
   open_follows: number;
   updated_at: string;
   created_at: string;
+  avatar_id: string | null;
 };
 
 /**
@@ -89,13 +94,15 @@ const SELECT = `
          COALESCE(p.presence, 'non_presente') AS presence,
          COALESCE(p.open_follows, 0) AS open_follows,
          COALESCE(p.updated_at, u.created_at) AS updated_at,
-         u.created_at AS created_at
+         u.created_at AS created_at,
+         u.avatar_id AS avatar_id
     FROM users u
     LEFT JOIN profiles p ON p.user_id = u.id
    WHERE u.deleted_at IS NULL`;
 
 function toRecord(row: Row): ProfileRecord {
   return {
+    ...(row.avatar_id === null ? {} : { avatarId: row.avatar_id }),
     bio: row.bio,
     createdAt: row.created_at,
     displayName: row.display_name,
@@ -168,18 +175,28 @@ export class SqliteProfileRepository implements ProfileRepository {
 
   public listMembers(
     limit: number,
-  ): Array<{ username: string; displayName: string; role: string }> {
+  ): Array<{ username: string; displayName: string; role: string; avatarId?: string }> {
     const rows = this.database
       .prepare(
-        `SELECT username, display_name, role FROM users
+        `SELECT username, display_name, role, avatar_id FROM users
           WHERE deleted_at IS NULL
           ORDER BY CASE role WHEN 'instance_admin' THEN 0 WHEN 'instance_moderator' THEN 1 ELSE 2 END,
                    LOWER(display_name), username
           LIMIT ?`,
       )
-      .all(limit) as Array<{ username: string; display_name: string; role: string }>;
+      .all(limit) as Array<{
+      username: string;
+      display_name: string;
+      role: string;
+      avatar_id: string | null;
+    }>;
 
-    return rows.map((r) => ({ displayName: r.display_name, role: r.role, username: r.username }));
+    return rows.map((r) => ({
+      displayName: r.display_name,
+      role: r.role,
+      username: r.username,
+      ...(r.avatar_id === null ? {} : { avatarId: r.avatar_id }),
+    }));
   }
 
   public searchPublic(term: string, limit: number): ProfileRecord[] {

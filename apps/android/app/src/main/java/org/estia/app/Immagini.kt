@@ -15,6 +15,7 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import android.util.LruCache
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import java.io.ByteArrayOutputStream
@@ -38,6 +39,9 @@ fun percorsoImmagine(id: String, variante: Variante, remoto: OrigineRemota?, aut
         "/api/v1/remote/${Uri.encode(remoto.instanceKey)}/${Uri.encode(autore)}/media/${Uri.encode(id)}$coda"
     }
 }
+
+/** La Casa per i pezzi piccoli che caricano un'immagine da sé, come il volto (ADR 0055). */
+val LocalCasa = staticCompositionLocalOf<Casa?> { null }
 
 class Immagini(private val casa: Casa) {
     /** Un ottavo della memoria dell'app, contato in KiB. */
@@ -132,4 +136,30 @@ suspend fun preparaFoto(context: Context, uri: Uri): FotoPronta = withContext(Di
     }
     bitmap.compress(formato, 82, uscita)
     FotoPronta(uscita.toByteArray(), tipo, bitmap.width, bitmap.height, bitmap.asImageBitmap())
+}
+
+/** Lato della foto del profilo: quadrata, abbastanza per la misura più grande in cui si mostra. */
+private const val LATO_AVATAR = 512
+
+/**
+ * La foto del profilo (ADR 0055): il quadrato centrale della foto scelta, a
+ * 512 punti, ricompressa come ogni altra (niente metadati).
+ */
+suspend fun preparaAvatar(context: Context, uri: Uri): FotoPronta = withContext(Dispatchers.IO) {
+    val sorgente = ImageDecoder.createSource(context.contentResolver, uri)
+    val intera = ImageDecoder.decodeBitmap(sorgente) { decoder, info, _ ->
+        val l = info.size.width
+        val a = info.size.height
+        val corto = minOf(l, a)
+        if (corto > LATO_AVATAR) {
+            val r = LATO_AVATAR.toFloat() / corto
+            decoder.setTargetSize(maxOf(1, (l * r).toInt()), maxOf(1, (a * r).toInt()))
+        }
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+    }
+    val lato = minOf(intera.width, intera.height)
+    val quadrata = Bitmap.createBitmap(intera, (intera.width - lato) / 2, (intera.height - lato) / 2, lato, lato)
+    val uscita = ByteArrayOutputStream()
+    quadrata.compress(Bitmap.CompressFormat.JPEG, 85, uscita)
+    FotoPronta(uscita.toByteArray(), "image/jpeg", lato, lato, quadrata.asImageBitmap())
 }

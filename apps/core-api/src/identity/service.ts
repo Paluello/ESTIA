@@ -526,6 +526,7 @@ export class IdentityService {
       id: user.id,
       role: user.role,
       username: user.username,
+      ...(user.avatarId === undefined ? {} : { avatarId: user.avatarId }),
     };
   }
 }

@@ -178,6 +178,7 @@ export function CommentItem({
         <div className="thread-rail">
           <PersonLink className="avatar-link" username={comment.author.username}>
             <Avatar
+              avatarId={comment.author.avatarId}
               displayName={comment.author.displayName}
               size={size}
               username={comment.author.username}

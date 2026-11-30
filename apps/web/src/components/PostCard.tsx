@@ -320,6 +320,7 @@ export function PostCard({
               <Avatar
                 displayName={post.author.displayName}
                 size={avatarPost}
+                avatarId={post.author.avatarId}
                 username={post.author.username}
               />
             </PersonLink>
@@ -599,6 +600,7 @@ export function PostCard({
               <Avatar
                 displayName={primoAutore.displayName}
                 size="sm"
+                avatarId={primoAutore.avatarId}
                 username={primoAutore.username}
               />
             )}

@@ -158,6 +158,7 @@ export function registerProfileRoutes(
           .filter((row) => row.state === "accettato").length,
         relazione,
         username: record.username,
+        ...(record.avatarId === undefined ? {} : { avatarId: record.avatarId }),
         ...(proprio || services.strette === undefined
           ? {}
           : {

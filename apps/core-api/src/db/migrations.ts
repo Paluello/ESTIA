@@ -1189,4 +1189,14 @@ export const migrations: readonly Migration[] = [
        ) STRICT`,
     ],
   },
+  {
+    version: 41,
+    name: "foto_del_profilo",
+    statements: [
+      // La foto del profilo (ADR 0055): un'immagine caricata come quelle dei
+      // post, che resta fuori dalla raccolta degli orfani perché è segnata
+      // come usata. Sparisce con l'immagine.
+      `ALTER TABLE users ADD COLUMN avatar_id TEXT REFERENCES media (id) ON DELETE SET NULL`,
+    ],
+  },
 ];

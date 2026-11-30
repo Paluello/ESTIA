@@ -465,7 +465,12 @@ function InsegnaDellaCasa(): React.ReactElement {
         </div>
       </div>
       <Link className="insegna__scrivi" to="/scrivi">
-        <Avatar displayName={user.displayName} size="sm" username={user.username} />
+        <Avatar
+          avatarId={user.avatarId}
+          displayName={user.displayName}
+          size="sm"
+          username={user.username}
+        />
         <span>{t("insegna.scrivi")}</span>
       </Link>
     </div>

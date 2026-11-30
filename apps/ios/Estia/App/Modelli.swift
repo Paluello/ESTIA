@@ -44,6 +44,7 @@ struct PersonaDiCasa: Decodable, Identifiable, Equatable {
     let username: String
     let displayName: String
     let role: String
+    let avatarId: String?
     var id: String { username }
     var amministra: Bool { role == "instance_admin" }
     var modera: Bool { role == "instance_moderator" }
@@ -136,6 +137,8 @@ struct Autore: Decodable, Equatable, Hashable {
     let id: String
     let username: String
     let displayName: String
+    /// La foto del profilo (ADR 0055), se c'è.
+    let avatarId: String?
 }
 
 /// Un'immagine come la bacheca la mostra: le misure servono a riservarle lo
@@ -401,6 +404,7 @@ struct MioProfilo: Decodable, Equatable {
     let bio: String
     let presence: Presenza
     let openFollows: Bool
+    var avatarId: String?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -409,11 +413,21 @@ struct MioProfilo: Decodable, Equatable {
         bio = try c.decodeIfPresent(String.self, forKey: .bio) ?? ""
         presence = (try? c.decode(Presenza.self, forKey: .presence)) ?? .nonPresente
         openFollows = try c.decodeIfPresent(Bool.self, forKey: .openFollows) ?? false
+        avatarId = try c.decodeIfPresent(String.self, forKey: .avatarId)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case username, displayName, bio, presence, openFollows
+        case username, displayName, bio, presence, openFollows, avatarId
     }
+}
+
+/// La foto del profilo: un'immagine appena caricata (`PUT /api/v1/profile/avatar`).
+struct CambioAvatar: Encodable {
+    let mediaId: String
+}
+
+struct AvatarMesso: Decodable {
+    let avatarId: String
 }
 
 struct CambioProfilo: Encodable {
@@ -450,6 +464,7 @@ struct PersonaVista: Decodable, Equatable {
     let leggibile: Bool?
     /// La stretta di mano con chi guarda (ADR 0053). Assente sul proprio profilo.
     let stretta: Stretta?
+    let avatarId: String?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -465,11 +480,12 @@ struct PersonaVista: Decodable, Equatable {
         remoto = try c.decodeIfPresent(Remoto.self, forKey: .remoto)
         leggibile = try c.decodeIfPresent(Bool.self, forKey: .leggibile)
         stretta = try? c.decodeIfPresent(Stretta.self, forKey: .stretta)
+        avatarId = try c.decodeIfPresent(String.self, forKey: .avatarId)
     }
 
     private enum CodingKeys: String, CodingKey {
         case username, displayName, bio, createdAt, followerCount, followingCount
-        case relazione, presence, pubblico, remoto, leggibile, stretta
+        case relazione, presence, pubblico, remoto, leggibile, stretta, avatarId
     }
 }
 

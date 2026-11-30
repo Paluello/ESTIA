@@ -217,7 +217,7 @@ struct PaginaPost: View {
             }
             HStack(alignment: .bottom, spacing: 8) {
                 if let io = casa.utente {
-                    Avatar(nome: io.displayName, chiave: io.username, lato: 30)
+                    Avatar(nome: io.displayName, chiave: io.username, lato: 30, foto: io.avatarId)
                         .padding(.bottom, 6)
                 }
                 TextField(segnaposto, text: $testo, axis: .vertical)
@@ -388,7 +388,7 @@ private struct RigaRisposta: View {
         HStack(alignment: .top, spacing: 10) {
             VStack(spacing: 4) {
                 Avatar(nome: commento.author.displayName, chiave: commento.author.username,
-                       lato: voce.livello == 0 ? 36 : 28)
+                       lato: voce.livello == 0 ? 36 : 28, foto: commento.author.avatarId)
                 if voce.linea {
                     Capsule()
                         .fill(Tema.bordo)

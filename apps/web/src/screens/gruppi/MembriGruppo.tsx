@@ -148,6 +148,7 @@ export function MembriGruppo({
                       <span className="row__body">
                         <span className="cluster" style={{ flexWrap: "nowrap", gap: "var(--s-3)" }}>
                           <Avatar
+                            avatarId={autore.avatarId}
                             displayName={nomeDi(autore)}
                             size="sm"
                             username={autore.username}

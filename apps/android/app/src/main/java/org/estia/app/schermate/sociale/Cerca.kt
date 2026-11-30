@@ -264,7 +264,7 @@ fun Cerca(
                         items(trovati.locali, key = { "l/${it.username}" }) { p ->
                             ListItem(
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                leadingContent = { Volto(p.displayName, p.username, 44.dp) },
+                                leadingContent = { Volto(p.displayName, p.username, 44.dp, foto = p.avatarId) },
                                 headlineContent = { Text(p.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 supportingContent = {
                                     Text(
