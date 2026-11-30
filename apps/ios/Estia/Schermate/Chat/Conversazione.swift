@@ -52,6 +52,10 @@ final class StatoConversazione: ObservableObject {
     @Published private(set) var apertura: Apertura?
     @Published private(set) var senzaCronologia = false
     @Published private(set) var estranei: [String] = []
+    /// Gli id di chi va fatto rientrare: chi amministra la sua Casa gli ha
+    /// riaperto l'account, e il suo dispositivo nuovo non rientra da sé
+    /// (ADR 0054 §4).
+    @Published private(set) var daRiaccogliere: [String] = []
     /// Questo dispositivo aspetta ancora il sì: non crea e non rientra.
     @Published private(set) var aspettaIlSi = false
     @Published var errore: String?
@@ -152,6 +156,18 @@ final class StatoConversazione: ObservableObject {
         }
     }
 
+    /// Fa rientrare chi è stato riaperto: con un invito, come la prima volta.
+    func faiRientrare(_ membroId: String, nome: String) async {
+        guard let casa, let sessioni = try? await casa.sessioniPronte() else { return }
+        do {
+            try await sessioni.faiEntrare(conversazione: id, membroId: membroId)
+            daRiaccogliere.removeAll { $0 == membroId }
+        } catch {
+            errore = Frasi.t("gruppi.entra.errore", ["nome": nome])
+        }
+        await giro()
+    }
+
     private func giro() async {
         guard let casa, let sessioni = try? await casa.sessioniPronte() else { return }
         let a: Aggiornamento
@@ -168,6 +184,7 @@ final class StatoConversazione: ObservableObject {
         apertura = a.apertura
         senzaCronologia = a.senzaCronologia
         estranei = a.estranei
+        daRiaccogliere = a.daRiaccogliere
         if let letta = a.lettaFinoA, letta > (lettaFinoA ?? "") { lettaFinoA = letta }
         guard a.apertura == .pronta else { return }
         if pagineVecchie == 0 { prima = a.prima }
@@ -621,6 +638,21 @@ struct SchermataConversazione: View {
         if let blocco {
             Riquadro(titolo: blocco.titolo, testo: blocco.testo)
                 .padding(.bottom, 8)
+        }
+        ForEach(conversazione.membri.filter { modello.daRiaccogliere.contains($0.id) }, id: \.id) { persona in
+            VStack(alignment: .leading, spacing: 10) {
+                Text(Frasi.t("messaggi.riaccogli.avviso", ["nome": nomeDellaPersona(persona)]))
+                    .font(Tema.corpo(.callout))
+                    .foregroundStyle(Tema.testo)
+                Button(Frasi.t("messaggi.riaccogli.fai_rientrare")) {
+                    Task { await modello.faiRientrare(persona.id, nome: nomeDellaPersona(persona)) }
+                }
+                .buttonStyle(.bordered)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .padding(.bottom, 8)
         }
         if !modello.pronta {
             ProgressView(Frasi.t("messaggi.apro"))

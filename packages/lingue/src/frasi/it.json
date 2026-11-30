@@ -339,6 +339,8 @@
   "messaggi.cifrata": "Cifrata",
   "messaggi.crittografia": "Crittografia:",
   "messaggi.custoditi_altrove": "Alcuni messaggi sono custoditi da una casa che adesso non risponde. Restano chi li ha scritti e quando; il contenuto torna appena quella casa si riaccende.",
+  "messaggi.riaccogli.avviso": "{nome} ha un dispositivo nuovo e non legge più questa chat: chi amministra la sua Casa ha riaperto il suo account. Usa «Fai rientrare» solo se hai la certezza che sia davvero {nome}, per esempio chiedendoglielo di persona. Poi controllate insieme il numero di sicurezza.",
+  "messaggi.riaccogli.fai_rientrare": "Fai rientrare",
   "messaggi.dettagli": "Dettagli messaggio",
   "messaggi.elenco": "Elenco delle conversazioni",
   "messaggi.elimina.conferma": "Sì, elimina conversazione",

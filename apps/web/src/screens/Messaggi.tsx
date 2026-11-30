@@ -8,6 +8,7 @@ import {
   annuncia,
   apriConversazione,
   allineaMieiDispositivi,
+  daRiaccogliere,
   faiEntrare,
   faiUscire,
   leggi,
@@ -387,6 +388,8 @@ export function Messaggi(): React.ReactElement {
   const [inApertura, setInApertura] = useState(false);
   /** L'albero cifrato accanto alle persone della conversazione: chi è di troppo, chi manca. */
   const [confronto, setConfronto] = useState<Confronto | undefined>();
+  /** Chi va fatto rientrare da un contatto dopo una riapertura (ADR 0054 §4), per id. */
+  const [daRiaccogliereIds, setDaRiaccogliereIds] = useState<ReadonlySet<string>>(new Set());
   /** Questo dispositivo ha applicato il commit che lo toglie dal gruppo. */
   const [tolto, setTolto] = useState(false);
   /** La chiave di questa casa, da quando la si sa: serve a dire chi abita qui. */
@@ -649,6 +652,27 @@ export function Messaggi(): React.ReactElement {
               return;
             }
             sessioneRef.current = allineata;
+
+            // Chi è stato riaperto non rientra da sé: lo si dice qui, dove si
+            // può farlo rientrare. Alla stessa cadenza, perché è una domanda
+            // al registro di ognuno.
+            const altri = conv.membri.filter((m) => m.id !== user.id);
+            const fuori = await daRiaccogliere(
+              ctx,
+              allineata,
+              altri.map((m) => membroDi(m, casa)),
+            ).catch(() => []);
+            if (guardataRef.current !== id) {
+              return;
+            }
+            const fuoriId = new Set(fuori.map(scriviIdentita));
+            setDaRiaccogliereIds(
+              new Set(
+                altri
+                  .filter((m) => fuoriId.has(scriviIdentita(membroDi(m, casa))))
+                  .map((m) => m.id),
+              ),
+            );
           }
           setConfronto(lettura.confronto);
           setTolto(lettura.sessione.tolto === true);
@@ -1140,8 +1164,8 @@ export function Messaggi(): React.ReactElement {
     () =>
       selezionata === undefined || casaMia === undefined || !gruppo
         ? new Set<string>()
-        : assentiFra(selezionata, casaMia, confronto),
-    [casaMia, confronto, gruppo, selezionata],
+        : new Set([...assentiFra(selezionata, casaMia, confronto), ...daRiaccogliereIds]),
+    [casaMia, confronto, daRiaccogliereIds, gruppo, selezionata],
   );
 
   /** Chi ha un dispositivo nel gruppo cifrato senza essere fra le persone, per nome. */
@@ -1334,6 +1358,28 @@ export function Messaggi(): React.ReactElement {
                 onTrasloca={trasloca}
               />
             )}
+
+            {!gruppo &&
+              selezionata !== undefined &&
+              selezionata.membri
+                .filter((m) => daRiaccogliereIds.has(m.id))
+                .map((m) => (
+                  <div className="chat-detail-alert" key={m.id}>
+                    <Alert tone="neutral">
+                      <p className="chiavi__testo">
+                        {t("messaggi.riaccogli.avviso", { nome: nomeDi(m) })}
+                      </p>
+                      <div className="cluster avviso-sicurezza__azioni">
+                        <Button
+                          onClick={() => void gestiDelGruppo.faiEntrare(m)}
+                          variant="secondary"
+                        >
+                          {t("messaggi.riaccogli.fai_rientrare")}
+                        </Button>
+                      </div>
+                    </Alert>
+                  </div>
+                ))}
 
             {gruppo && assenti.size > 0 && impedimento.kind === "nessuno" && (
               <div className="chat-detail-alert">

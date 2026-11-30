@@ -1513,6 +1513,15 @@ export class MessaggiService {
   async getGroupInfo(callerId: string, conversazioneId: string): Promise<GroupInfoView> {
     this.#richiediMembro(conversazioneId, callerId);
 
+    // Un account riaperto da chi amministra non rientra da sé nelle chat in
+    // cui era già: il punto di rientro, per lui, non c'è. Lo fa rientrare un
+    // contatto, con un invito (ADR 0054 §4). Senza questo il dispositivo
+    // nuovo entrerebbe dal punto di rientro, e il primo che applica il
+    // commit gli riavvolgerebbe anche la cronologia.
+    if (this.repo.daRiaccogliere(conversazioneId, callerId)) {
+      throw new DomainError("nessun_punto_di_rientro", 404);
+    }
+
     const altrove = await this.#statoAltrove(conversazioneId, "group-info");
     if (altrove !== undefined) {
       if (altrove === "assente") {

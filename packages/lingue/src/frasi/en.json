@@ -339,6 +339,8 @@
   "messaggi.cifrata": "Encrypted",
   "messaggi.crittografia": "Encryption:",
   "messaggi.custoditi_altrove": "Some messages are kept by a home that isn't answering right now. Who wrote them and when stays; the content comes back as soon as that home comes back on.",
+  "messaggi.riaccogli.avviso": "{nome} has a new device and can no longer read this chat: the admin of their Casa reopened their account. Let them back in only if you're sure it's really {nome}, for example by asking them in person. Then check the safety number together.",
+  "messaggi.riaccogli.fai_rientrare": "Let them back in",
   "messaggi.dettagli": "Message details",
   "messaggi.elenco": "Conversation list",
   "messaggi.elimina.conferma": "Yes, delete the conversation",

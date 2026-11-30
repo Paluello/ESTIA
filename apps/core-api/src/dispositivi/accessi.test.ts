@@ -305,4 +305,57 @@ describe("Ho già un account (ADR 0054)", () => {
       expect(app.identityService.authenticate(vecchio)).toBeUndefined();
     });
   });
+  it("dopo una riapertura il punto di rientro delle chat di prima non c'è più: si rientra solo se un contatto invita", async () => {
+    await conLaCasa(async ({ app, admin, accedi, approvato }) => {
+      const vecchio = await approvato();
+      const bruno = await app.identityService.createUser({
+        password: "password-lunga-bruno",
+        role: "member",
+        username: "bruno",
+      });
+      const annaId = app.identityService.authenticate(vecchio)!.user.id;
+
+      const prima = (
+        await app.inject({
+          headers: bearer(vecchio),
+          method: "POST",
+          payload: { recipientUserId: bruno.id },
+          url: "/api/v1/conversazioni",
+        })
+      ).json().conversazione.id as string;
+      const commit = await app.inject({
+        headers: bearer(vecchio),
+        method: "POST",
+        payload: { busta: "COMMIT_1", epoch: 1, tipo: "commit" },
+        url: `/api/v1/conversazioni/${prima}/handshake`,
+      });
+      expect(commit.statusCode).toBe(200);
+      const deposito = await app.inject({
+        headers: bearer(vecchio),
+        method: "PUT",
+        payload: { epoch: 1, groupInfo: "Z3J1cHBv" },
+        url: `/api/v1/conversazioni/${prima}/group-info`,
+      });
+      expect(deposito.statusCode).toBe(200);
+      expect((await app.messaggiService.getGroupInfo(annaId, prima)).epoch).toBe(1);
+
+      const chiave = chiaveDiRete();
+      await accedi(chiave);
+      const [accesso] = (
+        await app.inject({ headers: bearer(admin), method: "GET", url: "/api/v1/admin/accessi" })
+      ).json().accessi as { id: string }[];
+      await app.inject({
+        headers: bearer(admin),
+        method: "POST",
+        url: `/api/v1/admin/accessi/${accesso!.id}/riapri`,
+      });
+
+      // Anna c'era già: il suo dispositivo nuovo non rientra da sé.
+      await expect(app.messaggiService.getGroupInfo(annaId, prima)).rejects.toMatchObject({
+        code: "nessun_punto_di_rientro",
+      });
+      // Per Bruno il punto di rientro c'è ancora.
+      expect((await app.messaggiService.getGroupInfo(bruno.id, prima)).epoch).toBe(1);
+    });
+  });
 });

@@ -140,6 +140,8 @@ struct Mondo {
     casa_che_ordina_spenta: bool,
     /// Fin dove ha letto ognuno, per conversazione.
     visti: HashMap<(String, String), String>,
+    /// Chi ha avuto l'account riaperto da chi amministra (ADR 0054 §4).
+    riaperti: HashSet<String>,
 }
 
 impl Mondo {
@@ -289,6 +291,22 @@ impl IstanzaFinta {
         d.approvato = true;
         let utente = d.utente.clone();
         mondo.ha_avuto_un_si.insert(utente);
+    }
+
+    /// Chi amministra riapre l'account: tutti i dispositivi di prima escono,
+    /// il prossimo entra già approvato, e nelle chat di prima il punto di
+    /// rientro, per quella persona, non c'è più (ADR 0054 §4).
+    pub fn riapri(&self, username: &str) {
+        let mut mondo = self.mondo();
+        for d in mondo
+            .dispositivi
+            .iter_mut()
+            .filter(|d| d.utente == username)
+        {
+            d.revocato = true;
+        }
+        mondo.ha_avuto_un_si.remove(username);
+        mondo.riaperti.insert(username.to_string());
     }
 
     /// Revoca un dispositivo: la sua chiave esce dal registro, per sempre.
@@ -957,6 +975,9 @@ impl Istanza for VistaFinta {
     async fn punto_di_rientro(&self, id: &str) -> Esito<Option<PuntoDiRientro>> {
         let mondo = self.mondo();
         mondo.richiedi_membro(id, &self.io())?;
+        if mondo.riaperti.contains(&self.username) {
+            return Ok(None);
+        }
         Ok(mondo.rientri.get(id).cloned())
     }
 

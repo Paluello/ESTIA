@@ -245,6 +245,10 @@ pub struct Aggiornamento {
     pub estranei: Vec<String>,
     /// Chi è fra i membri e non ha ancora un dispositivo nel gruppo cifrato.
     pub assenti: Vec<String>,
+    /// Gli id di chi va fatto rientrare da un contatto: chi amministra la sua
+    /// Casa gli ha riaperto l'account (ADR 0054 §4), e il dispositivo nuovo
+    /// non rientra da sé. Si fa con [`Sessioni::fai_entrare`].
+    pub da_riaccogliere: Vec<String>,
     /// Fin dove hanno letto gli altri di questa casa: vedi
     /// [`Conversazione::letta_fino_a`].
     pub letta_fino_a: Option<String>,
@@ -313,6 +317,8 @@ struct Aperta {
     /// Lo stato con cui ogni riga è già stata consegnata all'app.
     consegnati: HashMap<String, StatoMessaggio>,
     foglie_allineate_il: Option<Instant>,
+    /// Chi va fatto rientrare, all'ultimo giro col registro.
+    da_riaccogliere: Vec<String>,
     /// L'ultimo messaggio dell'ultima pagina, per l'anteprima.
     ultimo: Option<Messaggio>,
 }
@@ -1289,6 +1295,42 @@ impl<I: Istanza> Motore<I> {
     ///
     /// Un dispositivo che nel registro non c'è non tocca niente: non è lui a
     /// decidere.
+    /// Gli id delle altre persone che **vanno fatte rientrare** da un contatto.
+    ///
+    /// È chi ha nell'albero solo foglie che il suo registro non riconosce più,
+    /// e nel registro chiavi che nell'albero non ci sono: chi amministra gli ha
+    /// riaperto l'account (ADR 0054 §4). Nessun suo dispositivo può farlo
+    /// entrare, e la sua Casa non gli dà il punto di rientro: lo decide un
+    /// contatto. Chi ha ancora un dispositivo nel gruppo non è qui, perché il
+    /// nuovo lo fa entrare quello. Una Casa che non risponde non fa comparire
+    /// nessuno. È `daRiaccogliere` del web.
+    async fn da_riaccogliere(
+        &self,
+        conversazione: &str,
+        vista: &ConversazioneVista,
+    ) -> Esito<Vec<String>> {
+        let foglie = self.dispositivo.foglie(conversazione)?;
+        let mut fuori = Vec::new();
+        for autore in vista.membri.iter().filter(|a| a.id != self.io.id) {
+            let membro = membro_di(autore, &self.io.casa);
+            let sue: Vec<&Foglia> = foglie.iter().filter(|f| f.membro == membro).collect();
+            if sue.is_empty() {
+                continue;
+            }
+            let Ok(registro) = self.istanza.chiavi_di_firma(&membro).await else {
+                continue;
+            };
+            let viva = sue.iter().any(|f| registro.contains(&f.chiave_di_firma));
+            let nuove = registro
+                .iter()
+                .any(|r| !sue.iter().any(|f| &f.chiave_di_firma == r));
+            if !viva && nuove {
+                fuori.push(autore.id.clone());
+            }
+        }
+        Ok(fuori)
+    }
+
     async fn allinea_i_miei_dispositivi(&self, conversazione: &str) -> Esito<()> {
         let registro = self.istanza.chiavi_di_firma(&self.membro).await?;
         let mia = self.dispositivo.chiave_di_firma();
@@ -1729,6 +1771,7 @@ impl<I: Istanza> Motore<I> {
             non_rispondono: Vec::new(),
             estranei: Vec::new(),
             assenti: Vec::new(),
+            da_riaccogliere: Vec::new(),
             letta_fino_a: None,
         };
 
@@ -1784,6 +1827,16 @@ impl<I: Istanza> Motore<I> {
             };
             if tocca {
                 let _ = self.allinea_i_miei_dispositivi(id).await;
+                // Alla stessa cadenza, perché è una domanda al registro di
+                // ognuno: chi è stato riaperto e aspetta un contatto.
+                if let Ok(fuori) = self.da_riaccogliere(id, &vista).await {
+                    self.aperte
+                        .lock()
+                        .unwrap()
+                        .entry(conversazione.clone())
+                        .or_default()
+                        .da_riaccogliere = fuori;
+                }
             }
         }
 
@@ -1802,6 +1855,13 @@ impl<I: Istanza> Motore<I> {
                 .cloned()
                 .collect()
         };
+        let da_riaccogliere = self
+            .aperte
+            .lock()
+            .unwrap()
+            .get(&conversazione)
+            .map(|a| a.da_riaccogliere.clone())
+            .unwrap_or_default();
         let confronto = confronto.unwrap_or(Confronto {
             estranei: Vec::new(),
             assenti: Vec::new(),
@@ -1815,6 +1875,7 @@ impl<I: Istanza> Motore<I> {
             non_rispondono: pagina.non_rispondono,
             estranei: confronto.estranei,
             assenti: confronto.assenti,
+            da_riaccogliere,
             letta_fino_a: vista.letta_fino_a,
         })
     }

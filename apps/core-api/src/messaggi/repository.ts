@@ -126,6 +126,11 @@ export interface MessaggiRepository {
   getConversazioneById(id: string): ConversazioneRecord | undefined;
   listConversazioniForUser(userId: string): ConversazioneSummary[];
   isMember(conversazioneId: string, userId: string): boolean;
+  /**
+   * Se la persona era in questa conversazione **prima** che chi amministra le
+   * riaprisse l'account (ADR 0054 §4): allora non rientra da sé.
+   */
+  daRiaccogliere(conversazioneId: string, userId: string): boolean;
   getMembers(conversazioneId: string): AuthorView[];
   /** `true` se il cursore è andato avanti. */
   markRead(conversazioneId: string, userId: string, finoA: string): boolean;
@@ -850,6 +855,17 @@ export class SqliteMessaggiRepository implements MessaggiRepository {
       tipo: row.tipo,
       createdAt: row.created_at,
     };
+  }
+
+  daRiaccogliere(conversazioneId: string, userId: string): boolean {
+    const row = this.db
+      .prepare(
+        `SELECT 1 FROM conversazione_membri m
+         JOIN riaperture r ON r.user_id = m.user_id
+         WHERE m.conversazione_id = ? AND m.user_id = ? AND m.joined_at < r.riaperto_il`,
+      )
+      .get(conversazioneId, userId);
+    return row !== undefined;
   }
 
   isMember(conversazioneId: string, userId: string): boolean {
