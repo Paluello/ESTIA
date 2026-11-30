@@ -20,6 +20,7 @@ struct Dentro: View {
     @StateObject private var sociale = Sociale()
     @StateObject private var attivita = ContoNotifiche()
     @StateObject private var persone = PersoneDellaCasa()
+    @StateObject private var barra = BarraSotto()
     @AppStorage(InAlto.chiave) private var inAlto: InAlto = .cerca
     @AppStorage(Lente.chiave) private var lente: Lente = .istanza
     @State private var scheda: Scheda = .home
@@ -91,13 +92,18 @@ struct Dentro: View {
         // selezione sul + e poi la riportava indietro, e solo dopo si apriva
         // il foglio. La barra non si riduce più scorrendo, così il + sta
         // sempre lì sotto.
+        // Solo quando la barra si vede: nella chat e nei post al suo posto
+        // c'è il campo per scrivere.
         .overlay(alignment: .bottom) {
-            Color.clear
-                .frame(width: 76, height: 56)
-                .contentShape(Rectangle())
-                .onTapGesture { sociale.scrivi() }
-                .accessibilityHidden(true)
+            if barra.visibile {
+                Color.clear
+                    .frame(width: 76, height: 56)
+                    .contentShape(Rectangle())
+                    .onTapGesture { sociale.scrivi() }
+                    .accessibilityHidden(true)
+            }
         }
+        .environment(\.barraSotto, barra)
         // «Ho già un account» da un altro dispositivo (ADR 0054), e il codice
         // di recupero da salvare dopo il primo ingresso.
         .modifier(RichiesteDiAccesso())

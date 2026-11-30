@@ -165,7 +165,7 @@ extension View {
     /// pagine di passaggio, e la barra sotto le faceva sembrare un'altra
     /// scheda.
     func senzaBarraSotto() -> some View {
-        toolbar(.hidden, for: .tabBar)
+        modifier(SenzaBarraSotto())
     }
 
     func destinazioniEstia() -> some View {
@@ -280,5 +280,39 @@ enum CodiceQR {
               let cg = CIContext().createCGImage(uscita, from: uscita.extent)
         else { return nil }
         return UIImage(cgImage: cg)
+    }
+}
+
+/// Quali pagine aperte hanno nascosto la barra delle schede. Serve al tocco
+/// sopra il + (in Dentro): con la barra nascosta, al suo posto c'è il campo
+/// per scrivere della chat o della risposta, e il tocco non deve aprire il
+/// compositore.
+final class BarraSotto: ObservableObject {
+    @Published private(set) var nascoste: Set<UUID> = []
+    var visibile: Bool { nascoste.isEmpty }
+    func nascondi(_ chi: UUID) { nascoste.insert(chi) }
+    func mostra(_ chi: UUID) { nascoste.remove(chi) }
+}
+
+private struct ChiaveBarraSotto: EnvironmentKey {
+    static let defaultValue: BarraSotto? = nil
+}
+
+extension EnvironmentValues {
+    var barraSotto: BarraSotto? {
+        get { self[ChiaveBarraSotto.self] }
+        set { self[ChiaveBarraSotto.self] = newValue }
+    }
+}
+
+private struct SenzaBarraSotto: ViewModifier {
+    @Environment(\.barraSotto) private var barra
+    @State private var chi = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .toolbar(.hidden, for: .tabBar)
+            .onAppear { barra?.nascondi(chi) }
+            .onDisappear { barra?.mostra(chi) }
     }
 }

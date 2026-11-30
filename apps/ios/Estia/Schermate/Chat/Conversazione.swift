@@ -555,7 +555,7 @@ struct SchermataConversazione: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { campo }
         .navigationTitle(nome)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
+        .senzaBarraSotto()
         .toolbar { testataDellaBarra }
         .sheet(item: $profilo) { chi in
             NavigationStack {

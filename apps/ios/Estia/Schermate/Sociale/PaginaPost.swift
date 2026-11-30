@@ -155,7 +155,7 @@ struct PaginaPost: View {
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(Frasi.t("app_ui.post"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
+        .senzaBarraSotto()
         .safeAreaInset(edge: .bottom) { campo }
         .refreshable { await carica() }
         .task { await carica() }
