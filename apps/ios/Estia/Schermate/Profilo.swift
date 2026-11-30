@@ -45,6 +45,7 @@ struct Profilo: View {
 struct SchermataImpostazioni: View {
     @EnvironmentObject private var casa: Casa
     @EnvironmentObject private var persone: PersoneDellaCasa
+    @EnvironmentObject private var sociale: Sociale
     @AppStorage(InAlto.chiave) private var inAlto: InAlto = .cerca
     @State private var chiediConferma = false
     @State private var rischio: RischioDiUscire = .nessuno
@@ -88,13 +89,13 @@ struct SchermataImpostazioni: View {
 
             Section(Frasi.t("app_ui.impostazioni.tu")) {
                 NavigationLink {
-                    SchermataPresenza()
+                    SchermataPresenza().senzaBarraSotto()
                 } label: {
                     RigaImpostazione(titolo: Frasi.t("sezioni.presenza"), simbolo: "lock.fill", colore: Tema.rete,
                                      valore: profilo?.presence.breve)
                 }
                 NavigationLink {
-                    ElencoDispositivi(cambiato: { conta($0) })
+                    ElencoDispositivi(cambiato: { conta($0) }).senzaBarraSotto()
                 } label: {
                     RigaImpostazione(titolo: Frasi.t("app_dispositivi.titolo"), simbolo: "key.fill", colore: Tema.bene,
                                      valore: inAttesa ? Frasi.t("chiavi.in_attesa.titolo")
@@ -216,7 +217,9 @@ struct SchermataImpostazioni: View {
         @ViewBuilder destinazione: @escaping () -> Destinazione
     ) -> some View {
         if casa.amministra {
-            NavigationLink(destination: destinazione) {
+            NavigationLink {
+                destinazione().senzaBarraSotto()
+            } label: {
                 RigaImpostazione(titolo: titolo, simbolo: simbolo, colore: colore)
             }
         } else {
@@ -233,6 +236,7 @@ struct SchermataImpostazioni: View {
     private func leggi() async {
         await casa.aggiornaUtente()
         profilo = try? await casa.chiedi(MioProfilo.self, "GET", "/api/v1/profile")
+        if let profilo { sociale.inRete = profilo.presence.inEstiaNet }
         if let elenco = try? await casa.sessioniPronte().dispositivi() {
             conta(elenco)
         }

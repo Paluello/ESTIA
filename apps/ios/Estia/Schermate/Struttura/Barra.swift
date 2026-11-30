@@ -32,7 +32,10 @@ enum PaginaEstia: Hashable {
 /// leggere.
 struct InterruttoreLente: View {
     @EnvironmentObject private var casa: Casa
+    @EnvironmentObject private var sociale: Sociale
     @Binding var lente: Lente
+    /// Chi non è in EstiaNet tocca la Rete e sa perché è spenta.
+    @State private var spiegaRete = false
 
     var body: some View {
         HStack(spacing: 2) {
@@ -42,16 +45,29 @@ struct InterruttoreLente: View {
         .padding(3)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Frasi.t("modo.etichetta"))
+        .alert(Frasi.t("app_ui.rete.spenta.titolo"), isPresented: $spiegaRete) {
+            Button(Frasi.t("app_ui.ho_capito"), role: .cancel) {}
+        } message: {
+            Text(Frasi.t("app_ui.rete.spenta.testo"))
+        }
     }
 
     private func segmento(_ l: Lente) -> some View {
         let acceso = lente == l
+        let chiusa = l == .rete && !sociale.inRete
         return Button {
-            withAnimation(.snappy(duration: 0.22)) { lente = l }
+            if chiusa {
+                spiegaRete = true
+            } else {
+                withAnimation(.snappy(duration: 0.22)) { lente = l }
+            }
         } label: {
             HStack(spacing: 6) {
                 if l == .istanza, let chiave = casa.istanza?.publicKey {
                     Piastrella(chiave: chiave, lato: 20)
+                } else if chiusa {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 12, weight: .semibold))
                 } else {
                     Image(systemName: l.icona)
                         .font(.system(size: 14, weight: .semibold))
@@ -64,6 +80,7 @@ struct InterruttoreLente: View {
             .padding(.trailing, 12)
             .frame(minHeight: 34)
             .foregroundStyle(acceso ? Tema.sopraPieno(l) : Tema.testoTenue)
+            .opacity(chiusa ? 0.55 : 1)
             .background {
                 if acceso {
                     Capsule().fill(Tema.pieno(l))
@@ -128,11 +145,11 @@ struct DestinazioniEstia: ViewModifier {
             }
             .navigationDestination(for: PaginaEstia.self) { pagina in
                 switch pagina {
-                case .impostazioni: SchermataImpostazioni()
+                case .impostazioni: SchermataImpostazioni().senzaBarraSotto()
                 case .cerca: SchermataCerca()
                 case .notifiche: SchermataNotifiche()
-                case .casa: SchermataCasa()
-                case .navigazione: SchermataNavigazione()
+                case .casa: SchermataCasa().senzaBarraSotto()
+                case .navigazione: SchermataNavigazione().senzaBarraSotto()
                 case let .post(id): PaginaPostDaId(id: id)
                 }
             }
@@ -142,6 +159,13 @@ struct DestinazioniEstia: ViewModifier {
 extension View {
     func barraEstia(lente: Binding<Lente>? = nil, nuove: Int = 0) -> some View {
         modifier(BarraEstia(lente: lente, nuoveNotifiche: nuove))
+    }
+
+    /// Le pagine delle Impostazioni non hanno la barra delle schede: sono
+    /// pagine di passaggio, e la barra sotto le faceva sembrare un'altra
+    /// scheda.
+    func senzaBarraSotto() -> some View {
+        toolbar(.hidden, for: .tabBar)
     }
 
     func destinazioniEstia() -> some View {

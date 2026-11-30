@@ -136,6 +136,25 @@ final class ElencoChat: ObservableObject {
         }
     }
 
+    /// Qualcuno, da un profilo, ha chiesto di scrivere a questa persona: la
+    /// scheda Messaggi la apre.
+    @Published var scriviA: PersonaDaInvitare?
+
+    /// La chat a due con questa persona: quella che c'è già, o una nuova.
+    func conversazioneCon(_ persona: PersonaDaInvitare) async throws -> Conversazione {
+        if let c = conversazioni.first(where: { c in
+            !c.gruppo && c.membri.contains { m in
+                m.id != io?.id && m.username == persona.username && (persona.casa ?? io?.casa) == m.casa
+            }
+        }) {
+            return c
+        }
+        guard let casa else { throw ErroreNucleo.NessunaCasa }
+        let creata = try await casa.sessioniPronte().creaDiretta(con: persona)
+        aggiungi(creata)
+        return creata
+    }
+
     /// Si è usciti da un gruppo: non c'è più.
     func togli(_ id: String) {
         conversazioni.removeAll { $0.id == id }
@@ -157,11 +176,13 @@ struct Messaggi: View {
     /// le conversazioni.
     @State private var impostazioni = false
 
-    /// Che cosa si comincia: una conversazione a due, o un gruppo.
+    /// Che cosa si comincia: il pannello «Nuova chat», una conversazione a
+    /// due scrivendo il nome, o un gruppo.
     enum Foglio: String, Identifiable {
-        case diretta, gruppo
+        case nuova, diretta, gruppo
         var id: String { rawValue }
     }
+    @State private var errore: String?
 
     private var io: Io? { elenco.io }
 
@@ -213,16 +234,10 @@ struct Messaggi: View {
                     .accessibilityLabel(Frasi.t("nav.impostazioni"))
                 }
                 if io?.approvato == true {
+                    // Come WhatsApp: il + in alto apre «Nuova chat» dal basso.
                     ToolbarItem(placement: .primaryAction) {
-                        Menu {
-                            Button { foglio = .diretta } label: {
-                                Label(Frasi.t("app_messaggi.nuova"), systemImage: "person")
-                            }
-                            Button { foglio = .gruppo } label: {
-                                Label(Frasi.t("gruppi.nuovo.voce"), systemImage: "person.3")
-                            }
-                        } label: {
-                            Image(systemName: "square.and.pencil")
+                        Button { foglio = .nuova } label: {
+                            Image(systemName: "plus")
                         }
                         .accessibilityLabel(Frasi.t("app_messaggi.nuova_o_gruppo"))
                     }
@@ -250,6 +265,12 @@ struct Messaggi: View {
             }
             .sheet(item: $foglio) { quale in
                 switch quale {
+                case .nuova:
+                    NuovaChat(
+                        nuovoGruppo: { foglio = .gruppo },
+                        perNome: { foglio = .diretta },
+                        aperta: { apri($0) }
+                    )
                 case .diretta:
                     NuovaConversazione { creata in apri(creata) }
                 case .gruppo:
@@ -267,6 +288,24 @@ struct Messaggi: View {
                     try? await Task.sleep(for: .seconds(10))
                     await elenco.carica()
                 }
+            }
+            // «Invia un messaggio» da un profilo: si apre la chat a due.
+            .task(id: elenco.scriviA.map { "\($0.username)@\($0.casa ?? "")" }) {
+                guard let persona = elenco.scriviA else { return }
+                elenco.scriviA = nil
+                do {
+                    apri(try await elenco.conversazioneCon(persona))
+                } catch {
+                    errore = spiegaErroreChat(error)
+                }
+            }
+            .alert(
+                Frasi.t("messaggi.errore_avvio"),
+                isPresented: Binding(get: { errore != nil }, set: { if !$0 { errore = nil } })
+            ) {
+                Button(Frasi.t("app_ui.ho_capito"), role: .cancel) {}
+            } message: {
+                Text(errore ?? "")
             }
             // Tornati all'elenco, l'ultima riga di quella appena lasciata.
             .onChange(of: percorso) { _, adesso in
@@ -302,7 +341,7 @@ struct Messaggi: View {
                     .accessibilityHidden(true)
                 Avviso(titolo: Frasi.t("app_chat.nessuna"), testo: Frasi.t("app_chat.nessuna.testo"))
                     .frame(maxHeight: 220)
-                Button { foglio = .diretta } label: {
+                Button { foglio = .nuova } label: {
                     Text(Frasi.t("app_messaggi.nuova"))
                         .font(Tema.corpo(.body, peso: .semibold))
                         .padding(.horizontal, 8)
@@ -466,7 +505,163 @@ private struct RigaConversazione: View {
     }
 }
 
-/// Il foglio per cominciare una conversazione con qualcuno.
+/// «Nuova chat», come in WhatsApp: dal basso, con la X, la ricerca, «Nuovo
+/// gruppo», e sotto le persone a cui si può scrivere: chi abita la Casa e
+/// chi ha la mano stretta con te (ADR 0053).
+private struct NuovaChat: View {
+    @EnvironmentObject private var casa: Casa
+    @EnvironmentObject private var persone: PersoneDellaCasa
+    @EnvironmentObject private var elenco: ElencoChat
+    @Environment(\.dismiss) private var chiudi
+    let nuovoGruppo: () -> Void
+    let perNome: () -> Void
+    let aperta: (Conversazione) -> Void
+
+    @State private var cerca = ""
+    @State private var strette: [PersonaStretta] = []
+    @State private var inCorso: String?
+    @State private var errore: String?
+
+    private struct Voce: Identifiable {
+        let id: String
+        let nome: String
+        let username: String
+        let dove: String
+        let persona: PersonaDaInvitare
+    }
+
+    private var voci: [Voce] {
+        let io = casa.utente?.username
+        let vicini = persone.persone
+            .filter { $0.username != io }
+            .map { Voce(id: "locale/\($0.username)", nome: $0.displayName, username: $0.username,
+                        dove: casa.nomeIstanza, persona: PersonaDaInvitare(username: $0.username, casa: nil)) }
+        let lontani = strette.compactMap { s -> Voce? in
+            guard let chiave = s.instanceKey else { return nil }
+            return Voce(id: s.id, nome: s.displayName, username: s.username,
+                        dove: s.istanza ?? String(chiave.prefix(10)) + "…",
+                        persona: PersonaDaInvitare(username: s.username, casa: chiave))
+        }
+        let tutte = (vicini + lontani).sorted { $0.nome.localizedCaseInsensitiveCompare($1.nome) == .orderedAscending }
+        let cercato = cerca.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cercato.isEmpty else { return tutte }
+        return tutte.filter {
+            $0.nome.localizedCaseInsensitiveContains(cercato) || $0.username.localizedCaseInsensitiveContains(cercato)
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Button {
+                        nuovoGruppo()
+                    } label: {
+                        Label {
+                            Text(Frasi.t("gruppi.nuovo.voce"))
+                                .font(Tema.corpo(.body, peso: .semibold))
+                                .foregroundStyle(Tema.testo)
+                        } icon: {
+                            Image(systemName: "person.3.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(Tema.sopraAccento)
+                                .frame(width: 36, height: 36)
+                                .background(Tema.accento, in: Circle())
+                        }
+                    }
+                    Button {
+                        perNome()
+                    } label: {
+                        Label {
+                            Text(Frasi.t("app_messaggi.per_nome"))
+                                .font(Tema.corpo(.body, peso: .semibold))
+                                .foregroundStyle(Tema.testo)
+                        } icon: {
+                            Image(systemName: "at")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(Tema.sopraAccento)
+                                .frame(width: 36, height: 36)
+                                .background(Tema.accento, in: Circle())
+                        }
+                    }
+                }
+                .listRowBackground(Tema.superficie)
+
+                Section {
+                    if voci.isEmpty {
+                        Text(cerca.isEmpty ? Frasi.t("app_messaggi.nessuno_disponibile") : Frasi.t("messaggi.nessuno_trovato"))
+                            .font(Tema.corpo(.subheadline))
+                            .foregroundStyle(Tema.testoTenue)
+                    }
+                    ForEach(voci) { voce in
+                        Button {
+                            Task { await scrivi(voce) }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Avatar(nome: voce.nome, chiave: voce.username, lato: 40)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(voce.nome)
+                                        .font(Tema.corpo(.body, peso: .semibold))
+                                        .foregroundStyle(Tema.testo)
+                                        .lineLimit(1)
+                                    Text("@\(voce.username) · \(voce.dove)")
+                                        .font(Tema.corpo(.caption))
+                                        .foregroundStyle(Tema.testoTenue)
+                                        .lineLimit(1)
+                                }
+                                Spacer(minLength: 0)
+                                if inCorso == voce.id { ProgressView() }
+                            }
+                        }
+                        .disabled(inCorso != nil)
+                    }
+                } header: {
+                    Text(Frasi.t("app_messaggi.disponibili"))
+                } footer: {
+                    if let errore {
+                        Text(errore).foregroundStyle(Tema.pericolo)
+                    } else {
+                        Text(Frasi.t("app_messaggi.disponibili.aiuto"))
+                    }
+                }
+                .listRowBackground(Tema.superficie)
+            }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(Tema.sfondo)
+            .searchable(text: $cerca, placement: .navigationBarDrawer(displayMode: .always),
+                        prompt: Frasi.t("messaggi.cerca.segnaposto"))
+            .navigationTitle(Frasi.t("app_messaggi.nuova_chat"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { chiudi() } label: { Image(systemName: "xmark") }
+                        .accessibilityLabel(Frasi.t("comune.chiudi"))
+                }
+            }
+            .task {
+                if persone.persone.isEmpty { await persone.carica(casa) }
+                if let lette = try? await casa.chiedi(StretteVista.self, "GET", "/api/v1/strette") {
+                    strette = lette.strette
+                }
+            }
+        }
+        .presentationDetents([.large])
+    }
+
+    private func scrivi(_ voce: Voce) async {
+        inCorso = voce.id
+        errore = nil
+        defer { inCorso = nil }
+        do {
+            aperta(try await elenco.conversazioneCon(voce.persona))
+        } catch {
+            errore = spiegaErroreChat(error)
+        }
+    }
+}
+
+/// Il foglio per cominciare una conversazione con qualcuno, scrivendone il nome.
 private struct NuovaConversazione: View {
     @EnvironmentObject private var casa: Casa
     @Environment(\.dismiss) private var chiudi
@@ -525,7 +720,7 @@ private struct NuovaConversazione: View {
         } catch {
             errore = codiceDellaCasa(error) == "user_not_found"
                 ? Frasi.t("messaggi.nessuno_trovato")
-                : Frasi.t("messaggi.errore_avvio")
+                : spiegaErroreChat(error)
         }
     }
 }

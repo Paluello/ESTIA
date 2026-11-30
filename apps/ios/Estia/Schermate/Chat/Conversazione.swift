@@ -59,6 +59,8 @@ final class StatoConversazione: ObservableObject {
     /// Questo dispositivo aspetta ancora il sì: non crea e non rientra.
     @Published private(set) var aspettaIlSi = false
     @Published var errore: String?
+    /// L'errore mostrato viene dall'apertura: un giro riuscito lo toglie.
+    private var erroreDiAvvio = false
     /// Fin dove hanno letto gli altri di questa casa.
     @Published private(set) var lettaFinoA: String?
     /// Il segno per la pagina più vecchia, se ce n'è una.
@@ -121,7 +123,8 @@ final class StatoConversazione: ObservableObject {
             // Non è un guasto: la mossa è su un altro dispositivo, e si dice.
             aspettaIlSi = true
         } catch {
-            errore = Frasi.t("messaggi.errore_avvio")
+            errore = spiegaErroreChat(error)
+            erroreDiAvvio = true
         }
         pronta = true
         // Un giro subito: applica gli handshake arretrati e porta fin dove
@@ -180,7 +183,7 @@ final class StatoConversazione: ObservableObject {
             return
         }
         aspettaIlSi = false
-        if errore == Frasi.t("messaggi.errore_avvio") { errore = nil }
+        if erroreDiAvvio { errore = nil; erroreDiAvvio = false }
         apertura = a.apertura
         senzaCronologia = a.senzaCronologia
         estranei = a.estranei
@@ -372,6 +375,7 @@ struct SchermataConversazione: View {
     @EnvironmentObject private var casa: Casa
     @EnvironmentObject private var ascolto: Ascolto
     @EnvironmentObject private var elenco: ElencoChat
+    @EnvironmentObject private var sociale: Sociale
     @Environment(\.scenePhase) private var faseDellaScena
     let conversazione: Conversazione
     let io: Io?
@@ -384,6 +388,8 @@ struct SchermataConversazione: View {
     @State private var testo = ""
     @State private var daRitirare: Messaggio?
     @State private var info = false
+    /// Il profilo dell'altra persona, toccando il nome in alto (ADR 0053).
+    @State private var profilo: RiferimentoPersona?
     @State private var inFondo = true
     /// Mentre arriva una pagina più vecchia la cronologia si tiene ferma dal
     /// fondo, così ciò che si stava guardando non salta.
@@ -490,6 +496,14 @@ struct SchermataConversazione: View {
 
     private var puoAprireInfo: Bool { conversazione.gruppo && modello.apertura != .tolto }
 
+    /// In una chat a due, l'altra persona come la si apre dal suo profilo.
+    private var altraPersona: RiferimentoPersona? {
+        guard !conversazione.gruppo, let p = conversazione.membri.first(where: { $0.id != io?.id }) else {
+            return nil
+        }
+        return RiferimentoPersona(username: p.username, instanceKey: p.casa == io?.casa ? nil : p.casa)
+    }
+
     var body: some View {
         ScrollViewReader { lettore in
             ScrollView {
@@ -543,6 +557,19 @@ struct SchermataConversazione: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbar { testataDellaBarra }
+        .sheet(item: $profilo) { chi in
+            NavigationStack {
+                SchermataPersona(chi: chi, nellaChat: true)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(Frasi.t("comune.chiudi")) { profilo = nil }
+                        }
+                    }
+            }
+            .environmentObject(casa)
+            .environmentObject(sociale)
+            .environmentObject(elenco)
+        }
         .sheet(isPresented: $info) {
             InfoGruppo(
                 conversazione: conversazione,
@@ -592,8 +619,20 @@ struct SchermataConversazione: View {
                 Button { info = true } label: { titolo }
                     .buttonStyle(.plain)
                     .accessibilityHint(Frasi.t("gruppi.membri.voce"))
+            } else if let altraPersona {
+                Button { profilo = altraPersona } label: { titolo }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(Frasi.t("app_chat.apri_profilo"))
             } else {
                 titolo
+            }
+        }
+        if !puoAprireInfo, let altraPersona {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { profilo = altraPersona } label: {
+                    Avatar(nome: nome, chiave: altraPersona.username, lato: 32)
+                }
+                .accessibilityLabel(Frasi.t("app_chat.apri_profilo"))
             }
         }
         if puoAprireInfo {
