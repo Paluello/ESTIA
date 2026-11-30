@@ -84,6 +84,9 @@ ${CCYAN}╔═══════════════════════
 🛠  ${C1}COMANDI DISPONIBILI${C0}
    ${CCYAN}├──${C0} ${C1}estia info${C0}                  Panoramica, URL di accesso e stato
    ${CCYAN}├──${C0} ${C1}estia stato${C0}                 Dettagli Docker: immagine, volumi, avvio
+   ${CCYAN}├──${C0} ${C1}estia configura${C0}             Prima configurazione, senza browser
+   ${CCYAN}├──${C0} ${C1}estia invito [usi] [ore]${C0}    Crea un invito e lo mostra come QR
+   ${CCYAN}├──${C0} ${C1}estia richieste${C0}             Approva chi ha chiesto di entrare
    ${CCYAN}├──${C0} ${C1}estia ripristino-backup${C0}     Ripristina da un backup cifrato
    ${CCYAN}├──${C0} ${C1}estia backup${C0}                Backup immediato dell'istanza accesa
    ${CCYAN}├──${C0} ${C1}estia chiavi${C0}                Nuova coppia di chiavi age
@@ -171,6 +174,29 @@ ${CCYAN}╔═══════════════════════
 ║  🔑 ESTIA — Generazione chiavi di backup (Age X25519)              ║
 ╚════════════════════════════════════════════════════════════════════╝${C0}"
 	docker run --rm --entrypoint node "$IMAGE" dist/backup/cli.js chiavi
+}
+
+# Amministrare dal terminale (ADR 0031): la CLI dentro il container parla con
+# l'istanza accesa, con le stesse rotte e la stessa password del pannello.
+# Serve dove il browser non arriva, come una VPS raggiunta solo in SSH.
+cmd_admin() {
+	check_docker
+	if [ "$(docker inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null)" != "true" ]; then
+		die "Il container «${NAME}» non esiste o non e' in esecuzione."
+	fi
+	docker exec -it "$NAME" node dist/admin/cli.js "$@"
+}
+
+cmd_configura() {
+	check_docker
+	# Il codice e' stampato una volta all'avvio, solo sulla console: lo si
+	# riprende da li', cosi' non va copiato a mano. L'ultimo e' quello buono.
+	TOKEN="$(docker logs "$NAME" 2>&1 | awk '/non è ancora configurata/ { cerca = 1 } cerca && /^      [A-Za-z0-9_-]+$/ && length($1) >= 20 { t = $1; cerca = 0 } END { print t }')"
+	if [ -n "$TOKEN" ]; then
+		docker exec -it -e "ESTIA_SETUP_TOKEN=$TOKEN" "$NAME" node dist/admin/cli.js configura
+	else
+		cmd_admin configura
+	fi
 }
 
 cmd_logs() {
@@ -559,6 +585,15 @@ case "$COMMAND" in
 		;;
 	chiavi|keys)
 		cmd_chiavi "$@"
+		;;
+	configura|setup)
+		cmd_configura
+		;;
+	invito|invite)
+		cmd_admin invito "$@"
+		;;
+	richieste|requests)
+		cmd_admin richieste
 		;;
 	logs|log)
 		cmd_logs "$@"

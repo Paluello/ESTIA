@@ -329,6 +329,28 @@ Apri l'istanza da un altro dispositivo sulla stessa rete e completa la configura
 
 **Trascrivi il codice di recupero.** Compare una volta sola. Chi perde quello e la password perde l'istanza, e non è un difetto: è una conseguenza dichiarata di non avere un server centrale che possa reimpostartela ([ADR 0009](adr/0009-recupero-accesso-amministratore.md)). Trattalo come le chiavi di casa.
 
+### Senza browser: tutto dal terminale
+
+Se la macchina non sta sulla tua rete — una VPS raggiunta solo in SSH — o semplicemente non hai un browser a portata, la configurazione e gli inviti si fanno anche da terminale, con il comando `estia`:
+
+```sh
+estia configura
+```
+
+Prende da sé il codice dai log, ti chiede nome della Casa, nome utente e password, e ti mostra il codice di recupero. Poi:
+
+```sh
+estia invito
+```
+
+disegna l'invito come **QR nel terminale**, da inquadrare con l'app ESTIA, e sotto stampa lo stesso invito come testo da incollare. Quando qualcuno ha chiesto di entrare:
+
+```sh
+estia richieste
+```
+
+te le mostra una per una, e approvi o rifiuti. Sono le stesse cose del pannello, con la stessa password: il terminale non dà nessun permesso in più. Se hai installato senza `install.sh` e `estia` non c'è, lo stesso comando funziona come `docker exec -it estia node dist/admin/cli.js invito`.
+
 ## 9. Fai entrare qualcuno
 
 Dalla sezione di amministrazione premi **Crea invito**: ti compare un **link completo**, pronto da incollare in un messaggio. Chi lo riceve lo apre, sceglie un nome e chiede di entrare; tu approvi. **Avere un invito permette di chiedere, mai di entrare da soli.**
