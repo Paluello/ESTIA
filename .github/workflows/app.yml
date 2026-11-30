@@ -3,10 +3,10 @@ name: app
 # L'app ESTIA (apps/app, ADR 0044): si costruisce a ogni PR che la tocca, per
 # ogni piattaforma che un runner di GitHub sa costruire.
 #
-# - android: un APK firmato, installabile dal telefono senza cavo. Su main
-#   finisce anche nella pre-release «app-anteprima», da cui il telefono lo
-#   scarica con un link. La firma usa i segreti ANDROID_KEYSTORE_* se ci sono;
-#   senza, una chiave usa e getta, e per aggiornare bisogna disinstallare prima.
+# - android: un APK firmato, solo fra gli artefatti della build. L'app Android
+#   da scaricare è quella nativa (apps/android), che `android.yml` pubblica
+#   nella release «android». La firma usa i segreti ANDROID_KEYSTORE_* se ci
+#   sono; senza, una chiave usa e getta.
 # - linux: i test del lato Rust e il binario desktop.
 # - ios-simulatore: la build per il simulatore, senza firma. Per un iPhone vero
 #   serve l'account Apple Developer.
@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -117,20 +117,6 @@ jobs:
           name: estia-android-apk
           path: estia-android.apk
           retention-days: 14
-
-      - name: Pre-release «app-anteprima»
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          note="Anteprima dell'app ESTIA per Android, costruita da ${GITHUB_SHA::7}. Non è una release: si aggiorna a ogni modifica di main. Dal telefono: scarica estia-android.apk e aprilo (Android chiede di consentire l'installazione da questa fonte)."
-          gh release view app-anteprima >/dev/null 2>&1 || \
-            gh release create app-anteprima --prerelease --title "App ESTIA, anteprima" --notes "$note" --target "$GITHUB_SHA"
-          gh release edit app-anteprima --prerelease --notes "$note"
-          git tag -f app-anteprima "$GITHUB_SHA"
-          git push -f origin refs/tags/app-anteprima
-          gh release upload app-anteprima estia-android.apk --clobber
 
   linux:
     runs-on: ubuntu-latest

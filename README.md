@@ -23,6 +23,16 @@ Cinque parole tenute insieme: **proprietario, condiviso, comunitario, protetto e
 
 L'accesso da fuori dalla rete locale è una milestone additiva (M4): il prodotto è utilizzabile senza di essa. Per il pilot esiste un percorso dichiarato e documentato — [`docs/ACCESSO_DA_FUORI.md`](docs/ACCESSO_DA_FUORI.md) — che non tocca l'installazione e dice per intero che cosa vede il terzo su cui poggia.
 
+## Scarica le app
+
+|             | Come si installa                                                                                                                                                                                                                                                                                                                                                              |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Android** | Dal telefono apri **[estia-android.apk](https://github.com/Paluello/ESTIA/releases/download/android/estia-android.apk)** e installalo (la prima volta Android chiede di consentire l'installazione da questa fonte). Il link è sempre lo stesso e porta all'ultima versione: è quello da mandare a chi prova l'app. Per aggiornare si installa la nuova sopra la vecchia.     |
+| **iPhone**  | Non c'è un file da scaricare: Apple permette di installare app fuori dall'App Store solo con un account sviluppatore a pagamento (TestFlight). Per ora l'app si installa dal Mac con Xcode, sull'iPhone collegato, come spiega [`apps/ios/README.md`](apps/ios/README.md#su-un-iphone-vero); con un account Apple gratuito smette di aprirsi dopo 7 giorni e va reinstallata. |
+| **PC**      | Non ancora scaricabile: l'app per computer si costruisce da [`apps/app`](apps/app/README.md).                                                                                                                                                                                                                                                                                 |
+
+Tutte le versioni stanno nella pagina [Releases](https://github.com/Paluello/ESTIA/releases): «ESTIA per Android» è l'app del telefono. La Casa non si scarica da lì: si installa con il comando qui sotto.
+
 ## Installare un'istanza
 
 Su una macchina che resta accesa — un NAS, un mini-PC, un vecchio portatile con Linux. Su Linux, se Docker manca, lo script lo installa da sé dopo averti chiesto il permesso; su un NAS si installa prima dal centro applicazioni:

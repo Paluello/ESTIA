@@ -3,9 +3,9 @@ name: android
 # L'app Android in Jetpack Compose (apps/android, ADR 0051), sopra il nucleo
 # Rust. Un APK firmato come quello di `app.yml`: con i segreti
 # ANDROID_KEYSTORE_* se ci sono, altrimenti con una chiave usa e getta. Su main
-# si aggiunge alla pre-release «app-anteprima» come estia-android-nativa.apk,
-# accanto all'APK Tauri, che resta l'anteprima finché questa non fa anche i
-# messaggi (ADR 0051 §8).
+# finisce nella release «android» come estia-android.apk, sempre allo stesso
+# indirizzo, da mandare a chi prova l'app:
+#   https://github.com/Paluello/ESTIA/releases/download/android/estia-android.apk
 
 on:
   push:
@@ -110,14 +110,27 @@ jobs:
           path: estia-android-nativa.apk
           retention-days: 14
 
-      - name: Nella pre-release «app-anteprima»
+      - name: Nella release «android»
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # La pre-release la crea e la tiene `app.yml`: qui si aggiunge l'APK.
-          if gh release view app-anteprima >/dev/null 2>&1; then
-            gh release upload app-anteprima estia-android-nativa.apk --clobber
-          else
-            echo "::warning::La pre-release app-anteprima non c'è ancora: l'APK resta tra gli artefatti."
-          fi
+          set -euo pipefail
+          # Un solo file con un nome fisso, così il link non cambia mai.
+          cp estia-android-nativa.apk estia-android.apk
+          data="$(date -u +%Y-%m-%d)"
+          link="https://github.com/${GITHUB_REPOSITORY}/releases/download/android/estia-android.apk"
+          note="$(printf '%s\n' \
+            "L'app ESTIA per Android, costruita il ${data} da ${GITHUB_SHA::7}. Si aggiorna da sola a ogni modifica dell'app: il link resta sempre lo stesso." \
+            "" \
+            "**Link da mandare a chi prova:** ${link}" \
+            "" \
+            "Dal telefono: apri il link, scarica \`estia-android.apk\` e aprilo. La prima volta Android chiede di consentire l'installazione da questa fonte. Per aggiornare basta installare la nuova versione sopra la vecchia." \
+            "" \
+            "Per iPhone non c'è un file da scaricare: vedi https://github.com/${GITHUB_REPOSITORY}#scarica-le-app")"
+          gh release view android >/dev/null 2>&1 || \
+            gh release create android --title "ESTIA per Android" --notes "$note" --target "$GITHUB_SHA" --latest
+          git tag -f android "$GITHUB_SHA"
+          git push -f origin refs/tags/android
+          gh release edit android --title "ESTIA per Android" --notes "$note" --prerelease=false --latest
+          gh release upload android estia-android.apk --clobber

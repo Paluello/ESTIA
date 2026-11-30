@@ -23,6 +23,14 @@ ESTIA is **pre-1.0**, and this table says honestly what exists. The authoritativ
 
 **First contact happens on the local network.** A home is installed and used with no domain, no certificates, no port forwarding: people join from the home network, and from then on recognise the home by its key ([ADR 0003](docs/adr/0003-primo-contatto-in-rete-locale.md)).
 
+## Download the apps
+
+|             | How to install                                                                                                                                                                                                                                                                                                                                                   |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Android** | On the phone, open **[estia-android.apk](https://github.com/Paluello/ESTIA/releases/download/android/estia-android.apk)** and install it (the first time, Android asks you to allow installs from this source). The link never changes and always points to the latest build: send it to testers. To update, install the new one over the old one.               |
+| **iPhone**  | There is no file to download: Apple only allows installing apps outside the App Store with a paid developer account (TestFlight). For now the app is installed from a Mac with Xcode onto a connected iPhone, see [`apps/ios/README.md`](apps/ios/README.md#su-un-iphone-vero); with a free Apple account it stops opening after 7 days and must be reinstalled. |
+| **PC**      | Not downloadable yet: the desktop app is built from [`apps/app`](apps/app/README.md).                                                                                                                                                                                                                                                                            |
+
 ## Installing a home
 
 On a machine that stays on — a NAS, a mini-PC, an old laptop with Linux, a Raspberry Pi:

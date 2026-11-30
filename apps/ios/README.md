@@ -39,6 +39,17 @@ cd apps/ios
 
 Se il repository sta su un disco esterno (exFAT), vale quello che dice [`apps/app/README.md`](../app/README.md) sui file `._`: la build va tenuta sul disco interno.
 
+## Su un iPhone vero
+
+Non c'è un file da scaricare: senza un account Apple Developer a pagamento (TestFlight, App Store) l'app si installa solo dal Mac.
+
+1. `./scripts/prepara.sh` (come sopra), poi apri `Estia.xcodeproj` in Xcode.
+2. In Xcode → Settings → Accounts aggiungi il tuo Apple ID; nel target **Estia** → Signing & Capabilities scegli quel team.
+3. Collega l'iPhone (via cavo, o in Wi-Fi sulla stessa rete dopo il primo collegamento), sceglilo in alto come destinazione e premi Run.
+4. La prima volta, sull'iPhone: Impostazioni → Generali → VPN e gestione dispositivi → fidati dello sviluppatore; e attiva la Modalità sviluppatore se iOS la chiede.
+
+Con un Apple ID gratuito l'installazione vale 7 giorni: poi l'app non si apre più e va rifatto il passo 3. Chi prova l'app senza un Mac dovrà aspettare TestFlight.
+
 ## Regole
 
 - Nessuna frase scritta nel codice: `Frasi.t("chiave")`, e `scripts/controlla-frasi.mjs` fallisce in CI se una chiave non è nella tabella.
