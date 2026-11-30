@@ -342,6 +342,7 @@ export class FeedService {
     return this.toCommentView(
       {
         ...created,
+        ...(caller.avatarId === undefined ? {} : { authorAvatarId: caller.avatarId }),
         authorDisplayName: caller.displayName,
         authorUsername: caller.username,
         likeCount: 0,
@@ -570,6 +571,7 @@ export class FeedService {
           kind: "local",
           comment: {
             ...comment,
+            ...(caller.avatarId === undefined ? {} : { authorAvatarId: caller.avatarId }),
             authorDisplayName: caller.displayName,
             authorUsername: caller.username,
             likeCount: 0,
@@ -609,6 +611,7 @@ export class FeedService {
         return this.toCommentView(
           {
             ...comment,
+            ...(caller.avatarId === undefined ? {} : { authorAvatarId: caller.avatarId }),
             authorDisplayName: caller.displayName,
             authorUsername: caller.username,
             likeCount: 0,
@@ -641,6 +644,7 @@ export class FeedService {
         displayName: post.authorDisplayName,
         id: post.authorId,
         username: post.authorUsername,
+        ...(post.authorAvatarId === undefined ? {} : { avatarId: post.authorAvatarId }),
       },
       body: mayRead ? post.body : HIDDEN_PLACEHOLDER,
       canDelete: post.authorId === caller.id || canModerate(caller),
@@ -673,6 +677,7 @@ export class FeedService {
           displayName: comment.authorDisplayName,
           id: comment.authorId,
           username: comment.authorUsername,
+          ...(comment.authorAvatarId === undefined ? {} : { avatarId: comment.authorAvatarId }),
         },
         body: HIDDEN_PLACEHOLDER,
         canDelete: false,
@@ -699,6 +704,7 @@ export class FeedService {
         displayName: comment.authorDisplayName,
         id: comment.authorId,
         username: comment.authorUsername,
+        ...(comment.authorAvatarId === undefined ? {} : { avatarId: comment.authorAvatarId }),
       },
       body: mayRead ? comment.body : HIDDEN_PLACEHOLDER,
       canDelete: own || canModerate(caller),

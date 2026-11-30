@@ -131,6 +131,7 @@ internal fun SchedaPost(
             post.author.username,
             40.dp,
             Modifier.clip(CircleShape).clickable { onApriPersona(chi) },
+            foto = post.author.avatarId,
         )
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

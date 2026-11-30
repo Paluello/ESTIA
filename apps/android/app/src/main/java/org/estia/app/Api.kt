@@ -158,6 +158,13 @@ suspend fun Casa.togliSeguace(id: String) = fai("DELETE", "/api/v1/profile/follo
 
 suspend fun Casa.mioProfilo(): ProfiloMio = chiedi(ProfiloMio.serializer(), "GET", "/api/v1/profile")
 
+/** La foto del profilo (ADR 0055): un'immagine appena caricata con `caricaImmagine`. */
+suspend fun Casa.mettiFoto(mediaId: String): String =
+    chiedi(AvatarMesso.serializer(), "PUT", "/api/v1/profile/avatar", buildJsonObject { put("mediaId", mediaId) })
+        .avatarId
+
+suspend fun Casa.togliFoto() = fai("DELETE", "/api/v1/profile/avatar")
+
 suspend fun Casa.salvaProfilo(nome: String, bio: String, presence: String, openFollows: Boolean): ProfiloMio =
     chiedi(
         ProfiloMio.serializer(),

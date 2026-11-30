@@ -7,10 +7,17 @@ package org.estia.app
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class Utente(val id: String, val username: String, val displayName: String, val role: String? = null)
+data class Utente(
+    val id: String,
+    val username: String,
+    val displayName: String,
+    val role: String? = null,
+    /** La foto del profilo (ADR 0055), se c'è. */
+    val avatarId: String? = null,
+)
 
 @Serializable
-data class Autore(val id: String, val username: String, val displayName: String)
+data class Autore(val id: String, val username: String, val displayName: String, val avatarId: String? = null)
 
 /** Un'immagine come la mostra il feed, con le misure per riservarle lo spazio. */
 @Serializable
@@ -95,6 +102,10 @@ data class Commenti(val comments: List<Commento>)
 @Serializable
 data class MediaCaricato(val id: String, val width: Int, val height: Int)
 
+/** La risposta a `PUT /api/v1/profile/avatar` (ADR 0055). */
+@Serializable
+data class AvatarMesso(val avatarId: String)
+
 /** Il proprio profilo, con le scelte: fin dove arriva e chi può seguire. */
 @Serializable
 data class ProfiloMio(
@@ -103,6 +114,7 @@ data class ProfiloMio(
     val bio: String = "",
     val presence: String = "non_presente",
     val openFollows: Boolean = false,
+    val avatarId: String? = null,
 )
 
 @Serializable
@@ -125,6 +137,7 @@ data class PaginaPersona(
     val leggibile: Boolean? = null,
     /** La stretta di mano con chi guarda (ADR 0053). Assente sul proprio profilo. */
     val stretta: Stretta? = null,
+    val avatarId: String? = null,
 )
 
 /**
@@ -179,7 +192,12 @@ data class IstanzaPubblica(
 
 /** Chi abita la Casa, con il ruolo (`GET /api/v1/casa/persone`). */
 @Serializable
-data class PersonaDiCasa(val username: String, val displayName: String, val role: String) {
+data class PersonaDiCasa(
+    val username: String,
+    val displayName: String,
+    val role: String,
+    val avatarId: String? = null,
+) {
     val amministra: Boolean get() = role == "instance_admin"
     val modera: Boolean get() = role == "instance_moderator"
 }

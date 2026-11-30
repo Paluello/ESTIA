@@ -4,6 +4,7 @@
 // EstiaNet, privato o pubblico — sta in «Chi ti trova, chi ti segue»
 // (`impostazioni/Presenza.tsx`), raggiungibile da qui e dalle impostazioni.
 
+import PhotosUI
 import SwiftUI
 
 struct SchermataModificaProfilo: View {
@@ -19,6 +20,8 @@ struct SchermataModificaProfilo: View {
     @State private var bio = ""
     @State private var errore: String?
     @State private var salvo = false
+    @State private var sceltaFoto: PhotosPickerItem?
+    @State private var cambioFoto = false
 
     private var cambiato: Bool {
         guard let profilo else { return false }
@@ -30,12 +33,35 @@ struct SchermataModificaProfilo: View {
             Form {
                 if let profilo {
                     Section {
-                        HStack {
-                            Spacer()
-                            Avatar(nome: nome.isEmpty ? profilo.displayName : nome, chiave: profilo.username, lato: 88)
-                            Spacer()
+                        VStack(spacing: 8) {
+                            Avatar(nome: nome.isEmpty ? profilo.displayName : nome, chiave: profilo.username,
+                                   lato: 88, foto: profilo.avatarId)
+                            HStack(spacing: 16) {
+                                PhotosPicker(selection: $sceltaFoto, matching: .images) {
+                                    Text(cambioFoto ? "…" : profilo.avatarId == nil
+                                        ? Frasi.t("modifica.foto.aggiungi") : Frasi.t("modifica.foto.cambia"))
+                                        .font(Tema.corpo(.subheadline, peso: .semibold))
+                                        .foregroundStyle(Tema.testoAccento)
+                                }
+                                .buttonStyle(.borderless)
+                                .disabled(cambioFoto)
+                                if profilo.avatarId != nil {
+                                    Button(Frasi.t("modifica.foto.togli"), role: .destructive) {
+                                        Task { await togliFoto() }
+                                    }
+                                    .font(Tema.corpo(.subheadline, peso: .semibold))
+                                    .buttonStyle(.borderless)
+                                    .disabled(cambioFoto)
+                                }
+                            }
                         }
+                        .frame(maxWidth: .infinity)
                         .listRowBackground(Color.clear)
+                        .onChange(of: sceltaFoto) { _, scelta in
+                            guard let scelta else { return }
+                            sceltaFoto = nil
+                            Task { await cambiaFoto(scelta) }
+                        }
                     }
                     if let errore {
                         Section {
@@ -143,6 +169,42 @@ struct SchermataModificaProfilo: View {
             errore = nil
         } catch {
             errore = Frasi.errore(error, ripiego: Frasi.t("comune.non_ha_funzionato"))
+        }
+    }
+
+    /// La foto si cambia subito, non con «Fine»: è un file, non un campo.
+    private func cambiaFoto(_ scelta: PhotosPickerItem) async {
+        cambioFoto = true
+        errore = nil
+        defer { cambioFoto = false }
+        do {
+            guard let grezzi = try await scelta.loadTransferable(type: Data.self),
+                  let pronta = Immagini.preparaQuadrata(grezzi)
+            else {
+                errore = Frasi.t("modifica.foto.errore")
+                return
+            }
+            let caricata = try await casa.caricaImmagine(pronta, tipo: "image/jpeg")
+            let messa = try await casa.chiedi(
+                AvatarMesso.self, "PUT", "/api/v1/profile/avatar", corpo: CambioAvatar(mediaId: caricata.id)
+            )
+            profilo?.avatarId = messa.avatarId
+            await casa.aggiornaUtente()
+        } catch {
+            errore = Frasi.errore(error, ripiego: Frasi.t("modifica.foto.errore"))
+        }
+    }
+
+    private func togliFoto() async {
+        cambioFoto = true
+        errore = nil
+        defer { cambioFoto = false }
+        do {
+            try await casa.esegui("DELETE", "/api/v1/profile/avatar")
+            profilo?.avatarId = nil
+            await casa.aggiornaUtente()
+        } catch {
+            errore = Frasi.errore(error, ripiego: Frasi.t("modifica.foto.errore"))
         }
     }
 

@@ -172,7 +172,7 @@ fun Impostazioni(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Volto(io.displayName, io.username, 52.dp)
+                    Volto(io.displayName, io.username, 52.dp, foto = io.avatarId)
                     Column(Modifier.weight(1f)) {
                         Text(io.displayName, style = MaterialTheme.typography.titleLarge)
                         Text(

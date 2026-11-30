@@ -1,10 +1,15 @@
+import { useEffect, useState } from "react";
+
+import { mediaObjectUrl } from "../media.js";
+import { useTokenSeCe } from "../state.js";
+
 /**
- * La faccia di una persona, finché non c'è una faccia.
+ * La faccia di una persona.
  *
- * Le foto profilo non esistono ancora in ESTIA — non nello schema, non nelle
- * API — quindi qui si mostrano le iniziali su un fondo colorato. Lo slot per
- * l'immagine c'è già: il giorno che il profilo porterà un `avatarId`, entra
- * `src` e il resto di questo componente non cambia.
+ * Con una foto del profilo ([ADR 0055]) si mostra la sua miniatura, scesa con
+ * la sessione come ogni immagine (ADR 0012); senza, o finché non è arrivata,
+ * le iniziali su un fondo colorato. Le iniziali restano sotto, così una foto
+ * che non arriva non lascia un buco.
  *
  * Il colore **è una classe**, non un attributo `style`, e la ragione è la
  * policy dell'istanza: `style-src 'self'` senza `unsafe-inline` fa scartare dal
@@ -49,15 +54,47 @@ export interface AvatarProps {
   /** Lo username: decide il colore, perché non cambia quando cambia il nome. */
   username: string;
   size?: AvatarSize;
+  /** La foto del profilo, se la persona ne ha una. */
+  avatarId?: string | undefined;
 }
 
-export function Avatar({ displayName, username, size = "md" }: AvatarProps): React.ReactElement {
+export function Avatar({
+  avatarId,
+  displayName,
+  username,
+  size = "md",
+}: AvatarProps): React.ReactElement {
+  const token = useTokenSeCe();
+  const [foto, setFoto] = useState<{ id: string; url: string } | undefined>();
+
+  useEffect(() => {
+    if (avatarId === undefined || token === undefined) {
+      return;
+    }
+    let vivo = true;
+    mediaObjectUrl(token, avatarId, "thumbnail").then(
+      (url) => {
+        if (vivo) {
+          setFoto({ id: avatarId, url });
+        }
+      },
+      () => {
+        // Restano le iniziali.
+      },
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [avatarId, token]);
+
+  const mostrata = foto !== undefined && foto.id === avatarId ? foto.url : undefined;
+
   return (
     <span
       aria-hidden="true"
       className={`avatar avatar--${size} avatar--c${String(paletteOf(username))}`}
     >
-      {initialsOf(displayName, username)}
+      {mostrata === undefined ? initialsOf(displayName, username) : <img alt="" src={mostrata} />}
     </span>
   );
 }

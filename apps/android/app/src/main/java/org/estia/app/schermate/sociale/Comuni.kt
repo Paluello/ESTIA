@@ -4,6 +4,7 @@
 
 package org.estia.app.schermate.sociale
 
+import android.net.Uri
 import android.os.Build
 import android.text.format.DateUtils
 import android.view.HapticFeedbackConstants
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
@@ -32,12 +34,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -50,12 +54,49 @@ import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import org.estia.app.Casa
 import org.estia.app.Frasi
+import org.estia.app.LocalCasa
 import org.estia.app.schermate.chat.Avatar
 
-/** Il volto di una persona: le iniziali nel cerchio, col colore del suo nome (come il web). */
+/**
+ * Il volto di una persona: la foto del profilo se c'è (ADR 0055), sopra le
+ * iniziali nel cerchio col colore del suo nome (come il web). Se la foto non
+ * arriva, restano le iniziali.
+ */
 @Composable
-internal fun Volto(nome: String, username: String, grandezza: Dp, modifier: Modifier = Modifier) {
-    Avatar(nome.ifBlank { username }, username, grandezza, modifier)
+internal fun Volto(
+    nome: String,
+    username: String,
+    grandezza: Dp,
+    modifier: Modifier = Modifier,
+    foto: String? = null,
+) {
+    val casa = LocalCasa.current
+    Box(modifier.size(grandezza), contentAlignment = Alignment.Center) {
+        Avatar(nome.ifBlank { username }, username, grandezza)
+        if (foto != null && casa != null) {
+            val lato = with(LocalDensity.current) { grandezza.roundToPx() }
+            val percorso = "/api/v1/media/${Uri.encode(foto)}/thumb"
+            val immagine by produceState<ImageBitmap?>(casa.immagini.giaPronta(percorso, lato), percorso, lato) {
+                if (value == null) {
+                    value = try {
+                        casa.immagini.prendi(percorso, lato)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        null
+                    }
+                }
+            }
+            immagine?.let {
+                Image(
+                    bitmap = it,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(grandezza).clip(CircleShape),
+                )
+            }
+        }
+    }
 }
 
 /** Da quanto, nella lingua del telefono: «3 min fa». */

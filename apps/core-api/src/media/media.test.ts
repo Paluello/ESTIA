@@ -618,3 +618,130 @@ function storedFiles(dataDir: string): string[] {
     .filter((entry) => entry.isFile())
     .map((entry) => entry.name);
 }
+
+describe("la foto del profilo (ADR 0055)", () => {
+  function setAvatar(app: FastifyInstance, token: string, mediaId: string) {
+    return app.inject({
+      headers: bearer(token),
+      method: "PUT",
+      payload: { mediaId },
+      url: "/api/v1/profile/avatar",
+    });
+  }
+
+  it("diventa la faccia di chi l'ha caricata, ovunque compaia", async () => {
+    await withInstance(async ({ app, anna, marco }) => {
+      const foto = await uploadPhoto(app, anna, 400, 400);
+
+      expect((await setAvatar(app, anna, foto.id)).json()).toEqual({ avatarId: foto.id });
+
+      const me = await app.inject({ headers: bearer(anna), method: "GET", url: "/api/v1/auth/me" });
+      expect(me.json().avatarId).toBe(foto.id);
+
+      expect((await publish(app, anna, "Ciao a tutti")).statusCode).toBe(201);
+      const timeline = await app.inject({
+        headers: bearer(marco),
+        method: "GET",
+        url: "/api/v1/posts",
+      });
+      expect(timeline.json().posts[0].author.avatarId).toBe(foto.id);
+
+      const profilo = await app.inject({
+        headers: bearer(marco),
+        method: "GET",
+        url: "/api/v1/profiles/anna",
+      });
+      expect(profilo.json().avatarId).toBe(foto.id);
+
+      const miniatura = await app.inject({
+        headers: bearer(marco),
+        method: "GET",
+        url: `/api/v1/media/${foto.id}/thumb`,
+      });
+      expect(miniatura.statusCode).toBe(200);
+    });
+  });
+
+  it("si mette solo con un'immagine propria e non ancora usata", async () => {
+    await withInstance(async ({ app, anna, marco }) => {
+      const diMarco = await uploadPhoto(app, marco);
+      expect((await setAvatar(app, anna, diMarco.id)).statusCode).toBe(404);
+
+      const inUnPost = await uploadPhoto(app, anna);
+      await publish(app, anna, "Una foto", [{ id: inUnPost.id }]);
+      expect((await setAvatar(app, anna, inUnPost.id)).statusCode).toBe(409);
+
+      // E la foto del profilo non finisce in un post.
+      const faccia = await uploadPhoto(app, anna);
+      expect((await setAvatar(app, anna, faccia.id)).statusCode).toBe(200);
+      expect((await publish(app, anna, "Rubata", [{ id: faccia.id }])).statusCode).toBe(409);
+    });
+  });
+
+  it("cambiandola, quella di prima si dimentica; togliendola, si torna alle iniziali", async () => {
+    await withInstance(async ({ app, anna, dataDir }) => {
+      const prima = await uploadPhoto(app, anna);
+      const dopo = await uploadPhoto(app, anna);
+      await setAvatar(app, anna, prima.id);
+      await setAvatar(app, anna, dopo.id);
+
+      expect(storedFiles(dataDir)).toHaveLength(2);
+      expect(
+        (
+          await app.inject({
+            headers: bearer(anna),
+            method: "GET",
+            url: `/api/v1/media/${prima.id}`,
+          })
+        ).statusCode,
+      ).toBe(404);
+
+      const tolta = await app.inject({
+        headers: bearer(anna),
+        method: "DELETE",
+        url: "/api/v1/profile/avatar",
+      });
+      expect(tolta.statusCode).toBe(204);
+      expect(storedFiles(dataDir)).toHaveLength(0);
+
+      const me = await app.inject({ headers: bearer(anna), method: "GET", url: "/api/v1/auth/me" });
+      expect(me.json().avatarId).toBeUndefined();
+    });
+  });
+
+  it("non la raccoglie la pulizia degli orfani", async () => {
+    await withTempDataDir(async (dataDir) => {
+      let now = new Date("2026-08-14T10:00:00.000Z");
+      const app = await buildApp(configFor(dataDir), { now: () => now, setupToken: SETUP_TOKEN });
+
+      try {
+        await app.inject({
+          method: "POST",
+          payload: {
+            adminPassword: ADMIN.password,
+            adminUsername: ADMIN.username,
+            name: "Via Roma",
+            setupToken: SETUP_TOKEN,
+          },
+          url: "/api/v1/instance/setup",
+        });
+        const token = (
+          await app.inject({
+            method: "POST",
+            payload: { password: ADMIN.password, username: ADMIN.username },
+            url: "/api/v1/auth/login",
+          })
+        ).json().token;
+
+        const faccia = await uploadPhoto(app, token);
+        expect((await setAvatar(app, token, faccia.id)).statusCode).toBe(200);
+
+        now = new Date("2026-08-20T10:00:00.000Z");
+        expect(await app.mediaService.sweepOrphans()).toBe(0);
+        expect(storedFiles(dataDir)).toHaveLength(2);
+      } finally {
+        await app.close();
+      }
+    });
+  });
+});

@@ -117,7 +117,7 @@ fun SchermataCasa(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Volto(p.displayName, p.username, 36.dp)
+                        Volto(p.displayName, p.username, 36.dp, foto = p.avatarId)
                         Column(Modifier.weight(1f)) {
                             Text(p.displayName, style = MaterialTheme.typography.bodyLarge)
                             Text("@${p.username}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

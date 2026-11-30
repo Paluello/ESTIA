@@ -238,7 +238,7 @@ struct Bacheca: View {
                 } label: {
                     HStack(spacing: 10) {
                         if let io = casa.utente {
-                            Avatar(nome: io.displayName, chiave: io.username, lato: 28)
+                            Avatar(nome: io.displayName, chiave: io.username, lato: 28, foto: io.avatarId)
                         }
                         Text(Frasi.t("insegna.scrivi"))
                             .font(Tema.corpo(.subheadline))

@@ -33,6 +33,13 @@ export interface MediaRepository {
   softDelete(ids: readonly string[], deletedAt: string): void;
   listOrphans(createdBefore: string): MediaRecord[];
   listForPost(postId: string): MediaRecord[];
+  /** La foto del profilo di un membro, se ne ha una (ADR 0055). */
+  avatarOf(userId: string): string | undefined;
+  /**
+   * Mette `mediaId` come foto di `userId`, segnandola usata perché la raccolta
+   * degli orfani non la tocchi; `null` la toglie. Restituisce quella di prima.
+   */
+  setAvatar(userId: string, mediaId: string | null, at: string): string | undefined;
 }
 
 type MediaRow = {
@@ -187,10 +194,42 @@ export class SqliteMediaRepository implements MediaRepository {
     const rows = this.database
       .prepare(
         `SELECT ${COLUMNS} FROM media
-         WHERE post_id IS NULL AND deleted_at IS NULL AND created_at < ?`,
+         WHERE post_id IS NULL AND attached_at IS NULL AND deleted_at IS NULL
+           AND created_at < ?`,
       )
       .all(createdBefore) as MediaRow[];
 
     return rows.map(toRecord);
+  }
+
+  public avatarOf(userId: string): string | undefined {
+    const row = this.database
+      .prepare("SELECT avatar_id FROM users WHERE id = ? AND deleted_at IS NULL")
+      .get(userId) as { avatar_id: string | null } | undefined;
+
+    return row?.avatar_id ?? undefined;
+  }
+
+  public setAvatar(userId: string, mediaId: string | null, at: string): string | undefined {
+    const before = this.avatarOf(userId);
+
+    this.database.exec("BEGIN");
+    try {
+      if (mediaId !== null) {
+        this.database
+          .prepare(
+            `UPDATE media SET attached_at = ?
+              WHERE id = ? AND post_id IS NULL AND attached_at IS NULL AND deleted_at IS NULL`,
+          )
+          .run(at, mediaId);
+      }
+      this.database.prepare("UPDATE users SET avatar_id = ? WHERE id = ?").run(mediaId, userId);
+      this.database.exec("COMMIT");
+    } catch (error) {
+      this.database.exec("ROLLBACK");
+      throw error;
+    }
+
+    return before;
   }
 }

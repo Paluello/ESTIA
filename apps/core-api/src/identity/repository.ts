@@ -12,6 +12,8 @@ export interface UserRecord {
   role: UserRole;
   createdAt: string;
   deletedAt: string | null;
+  /** La foto del profilo (ADR 0055). */
+  avatarId?: string;
 }
 
 export interface SessionRecord {
@@ -76,6 +78,7 @@ type UserRow = {
   role: string;
   created_at: string;
   deleted_at: string | null;
+  avatar_id?: string | null;
 };
 
 type SessionRow = {
@@ -98,6 +101,7 @@ function toUser(row: UserRow): UserRecord {
     passwordHash: row.password_hash,
     role: row.role as UserRole,
     username: row.username,
+    ...(row.avatar_id ? { avatarId: row.avatar_id } : {}),
   };
 }
 
@@ -114,7 +118,8 @@ function toSession(row: SessionRow): SessionRecord {
   };
 }
 
-const USER_COLUMNS = "id, username, display_name, password_hash, role, created_at, deleted_at";
+const INSERT_COLUMNS = "id, username, display_name, password_hash, role, created_at, deleted_at";
+const USER_COLUMNS = `${INSERT_COLUMNS}, avatar_id`;
 const SESSION_COLUMNS =
   "id, user_id, token_hash, device_label, created_at, last_seen_at, expires_at, revoked_at";
 
@@ -124,7 +129,7 @@ export class SqliteUserRepository implements UserRepository {
   public create(record: UserRecord): void {
     this.database
       .prepare(
-        `INSERT INTO users (${USER_COLUMNS})
+        `INSERT INTO users (${INSERT_COLUMNS})
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(

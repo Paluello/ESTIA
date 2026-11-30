@@ -301,7 +301,7 @@ fun Crea(casa: Casa, bozza: Bozza, onChiudi: () -> Unit, onPubblicato: (Post, Mo
                     }
                 }
                 Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    io?.let { Volto(it.displayName, it.username, 40.dp) }
+                    io?.let { Volto(it.displayName, it.username, 40.dp, foto = it.avatarId) }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         io?.let { Text(it.displayName, style = MaterialTheme.typography.titleSmall) }
                         SceltaLente(destinazione, { bozza.destinazione = it })

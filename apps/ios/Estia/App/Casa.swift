@@ -11,6 +11,8 @@ struct Utente: Decodable, Equatable {
     /// `instance_admin`, `instance_moderator` o `member`. Manca solo nella
     /// risposta dell'ingresso, prima di rileggere `/auth/me`.
     let role: String?
+    /// La foto del profilo (ADR 0055), se c'è.
+    let avatarId: String?
 }
 
 enum ErroreCasa: Error {

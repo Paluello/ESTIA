@@ -54,7 +54,7 @@ struct SchermataCasa: View {
                 ForEach(persone.persone) { p in
                     NavigationLink(value: RiferimentoPersona(username: p.username, instanceKey: nil)) {
                         HStack(spacing: 12) {
-                            Avatar(nome: p.displayName, chiave: p.username, lato: 40)
+                            Avatar(nome: p.displayName, chiave: p.username, lato: 40, foto: p.avatarId)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(p.displayName)
                                     .font(Tema.corpo(.body, peso: .semibold))

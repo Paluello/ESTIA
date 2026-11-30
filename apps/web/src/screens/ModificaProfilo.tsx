@@ -1,10 +1,11 @@
 import { DISPLAY_NAME_MAX_LENGTH, type ProfileView } from "@estia/contracts";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { api } from "../api.js";
 import { spiega } from "../errori.js";
 import { useT } from "../lingua.js";
+import { prepareAvatar } from "../media.js";
 import { useSignedIn } from "../state.js";
 import { Alert, Avatar, Button, ListRow, TextAreaField, TextField } from "../ui/index.js";
 
@@ -28,6 +29,8 @@ export function ModificaProfilo(): React.ReactElement {
   const [bio, setBio] = useState("");
   const [errore, setErrore] = useState<string | undefined>();
   const [salvando, setSalvando] = useState(false);
+  const [foto, setFoto] = useState<"ferma" | "carico">("ferma");
+  const sceltaFoto = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     void api.profile(token).then((mio) => {
@@ -61,6 +64,43 @@ export function ModificaProfilo(): React.ReactElement {
     } catch (causa) {
       setErrore(spiega(causa, t("modifica.errore")));
       setSalvando(false);
+    }
+  };
+
+  /** La foto si cambia subito, non con «Fine»: è un file, non un campo del modulo. */
+  const cambiaFoto = async (file: File): Promise<void> => {
+    setFoto("carico");
+    setErrore(undefined);
+    try {
+      const caricata = await api.uploadMedia(token, await prepareAvatar(file));
+      const { avatarId } = await api.setAvatar(token, caricata.id);
+      setProfilo((prima) => (prima === undefined ? prima : { ...prima, avatarId }));
+      await refreshUser();
+    } catch (causa) {
+      setErrore(spiega(causa, t("modifica.foto.errore")));
+    } finally {
+      setFoto("ferma");
+    }
+  };
+
+  const togliFoto = async (): Promise<void> => {
+    setFoto("carico");
+    setErrore(undefined);
+    try {
+      await api.removeAvatar(token);
+      setProfilo((prima) => {
+        if (prima === undefined) {
+          return prima;
+        }
+        const resto = { ...prima };
+        delete resto.avatarId;
+        return resto;
+      });
+      await refreshUser();
+    } catch (causa) {
+      setErrore(spiega(causa, t("modifica.foto.errore")));
+    } finally {
+      setFoto("ferma");
     }
   };
 
@@ -105,7 +145,44 @@ export function ModificaProfilo(): React.ReactElement {
               value={`@${profilo.username}`}
             />
           </div>
-          <Avatar displayName={nome || profilo.displayName} size="xl" username={profilo.username} />
+          <div className="modifica-foto">
+            <Avatar
+              avatarId={profilo.avatarId}
+              displayName={nome || profilo.displayName}
+              size="xl"
+              username={profilo.username}
+            />
+            <input
+              accept="image/jpeg,image/png,image/webp"
+              aria-label={t("modifica.foto.scegli")}
+              hidden
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file !== undefined) {
+                  void cambiaFoto(file);
+                }
+              }}
+              ref={sceltaFoto}
+              type="file"
+            />
+            <Button
+              disabled={foto === "carico"}
+              onClick={() => sceltaFoto.current?.click()}
+              variant="quiet"
+            >
+              {foto === "carico"
+                ? "…"
+                : profilo.avatarId === undefined
+                  ? t("modifica.foto.aggiungi")
+                  : t("modifica.foto.cambia")}
+            </Button>
+            {profilo.avatarId !== undefined && (
+              <Button disabled={foto === "carico"} onClick={() => void togliFoto()} variant="quiet">
+                {t("modifica.foto.togli")}
+              </Button>
+            )}
+          </div>
         </div>
 
         <TextAreaField

@@ -412,7 +412,7 @@ private fun Testa(
                     }
                 }
             }
-            Volto(p.displayName, p.username, 76.dp)
+            Volto(p.displayName, p.username, 76.dp, foto = p.avatarId)
         }
         if (!tu) stretta()
         if (p.bio.isNotBlank()) Text(p.bio, style = MaterialTheme.typography.bodyLarge)

@@ -113,6 +113,55 @@ enum Immagini {
     }
 }
 
+extension Immagini {
+    /// La foto del profilo (ADR 0055): il quadrato centrale, a 512 punti,
+    /// JPEG senza metadati come ogni altra immagine.
+    static func preparaQuadrata(_ dati: Data) -> Data? {
+        guard let intera = rimpicciolisci(dati, lato: 1600), let cg = intera.cgImage else { return nil }
+        let lato = min(cg.width, cg.height)
+        let ritaglio = CGRect(x: (cg.width - lato) / 2, y: (cg.height - lato) / 2, width: lato, height: lato)
+        guard let quadrato = cg.cropping(to: ritaglio) else { return nil }
+        let uscita = CGFloat(min(512, lato))
+        let formato = UIGraphicsImageRendererFormat()
+        formato.scale = 1
+        let disegnata = UIGraphicsImageRenderer(size: CGSize(width: uscita, height: uscita), format: formato).image { _ in
+            UIImage(cgImage: quadrato).draw(in: CGRect(x: 0, y: 0, width: uscita, height: uscita))
+        }
+        return disegnata.jpegData(compressionQuality: 0.85)
+    }
+}
+
+/// La foto del profilo dentro il cerchio: se non arriva, restano le iniziali
+/// che stanno sotto.
+struct FotoAvatar: View {
+    @EnvironmentObject private var casa: Casa
+    let id: String
+    let lato: CGFloat
+
+    @State private var immagine: UIImage?
+    @Environment(\.displayScale) private var scala
+
+    var body: some View {
+        Group {
+            if let immagine {
+                Image(uiImage: immagine)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: lato, height: lato)
+                    .clipShape(Circle())
+                    .transition(.opacity)
+            } else {
+                Color.clear
+            }
+        }
+        .task(id: id) {
+            immagine = try? await Immagini.carica(
+                "/api/v1/media/\(Percorso.pezzo(id))/thumb", lato: lato * scala, casa: casa
+            )
+        }
+    }
+}
+
 enum ErroreImmagine: Error {
     case nonSiApre
 }

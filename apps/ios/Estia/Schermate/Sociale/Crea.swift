@@ -57,7 +57,7 @@ struct SchermataCrea: View {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(alignment: .top, spacing: 12) {
                         if let io = casa.utente {
-                            Avatar(nome: io.displayName, chiave: io.username, lato: 40)
+                            Avatar(nome: io.displayName, chiave: io.username, lato: 40, foto: io.avatarId)
                         }
                         VStack(alignment: .leading, spacing: 6) {
                             if let io = casa.utente {

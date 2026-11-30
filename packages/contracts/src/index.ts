@@ -287,6 +287,8 @@ export interface AuthenticatedUser {
   role: UserRole;
   /** Preferenze UI personali: come vedi ESTIA, non come ti vedono gli altri. */
   appearance: UiPreferences;
+  /** La foto del profilo, se c'è: si legge da `/api/v1/media/:id/thumb` (ADR 0055). */
+  avatarId?: string;
 }
 
 export const authenticatedUserSchema = {
@@ -299,6 +301,7 @@ export const authenticatedUserSchema = {
     displayName: { type: "string" },
     role: { type: "string", enum: USER_ROLES },
     appearance: uiPreferencesSchema,
+    avatarId: { type: "string" },
   },
 } as const;
 
@@ -381,6 +384,8 @@ export interface AuthorView {
   id: string;
   username: string;
   displayName: string;
+  /** La foto del profilo, se c'è: si legge da `/api/v1/media/:id/thumb` (ADR 0055). */
+  avatarId?: string;
 }
 
 export const authorViewSchema = {
@@ -391,6 +396,7 @@ export const authorViewSchema = {
     id: { type: "string" },
     username: { type: "string" },
     displayName: { type: "string" },
+    avatarId: { type: "string" },
   },
 } as const;
 
@@ -401,6 +407,20 @@ export const authorViewSchema = {
  */
 export const MEDIA_MAX_PER_POST = 4;
 export const MEDIA_ALT_TEXT_MAX_LENGTH = 300;
+
+/** Mettere una foto del profilo: un'immagine appena caricata con `POST /api/v1/media`. */
+export interface AvatarRequest {
+  mediaId: string;
+}
+
+export const avatarRequestSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["mediaId"],
+  properties: {
+    mediaId: { type: "string", minLength: 1, maxLength: 64 },
+  },
+} as const;
 
 /** Answer to an upload. The bytes live behind an authenticated route (ADR 0012). */
 export interface MediaView {
@@ -1792,6 +1812,8 @@ export interface ProfileView {
    * succede quando chi ti ha trovato preme il pulsante. Default chiuso.
    */
   openFollows: boolean;
+  /** La foto del profilo, se c'è: si legge da `/api/v1/media/:id/thumb` (ADR 0055). */
+  avatarId?: string;
 }
 
 export const profileViewSchema = {
@@ -1804,6 +1826,7 @@ export const profileViewSchema = {
     bio: { type: "string" },
     presence: { type: "string", enum: PRESENCE_STATES },
     openFollows: { type: "boolean" },
+    avatarId: { type: "string" },
   },
 } as const;
 
@@ -1861,6 +1884,8 @@ export interface PersonView {
   leggibile?: boolean;
   /** La stretta di mano con chi guarda ([ADR 0053]). Assente sul proprio profilo. */
   stretta?: StrettaView;
+  /** La foto del profilo, se c'è: si legge da `/api/v1/media/:id/thumb` (ADR 0055). */
+  avatarId?: string;
 }
 
 export const personViewSchema = {
@@ -1896,6 +1921,7 @@ export const personViewSchema = {
       },
     },
     leggibile: { type: "boolean" },
+    avatarId: { type: "string" },
     stretta: {
       type: "object",
       additionalProperties: false,
@@ -2017,6 +2043,8 @@ export interface PersonaDiCasa {
   username: string;
   displayName: string;
   role: UserRole;
+  /** La foto del profilo, se c'è: si legge da `/api/v1/media/:id/thumb` (ADR 0055). */
+  avatarId?: string;
 }
 
 export const personaDiCasaSchema = {
@@ -2027,6 +2055,7 @@ export const personaDiCasaSchema = {
     username: { type: "string" },
     displayName: { type: "string" },
     role: { type: "string", enum: USER_ROLES },
+    avatarId: { type: "string" },
   },
 } as const;
 

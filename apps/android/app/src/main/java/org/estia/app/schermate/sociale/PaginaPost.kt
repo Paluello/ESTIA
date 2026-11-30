@@ -296,7 +296,7 @@ internal fun PaginaPost(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    io?.let { Volto(it.displayName, it.username, 32.dp) }
+                    io?.let { Volto(it.displayName, it.username, 32.dp, foto = it.avatarId) }
                     val segnaposto = when {
                         risponde != null -> Frasi.t("commento.rispondi_a", mapOf("nome" to risponde!!.author.displayName))
                         io?.username == p.author.username && p.remoto == null -> Frasi.t("commento.rispondi_a_te")
@@ -359,6 +359,7 @@ private fun RigaCommento(
             commento.author.username,
             if (rientro) 28.dp else 36.dp,
             Modifier.clip(CircleShape).clickable(onClick = onApriPersona),
+            foto = commento.author.avatarId,
         )
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

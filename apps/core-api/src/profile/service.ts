@@ -31,6 +31,7 @@ export interface ProfileView {
   bio: string;
   presence: Presence;
   openFollows: boolean;
+  avatarId?: string;
 }
 
 export interface ProfileServiceOptions {
@@ -88,6 +89,7 @@ export class ProfileService implements ProfileDirectory {
       displayName: m.displayName,
       role: m.role as UserRole,
       username: m.username,
+      ...(m.avatarId === undefined ? {} : { avatarId: m.avatarId }),
     }));
   }
 
@@ -166,6 +168,7 @@ function toView(record: ProfileRecord): ProfileView {
     openFollows: record.openFollows,
     presence: record.presence,
     username: record.username,
+    ...(record.avatarId === undefined ? {} : { avatarId: record.avatarId }),
   };
 }
 

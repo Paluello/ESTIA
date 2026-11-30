@@ -246,6 +246,7 @@ export function Cerca(): React.ReactElement {
                   <div className="row" key={trovato.username}>
                     <PersonLink className="row__hit" username={trovato.username}>
                       <Avatar
+                        avatarId={trovato.avatarId}
                         displayName={trovato.displayName}
                         size="md"
                         username={trovato.username}

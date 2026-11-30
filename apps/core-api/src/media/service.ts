@@ -208,7 +208,8 @@ export class MediaService {
         throw new DomainError("media_not_found", 404);
       }
 
-      if (record.postId !== null) {
+      // Già in un post, o già foto del profilo: non si sposta.
+      if (record.postId !== null || record.attachedAt !== null) {
         throw new DomainError("media_already_used", 409);
       }
 
@@ -325,6 +326,48 @@ export class MediaService {
       // The row says it exists and the file does not: the instance says so
       // plainly rather than answering with something else.
       throw new DomainError("media_missing", 410);
+    }
+  }
+
+  /**
+   * La foto del profilo (ADR 0055): un'immagine che il membro ha appena
+   * caricato, sua e non ancora usata. Quella di prima si dimentica, file
+   * compresi, perché nessun'altra cosa la nomina.
+   */
+  public async setAvatar(caller: AuthenticatedUser, mediaId: string): Promise<string> {
+    const record = this.repository.find(mediaId);
+
+    if (record === undefined || record.ownerId !== caller.id || record.deletedAt !== null) {
+      throw new DomainError("media_not_found", 404);
+    }
+
+    if (this.repository.avatarOf(caller.id) === mediaId) {
+      return mediaId;
+    }
+
+    if (record.postId !== null || record.attachedAt !== null) {
+      throw new DomainError("media_already_used", 409);
+    }
+
+    const before = this.repository.setAvatar(caller.id, mediaId, this.now().toISOString());
+    await this.forgetById(before);
+
+    return mediaId;
+  }
+
+  /** Torna alle iniziali. */
+  public async clearAvatar(caller: AuthenticatedUser): Promise<void> {
+    const before = this.repository.setAvatar(caller.id, null, this.now().toISOString());
+    await this.forgetById(before);
+  }
+
+  private async forgetById(id: string | undefined): Promise<void> {
+    if (id === undefined) {
+      return;
+    }
+    const record = this.repository.find(id);
+    if (record !== undefined && record.deletedAt === null) {
+      await this.forget([record]);
     }
   }
 

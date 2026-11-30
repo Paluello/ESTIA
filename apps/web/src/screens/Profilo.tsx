@@ -288,7 +288,12 @@ export function Profilo(): React.ReactElement {
         {persona !== undefined && (
           <div className="persona">
             <div className="persona__testa">
-              <Avatar displayName={persona.displayName} size="xl" username={persona.username} />
+              <Avatar
+                avatarId={persona.avatarId}
+                displayName={persona.displayName}
+                size="xl"
+                username={persona.username}
+              />
               <span className="grow" />
               {azione(persona)}
             </div>

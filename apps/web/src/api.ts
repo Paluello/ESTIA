@@ -226,6 +226,13 @@ export const api = {
     return payload as MediaView;
   },
 
+  /** La foto del profilo (ADR 0055): un'immagine appena caricata con `uploadMedia`. */
+  setAvatar: (token: string, mediaId: string): Promise<{ avatarId: string }> =>
+    request("/api/v1/profile/avatar", { body: { mediaId }, method: "PUT", token }),
+
+  removeAvatar: (token: string): Promise<void> =>
+    request("/api/v1/profile/avatar", { method: "DELETE", token }),
+
   /**
    * Uno dei due feed. Non un filtro sopra un elenco unico: un post sta
    * nell'istanza oppure nella rete, mai in tutti e due (ADR 0018).

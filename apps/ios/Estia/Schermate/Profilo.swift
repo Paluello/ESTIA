@@ -65,7 +65,7 @@ struct SchermataImpostazioni: View {
                         modifica = true
                     } label: {
                         HStack(spacing: 14) {
-                            Avatar(nome: utente.displayName, chiave: utente.username, lato: 52)
+                            Avatar(nome: utente.displayName, chiave: utente.username, lato: 52, foto: utente.avatarId)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(utente.displayName)
                                     .font(Tema.titolo(20, relativo: .title3))

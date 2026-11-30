@@ -218,7 +218,12 @@ export function Composer({ feed, onPublished }: ComposerProps): React.ReactEleme
   return (
     <form className="composer composer--modal" onSubmit={(event) => void publish(event)}>
       <div className="composer__corpo">
-        <Avatar displayName={user.displayName} size="md" username={user.username} />
+        <Avatar
+          avatarId={user.avatarId}
+          displayName={user.displayName}
+          size="md"
+          username={user.username}
+        />
 
         <div className="composer__main">
           <div className="composer__chi">
