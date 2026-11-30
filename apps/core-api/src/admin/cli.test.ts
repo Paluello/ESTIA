@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { createQrMatrix } from "@estia/contracts";
 
-import { qrPerTerminale } from "./cli.js";
+import { erroreUsername, qrPerTerminale } from "./cli.js";
 
 const INVITO = "estia://invito?casa=" + "a".repeat(64) + "&codice=ABCD-EFGH-IJKL";
 
@@ -26,5 +26,21 @@ describe("il QR nel terminale", () => {
 
     expect(righe[0]?.slice(8, -4)).toMatch(/^█+$/);
     expect(righe.at(-1)?.slice(8, -4)).toMatch(/^[█▀]+$/);
+  });
+});
+
+describe("il nome utente in configura", () => {
+  it("accetta quello che accetta la Casa", () => {
+    expect(erroreUsername("palu")).toBeUndefined();
+    expect(erroreUsername("mattia.p_1")).toBeUndefined();
+  });
+
+  it("spiega le maiuscole e propone la versione giusta", () => {
+    expect(erroreUsername("Palu_")).toContain("«palu»");
+  });
+
+  it("rifiuta un nome che finisce con un segno o è troppo corto", () => {
+    expect(erroreUsername("palu_")).toBeDefined();
+    expect(erroreUsername("pa")).toBe("Fra 3 e 32 caratteri.");
   });
 });

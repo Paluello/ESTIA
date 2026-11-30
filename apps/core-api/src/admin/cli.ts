@@ -2,7 +2,7 @@ import process from "node:process";
 import readline from "node:readline/promises";
 import { Writable } from "node:stream";
 
-import { createQrMatrix } from "@estia/contracts";
+import { PASSWORD_MIN_LENGTH, USERNAME_PATTERN, createQrMatrix } from "@estia/contracts";
 
 /**
  * Amministrare la Casa da un terminale, senza browser.
@@ -212,6 +212,39 @@ async function accedi(): Promise<string> {
   return token;
 }
 
+/** Il motivo per cui la Casa rifiuterebbe questo nome utente, se lo rifiuterebbe. */
+export function erroreUsername(valore: string): string | undefined {
+  if (new RegExp(USERNAME_PATTERN).test(valore)) {
+    return undefined;
+  }
+
+  if (valore !== valore.toLowerCase()) {
+    return `Solo minuscole: per esempio «${valore.toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, "")}».`;
+  }
+
+  if (valore.length < 3 || valore.length > 32) {
+    return "Fra 3 e 32 caratteri.";
+  }
+
+  return "Solo minuscole, numeri e . _ -, e deve iniziare e finire con una lettera o un numero.";
+}
+
+async function chiediFinché(
+  domanda: string,
+  errore: (valore: string) => string | undefined,
+): Promise<string> {
+  for (;;) {
+    const valore = (await chiedi(domanda)).trim();
+    const motivo = errore(valore);
+
+    if (motivo === undefined) {
+      return valore;
+    }
+
+    process.stdout.write(`${motivo}\n`);
+  }
+}
+
 async function configura(): Promise<void> {
   const { state } = await chiama<{ state: string }>("GET", "/api/v1/instance");
 
@@ -227,13 +260,30 @@ async function configura(): Promise<void> {
 
   await chiama("POST", "/api/v1/instance/setup/verify", { setupToken });
 
-  const name = (await chiedi("Nome della Casa: ")).trim();
-  const adminUsername = (await chiedi("Il tuo nome utente (minuscole, numeri, _): ")).trim();
+  // Si controlla qui quello che la Casa rifiuterebbe, e si richiede subito:
+  // scoprirlo dopo la password ripetuta vuol dire rifare tutto.
+  const name = await chiediFinché("Nome della Casa: ", (valore) =>
+    valore === ""
+      ? "Serve un nome."
+      : valore.length > 100
+        ? "Al massimo 100 caratteri."
+        : undefined,
+  );
+  const adminUsername = await chiediFinché(
+    "Il tuo nome utente (minuscole e numeri, anche . _ -): ",
+    erroreUsername,
+  );
   const adminDisplayName = (await chiedi("Come ti chiami (facoltativo): ")).trim();
   let adminPassword = "";
 
   for (;;) {
-    adminPassword = await chiediSegreto("Password (almeno 12 caratteri): ");
+    adminPassword = await chiediSegreto(`Password (almeno ${PASSWORD_MIN_LENGTH} caratteri): `);
+
+    if ([...adminPassword].length < PASSWORD_MIN_LENGTH) {
+      process.stdout.write(`Troppo corta: servono almeno ${PASSWORD_MIN_LENGTH} caratteri.\n`);
+      continue;
+    }
+
     const ancora = await chiediSegreto("Ripetila: ");
 
     if (adminPassword === ancora) {
