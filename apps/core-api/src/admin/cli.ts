@@ -1,0 +1,394 @@
+import process from "node:process";
+import readline from "node:readline/promises";
+import { Writable } from "node:stream";
+
+import { createQrMatrix } from "@estia/contracts";
+
+/**
+ * Amministrare la Casa da un terminale, senza browser.
+ *
+ * Serve a chi la Casa la tiene su una macchina che non ha uno schermo e che
+ * non sta sulla propria rete — una VPS raggiunta in SSH — e non può quindi
+ * aprire il pannello. Gira dentro il container (`docker exec -it estia node
+ * dist/admin/cli.js …`, o `estia invito` dalla CLI della macchina) e parla
+ * con l'istanza accesa sulla stessa macchina, attraverso le stesse rotte del
+ * pannello: nessun permesso in più, nessuna scorciatoia sul database. Chi non
+ * conosce la password dell'amministratore qui non fa niente che non potrebbe
+ * fare dal browser.
+ */
+
+const USAGE = `
+ESTIA — amministrare la Casa dal terminale
+
+  configura          Prima configurazione: nome della Casa e account amministratore.
+                     Il codice di configurazione si passa in ESTIA_SETUP_TOKEN,
+                     oppure viene chiesto.
+  invito [usi] [ore] Crea un invito e lo disegna come QR, da inquadrare con l'app.
+                     Di default vale per 1 persona e 7 giorni.
+  richieste          Mostra chi ha chiesto di entrare e ti fa approvare o rifiutare.
+`;
+
+const BASE = `http://127.0.0.1:${process.env.ESTIA_PORT ?? "3000"}`;
+
+interface Errore {
+  code?: string;
+  message?: string;
+}
+
+class ErroreCli extends Error {}
+
+async function chiama<T>(
+  metodo: "GET" | "POST",
+  percorso: string,
+  corpo?: unknown,
+  token?: string,
+): Promise<T> {
+  let risposta: Response;
+
+  try {
+    risposta = await fetch(`${BASE}${percorso}`, {
+      method: metodo,
+      headers: {
+        ...(corpo === undefined ? {} : { "content-type": "application/json" }),
+        ...(token === undefined ? {} : { authorization: `Bearer ${token}` }),
+      },
+      ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }),
+    });
+  } catch {
+    throw new ErroreCli(
+      `Non riesco a parlare con l'istanza su ${BASE}. È accesa? Guarda i log del container.`,
+    );
+  }
+
+  if (risposta.status === 204) {
+    return undefined as T;
+  }
+
+  const testo = await risposta.text();
+  const dati = (testo === "" ? {} : JSON.parse(testo)) as T & Errore;
+
+  if (!risposta.ok) {
+    throw new ErroreCli(dati.message ?? `L'istanza ha risposto ${risposta.status}.`);
+  }
+
+  return dati;
+}
+
+/**
+ * Un'interfaccia sola per tutto il comando, con le righe in coda: con l'input
+ * incollato o da pipe arrivano tutte insieme, e una riga letta prima che ci
+ * sia una domanda non deve andare persa. Le domande segrete passano dalla
+ * stessa, con l'eco spento.
+ */
+let muto = false;
+const uscita = new Writable({
+  write(pezzo: Buffer | string, _codifica, fatto) {
+    if (!muto) {
+      process.stdout.write(pezzo);
+    }
+
+    fatto();
+  },
+});
+let interfaccia: readline.Interface | undefined;
+const righe: string[] = [];
+const inAttesa: { risolvi: (riga: string) => void; rifiuta: (errore: Error) => void }[] = [];
+let finito = false;
+
+function rl(): readline.Interface {
+  if (interfaccia === undefined) {
+    interfaccia = readline.createInterface({
+      input: process.stdin,
+      output: uscita,
+      terminal: process.stdin.isTTY,
+    });
+    interfaccia.on("line", (riga) => {
+      const chi = inAttesa.shift();
+
+      if (chi === undefined) {
+        righe.push(riga);
+      } else {
+        if (!process.stdin.isTTY) {
+          uscita.write("\n");
+        }
+
+        chi.risolvi(riga);
+      }
+    });
+    interfaccia.on("close", () => {
+      finito = true;
+
+      for (const chi of inAttesa.splice(0)) {
+        chi.rifiuta(new ErroreCli("Interrotto."));
+      }
+    });
+  }
+
+  return interfaccia;
+}
+
+function chiedi(domanda: string): Promise<string> {
+  rl();
+  uscita.write(domanda);
+
+  const pronta = righe.shift();
+
+  if (pronta !== undefined) {
+    if (!process.stdin.isTTY) {
+      uscita.write("\n");
+    }
+
+    return Promise.resolve(pronta);
+  }
+
+  if (finito) {
+    return Promise.reject(new ErroreCli("Interrotto."));
+  }
+
+  return new Promise((risolvi, rifiuta) => {
+    inAttesa.push({ risolvi, rifiuta });
+  });
+}
+
+/** Come `chiedi`, ma quello che si scrive non compare a video. */
+async function chiediSegreto(domanda: string): Promise<string> {
+  const domandaFatta = chiedi(domanda);
+
+  muto = true;
+
+  try {
+    return await domandaFatta;
+  } finally {
+    muto = false;
+
+    if (process.stdin.isTTY) {
+      process.stdout.write("\n");
+    }
+  }
+}
+
+/**
+ * Il QR coi mezzi blocchi: due righe di moduli per riga di testo, così resta
+ * quadrato in un terminale normale. I moduli scuri sono spazi su fondo nero,
+ * quelli chiari blocchi bianchi: scuro su chiaro, il verso che ogni lettore
+ * conosce.
+ */
+export function qrPerTerminale(testo: string): string {
+  const matrice = createQrMatrix(testo);
+  const margine = 2;
+  const lato = matrice.length + margine * 2;
+  const scuro = (riga: number, colonna: number): boolean =>
+    matrice[riga - margine]?.[colonna - margine] === true;
+
+  const righe: string[] = [];
+
+  for (let r = 0; r < lato; r += 2) {
+    let riga = "";
+
+    for (let c = 0; c < lato; c++) {
+      const sopra = scuro(r, c);
+      const sotto = r + 1 < lato && scuro(r + 1, c);
+
+      riga += sopra ? (sotto ? " " : "▄") : sotto ? "▀" : "█";
+    }
+
+    // Colori espliciti, bianco su nero: il QR resta nel verso giusto anche in
+    // un terminale a fondo chiaro.
+    righe.push(`\x1b[97;40m${riga}\x1b[0m`);
+  }
+
+  return righe.join("\n");
+}
+
+async function accedi(): Promise<string> {
+  const username = (await chiedi("Nome utente dell'amministratore: ")).trim();
+  const password = await chiediSegreto("Password: ");
+  const { token } = await chiama<{ token: string }>("POST", "/api/v1/auth/login", {
+    username,
+    password,
+    deviceLabel: "Terminale",
+  });
+
+  return token;
+}
+
+async function configura(): Promise<void> {
+  const { state } = await chiama<{ state: string }>("GET", "/api/v1/instance");
+
+  if (state !== "unconfigured") {
+    throw new ErroreCli("Questa Casa è già configurata.");
+  }
+
+  const dallAmbiente = process.env.ESTIA_SETUP_TOKEN?.trim();
+  const setupToken =
+    dallAmbiente === undefined || dallAmbiente === ""
+      ? (await chiedi("Codice di configurazione (è nei log del container): ")).trim()
+      : dallAmbiente;
+
+  await chiama("POST", "/api/v1/instance/setup/verify", { setupToken });
+
+  const name = (await chiedi("Nome della Casa: ")).trim();
+  const adminUsername = (await chiedi("Il tuo nome utente (minuscole, numeri, _): ")).trim();
+  const adminDisplayName = (await chiedi("Come ti chiami (facoltativo): ")).trim();
+  let adminPassword = "";
+
+  for (;;) {
+    adminPassword = await chiediSegreto("Password (almeno 12 caratteri): ");
+    const ancora = await chiediSegreto("Ripetila: ");
+
+    if (adminPassword === ancora) {
+      break;
+    }
+
+    process.stdout.write("Non coincidono, riprova.\n");
+  }
+
+  const { recoveryCode } = await chiama<{ recoveryCode: string }>(
+    "POST",
+    "/api/v1/instance/setup",
+    {
+      name,
+      setupToken,
+      adminUsername,
+      adminPassword,
+      ...(adminDisplayName === "" ? {} : { adminDisplayName }),
+    },
+  );
+
+  process.stdout.write(
+    [
+      "",
+      "La Casa è configurata.",
+      "",
+      "Il tuo codice di recupero. Compare una volta sola: trascrivilo e tienilo",
+      "fuori da questa macchina. Con questo e la password non perdi la Casa.",
+      "",
+      `    ${recoveryCode}`,
+      "",
+      "Adesso: estia invito",
+      "",
+    ].join("\n"),
+  );
+}
+
+function numero(valore: string | undefined, predefinito: number): number {
+  if (valore === undefined) {
+    return predefinito;
+  }
+
+  const n = Number.parseInt(valore, 10);
+
+  if (!Number.isInteger(n) || n < 1) {
+    throw new ErroreCli(`«${valore}» non è un numero valido.`);
+  }
+
+  return n;
+}
+
+async function invito(usi: string | undefined, ore: string | undefined): Promise<void> {
+  const token = await accedi();
+  const maxUses = numero(usi, 1);
+  const expiresInHours = numero(ore, 24 * 7);
+  const creato = await chiama<{ code: string; qr?: string }>(
+    "POST",
+    "/api/v1/admin/invites",
+    { label: "Dal terminale", maxUses, expiresInHours },
+    token,
+  );
+
+  if (creato.qr === undefined) {
+    process.stdout.write(
+      [
+        "",
+        "L'invito c'è, ma la rete della Casa non è ancora accesa: senza, l'app",
+        "non saprebbe a chi bussare. Aspetta un minuto e riprova.",
+        "",
+      ].join("\n"),
+    );
+    return;
+  }
+
+  process.stdout.write(
+    [
+      "",
+      qrPerTerminale(creato.qr),
+      "",
+      "Inquadralo con l'app ESTIA (entra con un invito), oppure incolla questo:",
+      "",
+      creato.qr,
+      "",
+      `Vale per ${maxUses === 1 ? "una persona" : `${maxUses} persone`} e ${expiresInHours} ore.`,
+      "Quando qualcuno chiede di entrare: estia richieste",
+      "",
+    ].join("\n"),
+  );
+}
+
+interface Richiesta {
+  id: string;
+  username: string;
+  displayName: string;
+  message: string;
+  createdAt: string;
+}
+
+async function richieste(): Promise<void> {
+  const token = await accedi();
+  const { requests } = await chiama<{ requests: Richiesta[] }>(
+    "GET",
+    "/api/v1/admin/join-requests?status=pending",
+    undefined,
+    token,
+  );
+
+  if (requests.length === 0) {
+    process.stdout.write("\nNessuna richiesta in attesa.\n");
+    return;
+  }
+
+  for (const richiesta of requests) {
+    const nome = richiesta.displayName === "" ? "" : ` (${richiesta.displayName})`;
+
+    process.stdout.write(`\n@${richiesta.username}${nome}, ${richiesta.createdAt}\n`);
+
+    if (richiesta.message !== "") {
+      process.stdout.write(`  «${richiesta.message}»\n`);
+    }
+
+    const risposta = (await chiedi("  Approvi? [s = sì, n = rifiuta, invio = salta] ")).trim();
+
+    if (/^s/i.test(risposta)) {
+      await chiama("POST", `/api/v1/admin/join-requests/${richiesta.id}/approve`, {}, token);
+      process.stdout.write("  Approvata: il dispositivo è dentro.\n");
+    } else if (/^n/i.test(risposta)) {
+      await chiama("POST", `/api/v1/admin/join-requests/${richiesta.id}/reject`, {}, token);
+      process.stdout.write("  Rifiutata.\n");
+    }
+  }
+}
+
+async function main(argomenti: string[]): Promise<void> {
+  const [comando, ...resto] = argomenti;
+
+  switch (comando) {
+    case "configura":
+      return configura();
+    case "invito":
+      return invito(resto[0], resto[1]);
+    case "richieste":
+      return richieste();
+    default:
+      process.stdout.write(USAGE);
+  }
+}
+
+if (process.argv[1]?.endsWith("cli.js") === true) {
+  main(process.argv.slice(2))
+    .catch((error: unknown) => {
+      process.stderr.write(
+        `\n${error instanceof ErroreCli ? error.message : "Qualcosa è andato storto."}\n`,
+      );
+      process.exitCode = 1;
+    })
+    .finally(() => interfaccia?.close());
+}

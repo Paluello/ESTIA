@@ -155,8 +155,10 @@ without this password the command goes into your home folder." ;;
 
 	it:avvio.avvio) printf '%s' "Avvio l'istanza…" ;;
 	*:avvio.avvio) printf '%s' "Starting the instance…" ;;
-	it:avvio.fallito) printf '%s' "Non sono riuscito ad avviare il container. Se la porta $PORT e' gia' occupata da qualcos'altro, rilancia scegliendone un'altra: ESTIA_PORT=3001 sh install.sh" ;;
-	*:avvio.fallito) printf '%s' "Could not start the container. If port $PORT is already taken by something else, run it again with another one: ESTIA_PORT=3001 sh install.sh" ;;
+	it:avvio.fallito) printf '%s' "Non sono riuscito ad avviare il container. Se la porta $PORT e' gia' occupata da qualcos'altro, rilancia scegliendone un'altra: curl -fsSL https://raw.githubusercontent.com/Paluello/ESTIA/main/install.sh | ESTIA_PORT=3001 sh" ;;
+	it:avvio.porta_cambiata) printf '%s' "La porta $PORTA_OCCUPATA era gia' occupata da qualcos'altro: uso la $PORT." ;;
+	*:avvio.fallito) printf '%s' "Could not start the container. If port $PORT is already taken by something else, run it again with another one: curl -fsSL https://raw.githubusercontent.com/Paluello/ESTIA/main/install.sh | ESTIA_PORT=3001 sh" ;;
+	*:avvio.porta_cambiata) printf '%s' "Port $PORTA_OCCUPATA was already taken by something else: using $PORT." ;;
 	it:avvio.attendo) printf '%s' "Attendo che sia pronta…" ;;
 	*:avvio.attendo) printf '%s' "Waiting for it to be ready…" ;;
 	it:avvio.scaduto) printf '%s' "L'istanza non ha risposto entro un minuto. I log dicono perche': docker logs $NAME" ;;
@@ -754,7 +756,36 @@ sayb "${CCYAN}→${C0} $(frase avvio.avvio)"
 # La stessa postura del Compose in infra/: utente non root, filesystem in sola
 # lettura tranne il volume, nessuna capability, nessun privilegio nuovo.
 # ESTIA_LINGUA e' la lingua della Casa: l'istanza la valida all'avvio.
-avvia_estia "$VOLUME" "$PORT" "$LINGUA" >/dev/null || die "$(frase avvio.fallito)"
+# Una porta occupata non ferma un'installazione nuova: si prova la successiva,
+# fino a dieci, e lo si dice. Solo se la porta non l'ha chiesta nessuno: una
+# scelta con ESTIA_PORT, o quella del container di prima, si rispetta e si
+# fallisce, perche' cambiarla di nascosto romperebbe i segnalibri di tutti.
+porta_occupata() {
+	case "$1" in
+	*"address already in use"* | *"port is already allocated"*) return 0 ;;
+	esac
+	return 1
+}
+if ! ERRORE_AVVIO="$(avvia_estia "$VOLUME" "$PORT" "$LINGUA" 2>&1 >/dev/null)"; then
+	AVVIATA=0
+	if [ -z "${ESTIA_PORT:-}" ] && [ -z "$CONSERVA_PORTE" ] && porta_occupata "$ERRORE_AVVIO"; then
+		PORTA_OCCUPATA="$PORT"
+		for tentativo in 1 2 3 4 5 6 7 8 9 10; do
+			PORT=$((PORTA_OCCUPATA + tentativo))
+			docker rm -f "$NAME" >/dev/null 2>&1 || true
+			if ERRORE_AVVIO="$(avvia_estia "$VOLUME" "$PORT" "$LINGUA" 2>&1 >/dev/null)"; then
+				AVVIATA=1
+				sayb "  ${CYELLOW}$(frase avvio.porta_cambiata)${C0}"
+				break
+			fi
+			porta_occupata "$ERRORE_AVVIO" || break
+		done
+	fi
+	if [ "$AVVIATA" = "0" ]; then
+		printf '%s\n' "$ERRORE_AVVIO" >&2
+		die "$(frase avvio.fallito)"
+	fi
+fi
 
 WAITED=0
 

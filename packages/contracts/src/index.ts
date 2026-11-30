@@ -4146,3 +4146,4 @@ export const attivaSvegliaRequestSchema = {
   required: ["attiva"],
   properties: { attiva: { type: "boolean" } },
 } as const;
+export * from "./qr.js";

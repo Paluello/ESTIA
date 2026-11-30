@@ -92,6 +92,78 @@ describe("bin/estia — aspetto dei comandi", () => {
 });
 
 /**
+ * Una porta occupata da altro, su una macchina che fa anche altre cose (una
+ * VPS con un sito), non deve fermare un'installazione nuova: lo script prova
+ * le successive e dice quale ha preso. Una porta chiesta per nome invece si
+ * rispetta, e si fallisce dicendo il comando giusto.
+ */
+describe("install.sh — la porta occupata", () => {
+  const DOCKER_FINTO = `#!/bin/sh
+printf '%s\\n' "$*" >>"$FINTO_LOG"
+case "$1" in
+container) exit 1 ;;
+inspect) printf '%s\\n' 3000 ;;
+run)
+  case "$*" in
+  *"--publish $FINTO_OCCUPATA:3000"*)
+    echo "docker: failed to bind host port 0.0.0.0:$FINTO_OCCUPATA/tcp: address already in use" >&2
+    exit 125
+    ;;
+  esac
+  ;;
+esac
+exit 0
+`;
+
+  function installa(env: Record<string, string>): { uscita: string; run: string[] } {
+    const root = mkdtempSync(path.join(tmpdir(), "estia-porta-"));
+    const bin = path.join(root, "bin");
+    mkdirSync(bin);
+    writeFileSync(path.join(bin, "docker"), DOCKER_FINTO);
+    chmodSync(path.join(bin, "docker"), 0o755);
+    const log = path.join(root, "docker.log");
+    writeFileSync(log, "");
+
+    let uscita: string;
+
+    try {
+      uscita = sh([INSTALL_SH], {
+        PATH: `${bin}:${process.env.PATH ?? ""}`,
+        ESTIA_TTY: path.join(root, "nessun-tty"),
+        ESTIA_CLI_SRC: CLI,
+        ESTIA_CLI_BINDIR: path.join(root, "cli"),
+        ESTIA_LINGUA: "it",
+        FINTO_LOG: log,
+        ...env,
+      });
+    } catch (error) {
+      uscita = String((error as { stderr?: unknown }).stderr ?? error);
+    }
+
+    const run = readFileSync(log, "utf8")
+      .split("\n")
+      .filter((riga) => riga.startsWith("run "));
+
+    return { uscita, run };
+  }
+
+  it("se la 3000 è occupata prende la prima libera e lo dice", () => {
+    const { uscita, run } = installa({ FINTO_OCCUPATA: "3000" });
+
+    expect(run.at(-1)).toContain("--publish 3001:3000");
+    expect(uscita).toContain("3000");
+    expect(uscita).toContain("3001");
+  });
+
+  it("una porta chiesta con ESTIA_PORT non si cambia di nascosto", () => {
+    const { uscita, run } = installa({ FINTO_OCCUPATA: "3005", ESTIA_PORT: "3005" });
+
+    expect(run).toHaveLength(1);
+    expect(uscita).toContain("ESTIA_PORT=3001 sh");
+  });
+});
+
+/**
  * Verifica 6 di ADR 0046: l'installatore chiede la lingua della Casa quando ha
  * un terminale, non si blocca quando non ce l'ha, e non la richiede rilanciato
  * su un container che la porta già. Docker è finto: uno script che scrive i

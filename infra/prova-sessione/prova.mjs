@@ -38,6 +38,7 @@ if (process.features.typescript !== "transform") {
 const radice = join(fileURLToPath(new URL(".", import.meta.url)), "../..");
 const web = join(radice, "apps/web");
 const sorgentiWeb = pathToFileURL(join(web, "src/")).href;
+const sorgentiContratti = pathToFileURL(join(radice, "packages/contracts/src/")).href;
 const contrattiUrl = pathToFileURL(join(radice, "packages/contracts/src/index.ts")).href;
 
 // I sorgenti del web si caricano così come sono: Node toglie i tipi da sé. Gli
@@ -51,7 +52,8 @@ registerHooks({
     if (
       specifier.startsWith(".") &&
       specifier.endsWith(".js") &&
-      context.parentURL?.startsWith(sorgentiWeb)
+      (context.parentURL?.startsWith(sorgentiWeb) === true ||
+        context.parentURL?.startsWith(sorgentiContratti) === true)
     ) {
       return next(`${specifier.slice(0, -3)}.ts`, context);
     }
