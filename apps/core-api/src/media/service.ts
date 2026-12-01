@@ -377,6 +377,14 @@ export class MediaService {
   }
 
   /**
+   * Tutte le immagini di un account che se ne va (ADR 0056), file compresi:
+   * le righe se ne andrebbero da sole con l'account, i file sul disco no.
+   */
+  public async forgetOwner(ownerId: string): Promise<void> {
+    await this.forget(this.repository.listForOwner(ownerId));
+  }
+
+  /**
    * Collects uploads that never became a post. Without this, every abandoned
    * composer would leave a file nobody can reach and a quota nobody can free
    * (ARCHITECTURE §5).

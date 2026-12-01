@@ -351,6 +351,14 @@ estia richieste
 
 te le mostra una per una, e approvi o rifiuti. Sono le stesse cose del pannello, con la stessa password: il terminale non dà nessun permesso in più. Se hai installato senza `install.sh` e `estia` non c'è, lo stesso comando funziona come `docker exec -it estia node dist/admin/cli.js invito`.
 
+Per togliere un account, per esempio quelli di prova:
+
+```sh
+estia account
+```
+
+elenca gli account della Casa, con il ruolo e l'ultimo accesso, e ti chiede quale eliminare. Prima di cancellare chiede di riscrivere il nome, perché non si torna indietro: spariscono post, commenti, foto, messaggi e dispositivi di quella persona, che esce anche da tutti i gruppi, e il nome resta riservato per sempre su questa Casa. Se sai già chi, `estia account elimina <nome>`. L'unico amministratore non si può eliminare. Ogni persona può anche eliminare il proprio account dall'app, nelle Impostazioni ([ADR 0056](adr/0056-un-account-si-elimina.md)).
+
 ## 9. Fai entrare qualcuno
 
 Dalla sezione di amministrazione premi **Crea invito**: ti compare un **link completo**, pronto da incollare in un messaggio. Chi lo riceve lo apre, sceglie un nome e chiede di entrare; tu approvi. **Avere un invito permette di chiedere, mai di entrare da soli.**

@@ -1234,3 +1234,50 @@ describe("il trasloco: la casa che ordina è persa", () => {
     });
   });
 });
+
+describe("un account che si elimina (ADR 0056)", () => {
+  /** Quello che fa `AccountService` dopo aver fatto uscire: la riga va, il nome resta. */
+  function sparisce(casa: Casa, id: string, username: string): void {
+    casa.database
+      .prepare("INSERT INTO account_eliminati (user_id, username, eliminato_il) VALUES (?, ?, ?)")
+      .run(id, username, ORA);
+    casa.database.prepare("DELETE FROM users WHERE id = ?").run(id);
+  }
+
+  it("esce da ogni gruppo, e chi resta lo vede fra i tolti anche dopo che è sparito", async () => {
+    await treCase(async (aia, borgo, colle) => {
+      const { anna, bruno, carla, conv } = await gruppo(aia, borgo, colle);
+      colle.messaggi.depositaArchivio(carla, conv, [
+        { busta: "VOCE_DI_CARLA", chiaveN: 1, createdAt: ORA, id: "m-carla" },
+      ]);
+
+      expect(await colle.messaggi.esciDaTutti(carla)).toBe(0);
+      colle.messaggi.ritiraTutto(carla);
+      sparisce(colle, carla, "carla");
+      await quieta();
+
+      for (const [casa, chi] of [
+        [aia, anna],
+        [borgo, bruno],
+      ] as const) {
+        const vista = await casa.messaggi.getConversazione(chi, conv);
+        expect(vista.rimossi).toEqual([`carla@${colle.chiave}`]);
+        expect(vista.membri.map((m) => m.username)).not.toContain("carla");
+      }
+
+      // Le sue parole sono ritirate: a Colle non c'è più niente da visitare.
+      expect(colle.database.prepare("SELECT COUNT(*) AS n FROM archivio_voci").get()).toEqual({
+        n: 0,
+      });
+    });
+  });
+
+  it("se la casa che ordina è spenta, l'account sparisce lo stesso e lo si dice", async () => {
+    await treCase(async (aia, borgo, colle) => {
+      const { carla } = await gruppo(aia, borgo, colle);
+      colle.accese.delete(aia.chiave);
+
+      expect(await colle.messaggi.esciDaTutti(carla)).toBe(1);
+    });
+  });
+});

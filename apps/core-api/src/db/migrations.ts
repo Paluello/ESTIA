@@ -1216,4 +1216,23 @@ export const migrations: readonly Migration[] = [
       `CREATE INDEX sveglie_user ON sveglie (user_id)`,
     ],
   },
+  {
+    version: 43,
+    name: "account_eliminati",
+    statements: [
+      // Un account eliminato (ADR 0056). La riga in `users` se ne va, e con
+      // lei tutto quello che le è legato; resta questa, che non dice niente
+      // della persona tranne il nome. Serve a due cose: il nome non torna
+      // libero, perché nei gruppi MLS la credenziale è `nome@casa` e chi lo
+      // prendesse dopo verrebbe scambiato per chi c'era prima (il «Fai
+      // rientrare» di ADR 0054 §4 lo farebbe entrare nelle chat di un altro);
+      // e le composizioni dei gruppi sanno ancora dire chi è uscito.
+      `CREATE TABLE account_eliminati (
+         user_id TEXT PRIMARY KEY NOT NULL,
+         username TEXT NOT NULL,
+         eliminato_il TEXT NOT NULL
+       ) STRICT`,
+      `CREATE UNIQUE INDEX account_eliminati_username ON account_eliminati (username)`,
+    ],
+  },
 ];

@@ -6,6 +6,8 @@ import type { AppConfig } from "@estia/config";
 import { dataAtRisk, healthResponseSchema, type HealthResponse } from "@estia/contracts";
 import Fastify, { LogController, type FastifyError, type FastifyInstance } from "fastify";
 
+import { AccountService } from "./account/service.js";
+import { registerAccountRoutes } from "./account/routes.js";
 import { registerAdminRoutes } from "./admin/routes.js";
 import { readMemoryLimit } from "./backup/memory.js";
 import { registerBackupRoutes } from "./backup/routes.js";
@@ -859,6 +861,19 @@ export async function buildApp(
     gitSha: config.gitSha,
     installation,
     ...(upgrade === undefined ? {} : { lastUpgrade: upgrade }),
+  });
+  registerAccountRoutes(app, {
+    account: new AccountService({
+      ...clock,
+      audit: new SqliteAuditRepository(database),
+      database,
+      follows: followService,
+      media: mediaService,
+      messaggi: messaggiService,
+      transaction: createTransactor(database),
+      users: userRepository,
+    }),
+    identity: identityService,
   });
   registerBackupRoutes(app, { backups: backupSettings, identity: identityService });
   registerAdmissionRoutes(app, {

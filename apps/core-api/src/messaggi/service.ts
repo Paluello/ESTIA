@@ -963,6 +963,48 @@ export class MessaggiService {
     await this.#chiedi(callerId, conversazioneId, { azione: "esci" });
   }
 
+  /**
+   * Prima che un account sparisca (ADR 0056): esce da ogni gruppo, come se lo
+   * facesse da sé, così la composizione lo dà fra i tolti e il primo
+   * dispositivo di chi resta toglie le sue foglie e fa ruotare la chiave.
+   *
+   * Un gruppo che ordina un'altra Casa va chiesto a lei. Se non risponde
+   * l'account sparisce lo stesso: nessuno ha più le sue chiavi, perché le
+   * sessioni e le chiavi dei dispositivi se ne vanno con lui, e quella Casa
+   * lo scopre quando chiede chi c'è. Restituisce quanti gruppi non hanno
+   * risposto, perché chi elimina lo sappia.
+   */
+  async esciDaTutti(userId: string): Promise<number> {
+    let nonRaggiunti = 0;
+
+    for (const voce of this.repo.listConversazioniForUser(userId)) {
+      if (voce.conversazione.tipo !== "gruppo") {
+        continue;
+      }
+
+      try {
+        await this.esci(userId, voce.conversazione.id);
+      } catch (errore) {
+        if (errore instanceof DomainError && errore.code === "casa_che_ordina_non_raggiungibile") {
+          nonRaggiunti += 1;
+        }
+      }
+    }
+
+    return nonRaggiunti;
+  }
+
+  /**
+   * Il ritiro di ADR 0043, per tutto quello che un account ha scritto: le sue
+   * voci d'archivio si cancellano da questa Casa, che ne era l'unica custode.
+   * Le altre Case cancellano i segnaposto alla prossima riconciliazione.
+   */
+  ritiraTutto(userId: string): void {
+    for (const conversazioneId of this.repo.ritiraVociDi(userId)) {
+      this.campanello.suona(conversazioneId);
+    }
+  }
+
   /** Nomina un amministratore, o gli toglie l'incarico. Lo fa il creatore. */
   async cambiaRuolo(
     callerId: string,
@@ -1154,10 +1196,10 @@ export class MessaggiService {
       return casa === undefined || nome.length === 0 ? undefined : `${nome.join(":")}@${casa}`;
     }
 
-    const utente = this.users.findById(userId);
-    return utente === undefined || this.rete === undefined
-      ? undefined
-      : `${utente.username}@${this.rete.casa}`;
+    // Un account eliminato non ha più la sua riga, ma nelle composizioni dei
+    // gruppi da cui è uscito va ancora nominato (ADR 0056).
+    const nome = this.users.findById(userId)?.username ?? this.users.nomeEliminato(userId);
+    return nome === undefined || this.rete === undefined ? undefined : `${nome}@${this.rete.casa}`;
   }
 
   /** L'id, in questa casa, di un indirizzo `username@casa`; `undefined` se non c'è. */
