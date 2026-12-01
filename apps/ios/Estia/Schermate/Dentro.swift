@@ -20,6 +20,7 @@ struct Dentro: View {
     @StateObject private var sociale = Sociale()
     @StateObject private var attivita = ContoNotifiche()
     @StateObject private var persone = PersoneDellaCasa()
+    @StateObject private var barra = BarraSotto()
     @AppStorage(InAlto.chiave) private var inAlto: InAlto = .cerca
     @AppStorage(Lente.chiave) private var lente: Lente = .istanza
     @State private var scheda: Scheda = .home
@@ -86,7 +87,23 @@ struct Dentro: View {
             }
         }
         .tint(Tema.segno(lente))
-        .modifier(BarraCheSiRiduce())
+        // Il + della barra non è una scheda: toccarlo apre il compositore.
+        // Senza questo tocco sopra, la barra faceva prima scivolare la
+        // selezione sul + e poi la riportava indietro, e solo dopo si apriva
+        // il foglio. La barra non si riduce più scorrendo, così il + sta
+        // sempre lì sotto.
+        // Solo quando la barra si vede: nella chat e nei post al suo posto
+        // c'è il campo per scrivere.
+        .overlay(alignment: .bottom) {
+            if barra.visibile {
+                Color.clear
+                    .frame(width: 76, height: 56)
+                    .contentShape(Rectangle())
+                    .onTapGesture { sociale.scrivi() }
+                    .accessibilityHidden(true)
+            }
+        }
+        .environment(\.barraSotto, barra)
         // «Ho già un account» da un altro dispositivo (ADR 0054), e il codice
         // di recupero da salvare dopo il primo ingresso.
         .modifier(RichiesteDiAccesso())
@@ -104,6 +121,18 @@ struct Dentro: View {
         .environmentObject(persone)
         .task { elenco.collega(casa: casa, ascolto: ascolto) }
         .task { await sociale.caricaRelazioni(casa) }
+        .task(id: faseDellaScena == .active) { await sociale.caricaPresenza(casa) }
+        // Chi non è in EstiaNet resta in Casa: la Rete non è per lui.
+        .onChange(of: sociale.inRete) { _, dentro in
+            if !dentro { lente = .istanza }
+        }
+        .onChange(of: lente) { _, nuova in
+            if nuova == .rete && !sociale.inRete { lente = .istanza }
+        }
+        // «Invia un messaggio» da un profilo porta ai Messaggi.
+        .onChange(of: elenco.scriviA) { _, persona in
+            if persona != nil { scheda = .messaggi }
+        }
         .task { await persone.carica(casa) }
         // L'attesa lunga gira solo in primo piano: quando la scena cambia
         // fase il `.task` si cancella, e riparte al ritorno.
@@ -142,16 +171,6 @@ final class ContoNotifiche: ObservableObject {
     func aggiorna(_ casa: Casa) async {
         if let conto = try? await casa.chiedi(NotificheNuove.self, "GET", "/api/v1/notifiche/nuove") {
             nuove = conto.nuove
-        }
-    }
-}
-
-private struct BarraCheSiRiduce: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26, *) {
-            content.tabBarMinimizeBehavior(.onScrollDown)
-        } else {
-            content
         }
     }
 }

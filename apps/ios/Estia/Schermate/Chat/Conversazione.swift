@@ -59,6 +59,9 @@ final class StatoConversazione: ObservableObject {
     /// Questo dispositivo aspetta ancora il sì: non crea e non rientra.
     @Published private(set) var aspettaIlSi = false
     @Published var errore: String?
+    /// La conversazione non è partita: perché, detto per chi legge. Un giro
+    /// riuscito lo toglie. Si mostra in alto, non nel campo per scrivere.
+    @Published private(set) var nonParte: String?
     /// Fin dove hanno letto gli altri di questa casa.
     @Published private(set) var lettaFinoA: String?
     /// Il segno per la pagina più vecchia, se ce n'è una.
@@ -103,12 +106,30 @@ final class StatoConversazione: ObservableObject {
 
     // MARK: l'apertura e i giri
 
+    /// Un altro tentativo, dopo che non era partita.
+    func riprova(casa: Casa) async {
+        pronta = false
+        nonParte = nil
+        await avvia(casa: casa, nonLetti: 0)
+    }
+
     func avvia(casa: Casa, nonLetti: UInt32) async {
         guard !pronta else { return }
         self.casa = casa
+        // Una Casa che non risponde non deve lasciare ferma la chat su
+        // «Apro la conversazione…»: dopo un po' si dice e si può
+        // riprovare. Se poi la risposta arriva, la chat si apre lo stesso.
+        let sentinella = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(25))
+            guard let self, !Task.isCancelled, !self.pronta else { return }
+            self.nonParte = Frasi.t("app_chat.non_risponde")
+            self.pronta = true
+        }
+        defer { sentinella.cancel() }
         do {
             let sessioni = try await casa.sessioniPronte()
             apertura = try await sessioni.apriConversazione(conversazione: id)
+            nonParte = nil
             aspettaIlSi = false
             if apertura == .pronta {
                 let pagina = try await sessioni.cronologia(conversazione: id, prima: nil)
@@ -121,7 +142,7 @@ final class StatoConversazione: ObservableObject {
             // Non è un guasto: la mossa è su un altro dispositivo, e si dice.
             aspettaIlSi = true
         } catch {
-            errore = Frasi.t("messaggi.errore_avvio")
+            nonParte = spiegaErroreChat(error)
         }
         pronta = true
         // Un giro subito: applica gli handshake arretrati e porta fin dove
@@ -180,7 +201,7 @@ final class StatoConversazione: ObservableObject {
             return
         }
         aspettaIlSi = false
-        if errore == Frasi.t("messaggi.errore_avvio") { errore = nil }
+        nonParte = nil
         apertura = a.apertura
         senzaCronologia = a.senzaCronologia
         estranei = a.estranei
@@ -372,7 +393,9 @@ struct SchermataConversazione: View {
     @EnvironmentObject private var casa: Casa
     @EnvironmentObject private var ascolto: Ascolto
     @EnvironmentObject private var elenco: ElencoChat
+    @EnvironmentObject private var sociale: Sociale
     @Environment(\.scenePhase) private var faseDellaScena
+    @Environment(\.dismiss) private var chiudi
     let conversazione: Conversazione
     let io: Io?
     /// Chi c'è è cambiato: l'elenco si ricarica.
@@ -384,6 +407,8 @@ struct SchermataConversazione: View {
     @State private var testo = ""
     @State private var daRitirare: Messaggio?
     @State private var info = false
+    /// Il profilo dell'altra persona, toccando il nome in alto (ADR 0053).
+    @State private var profilo: RiferimentoPersona?
     @State private var inFondo = true
     /// Mentre arriva una pagina più vecchia la cronologia si tiene ferma dal
     /// fondo, così ciò che si stava guardando non salta.
@@ -462,6 +487,7 @@ struct SchermataConversazione: View {
     private var segnaposto: String {
         let nome = ["nome": altro]
         if modello.aspettaIlSi { return Frasi.t("chat.dispositivo_in_attesa.segnaposto") }
+        if modello.nonParte != nil { return Frasi.t("app_chat.non_parte.segnaposto") }
         if conversazione.congelata { return Frasi.t("chat.congelato.segnaposto") }
         switch modello.apertura {
         case .tolto: return Frasi.t("chat.tolto.segnaposto")
@@ -489,6 +515,14 @@ struct SchermataConversazione: View {
     }
 
     private var puoAprireInfo: Bool { conversazione.gruppo && modello.apertura != .tolto }
+
+    /// In una chat a due, l'altra persona come la si apre dal suo profilo.
+    private var altraPersona: RiferimentoPersona? {
+        guard !conversazione.gruppo, let p = conversazione.membri.first(where: { $0.id != io?.id }) else {
+            return nil
+        }
+        return RiferimentoPersona(username: p.username, instanceKey: p.casa == io?.casa ? nil : p.casa)
+    }
 
     var body: some View {
         ScrollViewReader { lettore in
@@ -541,8 +575,21 @@ struct SchermataConversazione: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { campo }
         .navigationTitle(nome)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
+        .senzaBarraSotto()
         .toolbar { testataDellaBarra }
+        .sheet(item: $profilo) { chi in
+            NavigationStack {
+                SchermataPersona(chi: chi, nellaChat: true)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(Frasi.t("comune.chiudi")) { profilo = nil }
+                        }
+                    }
+            }
+            .environmentObject(casa)
+            .environmentObject(sociale)
+            .environmentObject(elenco)
+        }
         .sheet(isPresented: $info) {
             InfoGruppo(
                 conversazione: conversazione,
@@ -592,8 +639,20 @@ struct SchermataConversazione: View {
                 Button { info = true } label: { titolo }
                     .buttonStyle(.plain)
                     .accessibilityHint(Frasi.t("gruppi.membri.voce"))
+            } else if let altraPersona {
+                Button { profilo = altraPersona } label: { titolo }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(Frasi.t("app_chat.apri_profilo"))
             } else {
                 titolo
+            }
+        }
+        if !puoAprireInfo, let altraPersona {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { profilo = altraPersona } label: {
+                    Avatar(nome: nome, chiave: altraPersona.username, lato: 32)
+                }
+                .accessibilityLabel(Frasi.t("app_chat.apri_profilo"))
             }
         }
         if puoAprireInfo {
@@ -635,7 +694,36 @@ struct SchermataConversazione: View {
     /// Sopra i messaggi: perché non si scrive, il caricamento, la pagina
     /// più vecchia.
     @ViewBuilder private func testata(_ lettore: ScrollViewProxy) -> some View {
-        if let blocco {
+        if let motivo = modello.nonParte {
+            VStack(spacing: 14) {
+                Image(systemName: "bubble.left.and.exclamationmark.bubble.right")
+                    .font(.system(size: 40, weight: .light))
+                    .foregroundStyle(Tema.testoTenue)
+                    .accessibilityHidden(true)
+                Text(Frasi.t("app_chat.non_parte.titolo"))
+                    .font(Tema.titolo(20, relativo: .title3))
+                    .foregroundStyle(Tema.testo)
+                Text(motivo)
+                    .font(Tema.corpo(.callout))
+                    .foregroundStyle(Tema.testoTenue)
+                    .multilineTextAlignment(.center)
+                HStack(spacing: 10) {
+                    Button(Frasi.t("sicurezza.riprova")) {
+                        Task { await modello.riprova(casa: casa) }
+                    }
+                    .buttonStyle(.bordered)
+                    Button(Frasi.t("app_chat.nascondi_chat")) {
+                        elenco.nascondi(conversazione)
+                        chiudi()
+                    }
+                    .buttonStyle(.bordered)
+                }
+                .padding(.top, 4)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 24)
+            .padding(.top, 60)
+        } else if let blocco {
             Riquadro(titolo: blocco.titolo, testo: blocco.testo)
                 .padding(.bottom, 8)
         }
@@ -930,3 +1018,4 @@ private struct Riquadro: View {
         .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
+

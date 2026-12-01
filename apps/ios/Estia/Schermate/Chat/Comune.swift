@@ -54,6 +54,20 @@ func personaDaInvitare(_ testo: String) -> PersonaDaInvitare? {
     return PersonaDaInvitare(username: username, casa: parti.count > 1 ? parti[1] : nil)
 }
 
+/// Che cosa dire quando una conversazione non parte: la frase del codice
+/// con cui la Casa ha detto di no, se la tabella la conosce, altrimenti la
+/// frase generica con sotto il motivo vero, per poterlo riferire.
+func spiegaErroreChat(_ errore: Error) -> String {
+    if let codice = codiceDellaCasa(errore) {
+        let chiave = "errori." + codice
+        if Frasi.esiste(chiave) { return Frasi.t(chiave) }
+    }
+    if case ErroreNucleo.DispositivoInAttesa = errore {
+        return Frasi.t("chat.dispositivo_in_attesa.titolo")
+    }
+    return Frasi.t("messaggi.errore_avvio") + "\n" + String(describing: errore)
+}
+
 /// Il codice con cui la Casa ha detto di no (`no_device_available`, …), se è
 /// stata lei: il nucleo lo passa come `casa <stato>: <codice>`.
 func codiceDellaCasa(_ errore: Error) -> String? {

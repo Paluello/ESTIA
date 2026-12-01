@@ -12,8 +12,17 @@ final class Sociale: ObservableObject {
     @Published var pubblicato: Post?
     /// Chi segui e chi ti segue: decide il pulsante accanto a ogni persona.
     @Published private(set) var relazioni: Relazioni?
+    /// Chi guarda è in EstiaNet. Chi non c'è non usa la Rete: lì non lo
+    /// troverebbe nessuno, e chi trova lui riceverebbe «non esiste».
+    @Published var inRete = true
 
     func scrivi() { compositoreAperto = true }
+
+    func caricaPresenza(_ casa: Casa) async {
+        if let mio = try? await casa.chiedi(MioProfilo.self, "GET", "/api/v1/profile") {
+            inRete = mio.presence.inEstiaNet
+        }
+    }
 
     func caricaRelazioni(_ casa: Casa) async {
         if let lette = try? await casa.chiedi(Relazioni.self, "GET", "/api/v1/profile/follows") {

@@ -8,15 +8,20 @@
 // Rete, e un numero solo mentirebbe su tutte e due (`PersonView`).
 
 import SwiftUI
+import UIKit
 
 struct SchermataPersona: View {
     @EnvironmentObject private var casa: Casa
     @EnvironmentObject private var sociale: Sociale
     @AppStorage(Lente.chiave) private var lente: Lente = .istanza
 
+    @EnvironmentObject private var chat: ElencoChat
+
     let chi: RiferimentoPersona
     /// È la radice della scheda Profilo: lì sta l'ingranaggio.
     var radice = false
+    /// Aperto dalla chat con questa persona: «Invia un messaggio» non serve.
+    var nellaChat = false
 
     enum Vista: String, CaseIterable, Identifiable {
         case post, foto
@@ -37,6 +42,7 @@ struct SchermataPersona: View {
     @State private var visore: (post: Post, indice: Int)?
     /// Solo sul proprio: se chi chiede di seguirti entra subito.
     @State private var apertiAiFollow: Bool?
+    @State private var chiediSmetti = false
 
     private var remoto: Bool { chi.instanceKey != nil }
     private var mio: Bool { persona?.relazione == .seiTu }
@@ -70,7 +76,7 @@ struct SchermataPersona: View {
                         .padding(.top, 120)
                 } else {
                     VStack(spacing: 16) {
-                        Avviso(titolo: Frasi.t("profilo.errore"), testo: "")
+                        Avviso(titolo: Frasi.t("profilo.errore"), testo: remoto ? Frasi.t("profilo.errore.remoto") : "")
                         Button(Frasi.t("sicurezza.riprova")) { Task { await carica() } }
                             .modifier(PulsanteChiaro())
                     }
@@ -82,6 +88,20 @@ struct SchermataPersona: View {
         .navigationTitle(persona?.displayName ?? chi.username)
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await carica() }
+        .toolbar { menuPersona }
+        .confirmationDialog(
+            Frasi.t("profilo.smetti_di_seguire", ["utente": chi.username]),
+            isPresented: $chiediSmetti,
+            titleVisibility: .visible
+        ) {
+            Button(Frasi.t("profilo.smetti"), role: .destructive) {
+                Task { await agisci("smetti", detto: Frasi.t("profilo.non_la_segui")) {
+                    if sociale.relazioni == nil { await sociale.caricaRelazioni(casa) }
+                    try await sociale.smetti(chi, casa: casa)
+                } }
+            }
+            Button(Frasi.t("comune.annulla"), role: .cancel) {}
+        }
         .task(id: "\(chi.username)|\(chi.instanceKey ?? "")|\(lente.rawValue)") { await carica() }
         .sheet(isPresented: $modifica) {
             SchermataModificaProfilo(salvato: { Task { await carica() } })
@@ -124,8 +144,10 @@ struct SchermataPersona: View {
                 Avatar(nome: p.displayName, chiave: p.username, lato: 76, foto: p.avatarId)
             }
             if !mio, let stretta = p.stretta {
-                BloccoStretta(chi: chi, nome: p.displayName, iniziale: stretta)
-                    .id("\(chi.chiaveFollow)|\(chi.username)")
+                BloccoStretta(chi: chi, nome: p.displayName, iniziale: stretta) {
+                    Task { await carica() }
+                }
+                .id("\(chi.chiaveFollow)|\(chi.username)|\(stretta.stato)")
             }
             if !p.bio.isEmpty {
                 Text(p.bio)
@@ -217,7 +239,23 @@ struct SchermataPersona: View {
             .modifier(PulsanteChiaro())
             .controlSize(.large)
         case .seguito:
-            HStack(spacing: 10) {
+            VStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    // «Segui già» al posto di «Smetti»: toccandolo si chiede
+                    // conferma, e smettere sta anche nel menu in alto.
+                    Button {
+                        chiediSmetti = true
+                    } label: {
+                        Label(
+                            lavoro == "smetti" ? Frasi.t("profilo.smetto_breve") : Frasi.t("profilo.segui_gia"),
+                            systemImage: "checkmark"
+                        )
+                        .font(Tema.corpo(.subheadline, peso: .semibold))
+                        .frame(maxWidth: .infinity)
+                    }
+                    .modifier(PulsanteChiaro())
+                    if puoScrivere(p) { pulsanteMessaggio(pieno: true) }
+                }
                 if remoto && p.leggibile == false {
                     Button {
                         Task { await agisci("lettura", detto: Frasi.t("profilo.lettura_attivata")) {
@@ -230,43 +268,105 @@ struct SchermataPersona: View {
                     }
                     .modifier(PulsantePieno())
                 }
-                Button {
-                    Task { await agisci("smetti", detto: Frasi.t("profilo.non_la_segui")) {
-                        if sociale.relazioni == nil { await sociale.caricaRelazioni(casa) }
-                        try await sociale.smetti(chi, casa: casa)
-                    } }
-                } label: {
-                    Text(lavoro == "smetti" ? Frasi.t("profilo.smetto_breve") : Frasi.t("profilo.smetti"))
-                        .font(Tema.corpo(.subheadline, peso: .semibold))
-                        .frame(maxWidth: .infinity)
-                }
-                .modifier(PulsanteChiaro())
             }
             .controlSize(.large)
             .disabled(occupato)
         case .inAttesa:
-            Button {} label: {
-                Text(Frasi.t("profilo.richiesta_in_attesa"))
-                    .font(Tema.corpo(.subheadline, peso: .semibold))
-                    .frame(maxWidth: .infinity)
+            HStack(spacing: 10) {
+                Button {} label: {
+                    Text(Frasi.t("profilo.richiesta_in_attesa"))
+                        .font(Tema.corpo(.subheadline, peso: .semibold))
+                        .frame(maxWidth: .infinity)
+                }
+                .modifier(PulsanteChiaro())
+                .disabled(true)
+                if puoScrivere(p) { pulsanteMessaggio(pieno: false) }
             }
-            .modifier(PulsanteChiaro())
             .controlSize(.large)
-            .disabled(true)
         case .nessuna:
-            Button {
-                Task { await agisci("segui", detto: Frasi.t("profilo.richiesta_mandata")) {
-                    _ = try await sociale.segui(chi, casa: casa)
-                } }
-            } label: {
-                Text(lavoro == "segui" ? Frasi.t("profilo.mando_richiesta") : Frasi.t("profilo.segui"))
-                    .font(Tema.corpo(.subheadline, peso: .semibold))
-                    .frame(maxWidth: .infinity)
+            HStack(spacing: 10) {
+                Button {
+                    Task { await agisci("segui", detto: Frasi.t("profilo.richiesta_mandata")) {
+                        _ = try await sociale.segui(chi, casa: casa)
+                    } }
+                } label: {
+                    Text(lavoro == "segui" ? Frasi.t("profilo.mando_richiesta") : Frasi.t("profilo.segui"))
+                        .font(Tema.corpo(.subheadline, peso: .semibold))
+                        .frame(maxWidth: .infinity)
+                }
+                .modifier(PulsantePieno())
+                if puoScrivere(p) { pulsanteMessaggio(pieno: false) }
             }
-            .modifier(PulsantePieno())
             .controlSize(.large)
             .disabled(occupato)
         }
+    }
+
+    /// Ci si può scrivere: la mano è stretta, o si abita la stessa Casa
+    /// (ADR 0053). Dentro la chat il pulsante non serve.
+    private func puoScrivere(_ p: PersonaVista) -> Bool {
+        guard !nellaChat, let s = p.stretta else { return false }
+        return s.stato == "stretta" || s.base
+    }
+
+    private func pulsanteMessaggio(pieno: Bool) -> some View {
+        Button {
+            chat.scriviA = PersonaDaInvitare(username: chi.username, casa: chi.instanceKey)
+        } label: {
+            Label(Frasi.t("profilo.invia_messaggio"), systemImage: "paperplane")
+                .font(Tema.corpo(.subheadline, peso: .semibold))
+                .frame(maxWidth: .infinity)
+        }
+        .modifier(PulsanteVariabile(pieno: pieno))
+    }
+
+    /// Il menu in alto a destra sul profilo di un altro: la stretta di mano
+    /// con la data e «Sciogli», smettere di seguire, copiare il nome.
+    @ToolbarContentBuilder
+    private var menuPersona: some ToolbarContent {
+        if let p = persona, !mio {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    if let s = p.stretta, s.stato == "stretta" || s.base {
+                        Section(testoStretta(s)) {
+                            if s.stato == "stretta" {
+                                Button(Frasi.t("stretta.sciogli_la_stretta"), systemImage: "hand.raised.slash", role: .destructive) {
+                                    Task { await agisci("sciogli", detto: Frasi.t("stretta.sciolta")) {
+                                        _ = try await casa.chiedi(
+                                            Stretta.self, "POST", "/api/v1/strette/sciogli",
+                                            corpo: RichiestaFollow(instanceKey: chi.chiaveFollow, username: chi.username)
+                                        )
+                                    } }
+                                }
+                            }
+                        }
+                    }
+                    if p.relazione == .seguito {
+                        Button(Frasi.t("profilo.smetti"), systemImage: "person.badge.minus", role: .destructive) {
+                            chiediSmetti = true
+                        }
+                    }
+                    Button(Frasi.t("profilo.copia_nome"), systemImage: "doc.on.doc") {
+                        UIPasteboard.general.string = chi.instanceKey.map { "\(chi.username)@\($0)" } ?? chi.username
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .accessibilityLabel(Frasi.t("profilo.altro"))
+            }
+        }
+    }
+
+    private func testoStretta(_ s: Stretta) -> String {
+        if s.stato == "stretta" {
+            if let il = s.il, let quando = Quando.data(il) {
+                return Frasi.t("stretta.stretta_da", [
+                    "quando": quando.formatted(.dateTime.month(.wide).year().locale(Quando.luogo)),
+                ])
+            }
+            return Frasi.t("stretta.stretta")
+        }
+        return Frasi.t("stretta.base")
     }
 
     /// Chi vuole seguirti, sul tuo profilo: si accetta o si rifiuta da qui.
@@ -641,13 +741,17 @@ struct BloccoStretta: View {
     @EnvironmentObject private var casa: Casa
     let chi: RiferimentoPersona
     let nome: String
+    /// La stretta è cambiata: il profilo si rilegge (il pulsante per
+    /// scrivere dipende da lei).
+    var cambiata: () -> Void = {}
     @State private var stretta: Stretta
     @State private var lavoro = false
     @State private var errore: String?
 
-    init(chi: RiferimentoPersona, nome: String, iniziale: Stretta) {
+    init(chi: RiferimentoPersona, nome: String, iniziale: Stretta, cambiata: @escaping () -> Void = {}) {
         self.chi = chi
         self.nome = nome
+        self.cambiata = cambiata
         _stretta = State(initialValue: iniziale)
     }
 
@@ -715,9 +819,6 @@ struct BloccoStretta: View {
         case "tesa":
             Button(Frasi.t("stretta.ritira")) { fai("/api/v1/strette/sciogli") }
                 .modifier(PulsanteChiaro())
-        case "stretta":
-            Button(Frasi.t("stretta.sciogli")) { fai("/api/v1/strette/sciogli") }
-                .font(Tema.corpo(.footnote))
         default:
             EmptyView()
         }
@@ -734,9 +835,23 @@ struct BloccoStretta: View {
                     Stretta.self, "POST", percorso,
                     corpo: RichiestaFollow(instanceKey: chi.chiaveFollow, username: chi.username)
                 )
+                cambiata()
             } catch {
                 errore = Frasi.errore(error, ripiego: Frasi.t("comune.non_ha_funzionato"))
             }
+        }
+    }
+}
+
+/// Pieno o chiaro, a seconda di che cosa gli sta accanto.
+private struct PulsanteVariabile: ViewModifier {
+    let pieno: Bool
+
+    func body(content: Content) -> some View {
+        if pieno {
+            content.modifier(PulsantePieno())
+        } else {
+            content.modifier(PulsanteChiaro())
         }
     }
 }

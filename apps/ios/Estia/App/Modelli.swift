@@ -508,6 +508,30 @@ struct Stretta: Decodable, Equatable {
     private enum CodingKeys: String, CodingKey { case stato, base, il }
 }
 
+/// Una persona con cui hai la mano stretta, fuori dalla base (`StrettaPersona`).
+struct PersonaStretta: Decodable, Identifiable, Hashable {
+    let username: String
+    let displayName: String
+    let instanceKey: String?
+    let istanza: String?
+
+    var id: String { "\(instanceKey ?? "locale")/\(username)" }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        username = try c.decode(String.self, forKey: .username)
+        displayName = try c.decodeIfPresent(String.self, forKey: .displayName) ?? username
+        instanceKey = try c.decodeIfPresent(String.self, forKey: .instanceKey)
+        istanza = try c.decodeIfPresent(String.self, forKey: .istanza)
+    }
+
+    private enum CodingKeys: String, CodingKey { case username, displayName, instanceKey, istanza }
+}
+
+struct StretteVista: Decodable {
+    let strette: [PersonaStretta]
+}
+
 /// Chi aprire: un vicino di casa (`instanceKey` nil) o una persona di
 /// un'altra Casa. È anche il valore della navigazione.
 struct RiferimentoPersona: Hashable {
@@ -516,6 +540,10 @@ struct RiferimentoPersona: Hashable {
 
     /// La chiave del follow: «locale» per un vicino di casa.
     var chiaveFollow: String { instanceKey ?? "locale" }
+}
+
+extension RiferimentoPersona: Identifiable {
+    var id: String { "\(chiaveFollow)/\(username)" }
 }
 
 struct TrovatoRemoto: Decodable, Identifiable {
