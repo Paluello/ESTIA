@@ -76,7 +76,7 @@ struct SchermataPersona: View {
                         .padding(.top, 120)
                 } else {
                     VStack(spacing: 16) {
-                        Avviso(titolo: Frasi.t("profilo.errore"), testo: "")
+                        Avviso(titolo: Frasi.t("profilo.errore"), testo: remoto ? Frasi.t("profilo.errore.remoto") : "")
                         Button(Frasi.t("sicurezza.riprova")) { Task { await carica() } }
                             .modifier(PulsanteChiaro())
                     }

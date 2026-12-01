@@ -27,8 +27,36 @@ final class ElencoChat: ObservableObject {
     var aperta: String?
 
     var nonLettiTotali: Int {
-        conversazioni.reduce(0) { $0 + Int($1.nonLetti) }
+        visibili.reduce(0) { $0 + Int($1.nonLetti) }
     }
+
+    /// Le conversazioni da elencare. Come in WhatsApp, una chat a due senza
+    /// messaggi non si mostra finché qualcuno non scrive: erano le chat
+    /// «fantasma», aperte verso qualcuno e mai cominciate. Non si mostra
+    /// neppure quella nascosta a mano, finché non arriva qualcosa di nuovo.
+    var visibili: [Conversazione] {
+        conversazioni.filter { c in
+            if c.id == aperta || appenaCreate.contains(c.id) { return true }
+            if !c.gruppo, c.ultimoMessaggioIl == nil { return false }
+            if let segno = nascoste[c.id], segno == Self.segno(c) { return false }
+            return true
+        }
+    }
+
+    /// Nasconde una conversazione da questo telefono. Torna da sé quando
+    /// arriva un messaggio nuovo: non si cancella niente, né qui né sulla Casa.
+    func nascondi(_ c: Conversazione) {
+        nascoste[c.id] = Self.segno(c)
+        appenaCreate.remove(c.id)
+        UserDefaults.standard.set(nascoste, forKey: Self.chiaveNascoste)
+    }
+
+    private static let chiaveNascoste = "chat.nascoste"
+    private static func segno(_ c: Conversazione) -> String { c.ultimoMessaggioIl ?? c.creataIl }
+    @Published private var nascoste: [String: String] =
+        UserDefaults.standard.dictionary(forKey: "chat.nascoste") as? [String: String] ?? [:]
+    /// Create da qui in questa sessione: si vedono anche vuote.
+    @Published private var appenaCreate: Set<String> = []
 
     private weak var casa: Casa?
     private var sottoscrizione: AnyCancellable?
@@ -134,6 +162,8 @@ final class ElencoChat: ObservableObject {
         if !conversazioni.contains(where: { $0.id == creata.id }) {
             conversazioni.insert(creata, at: 0)
         }
+        appenaCreate.insert(creata.id)
+        nascoste[creata.id] = nil
     }
 
     /// Qualcuno, da un profilo, ha chiesto di scrivere a questa persona: la
@@ -188,8 +218,8 @@ struct Messaggi: View {
 
     private var trovate: [Conversazione] {
         let cercato = cerca.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cercato.isEmpty else { return elenco.conversazioni }
-        return elenco.conversazioni.filter { c in
+        guard !cercato.isEmpty else { return elenco.visibili }
+        return elenco.visibili.filter { c in
             if nomeConversazione(c, io: io).localizedCaseInsensitiveContains(cercato) { return true }
             if c.membri.contains(where: { $0.username.localizedCaseInsensitiveContains(cercato) }) { return true }
             if let ultimo = c.ultimo, ultimo.testo?.localizedCaseInsensitiveContains(cercato) == true { return true }
@@ -215,7 +245,7 @@ struct Messaggi: View {
                             .background(Tema.superficie, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                             .padding(16)
                     }
-                } else if elenco.conversazioni.isEmpty {
+                } else if elenco.visibili.isEmpty {
                     vuoto
                 } else {
                     lista
@@ -357,6 +387,14 @@ struct Messaggi: View {
             ForEach(trovate, id: \.id) { c in
                 NavigationLink(value: c.id) {
                     RigaConversazione(conversazione: c, io: io)
+                }
+                .swipeActions(edge: .trailing) {
+                    Button {
+                        withAnimation { elenco.nascondi(c) }
+                    } label: {
+                        Label(Frasi.t("app_chat.nascondi"), systemImage: "eye.slash")
+                    }
+                    .tint(Tema.testoTenue)
                 }
                 .listRowBackground(Tema.sfondo)
                 .listRowSeparatorTint(Tema.bordo)

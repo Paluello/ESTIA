@@ -1659,5 +1659,10 @@
   "profilo.altro": "Altro",
   "profilo.smetti_di_seguire": "Smettere di seguire {utente}?",
   "stretta.sciogli_la_stretta": "Sciogli la stretta",
-  "stretta.sciolta": "La stretta è sciolta."
+  "stretta.sciolta": "La stretta è sciolta.",
+  "app_chat.nascondi": "Nascondi",
+  "app_chat.nascondi_chat": "Nascondi la chat",
+  "app_chat.non_parte.titolo": "Questa chat non si apre",
+  "app_chat.non_parte.segnaposto": "Per ora non si può scrivere",
+  "profilo.errore.remoto": "Abita in un'altra Casa, che adesso non lo fa vedere: forse non è più in EstiaNet, è spenta o il nome è cambiato."
 }

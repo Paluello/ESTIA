@@ -1659,5 +1659,10 @@
   "profilo.altro": "More",
   "profilo.smetti_di_seguire": "Stop following {utente}?",
   "stretta.sciogli_la_stretta": "Undo handshake",
-  "stretta.sciolta": "The handshake is undone."
+  "stretta.sciolta": "The handshake is undone.",
+  "app_chat.nascondi": "Hide",
+  "app_chat.nascondi_chat": "Hide chat",
+  "app_chat.non_parte.titolo": "This chat won't open",
+  "app_chat.non_parte.segnaposto": "You can't write here for now",
+  "profilo.errore.remoto": "They live in another Home that isn't showing them right now: it may have left EstiaNet, be switched off, or the name may have changed."
 }

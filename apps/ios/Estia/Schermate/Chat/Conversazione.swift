@@ -59,8 +59,9 @@ final class StatoConversazione: ObservableObject {
     /// Questo dispositivo aspetta ancora il sì: non crea e non rientra.
     @Published private(set) var aspettaIlSi = false
     @Published var errore: String?
-    /// L'errore mostrato viene dall'apertura: un giro riuscito lo toglie.
-    private var erroreDiAvvio = false
+    /// La conversazione non è partita: perché, detto per chi legge. Un giro
+    /// riuscito lo toglie. Si mostra in alto, non nel campo per scrivere.
+    @Published private(set) var nonParte: String?
     /// Fin dove hanno letto gli altri di questa casa.
     @Published private(set) var lettaFinoA: String?
     /// Il segno per la pagina più vecchia, se ce n'è una.
@@ -105,6 +106,13 @@ final class StatoConversazione: ObservableObject {
 
     // MARK: l'apertura e i giri
 
+    /// Un altro tentativo, dopo che non era partita.
+    func riprova(casa: Casa) async {
+        pronta = false
+        nonParte = nil
+        await avvia(casa: casa, nonLetti: 0)
+    }
+
     func avvia(casa: Casa, nonLetti: UInt32) async {
         guard !pronta else { return }
         self.casa = casa
@@ -123,8 +131,7 @@ final class StatoConversazione: ObservableObject {
             // Non è un guasto: la mossa è su un altro dispositivo, e si dice.
             aspettaIlSi = true
         } catch {
-            errore = spiegaErroreChat(error)
-            erroreDiAvvio = true
+            nonParte = spiegaErroreChat(error)
         }
         pronta = true
         // Un giro subito: applica gli handshake arretrati e porta fin dove
@@ -183,7 +190,7 @@ final class StatoConversazione: ObservableObject {
             return
         }
         aspettaIlSi = false
-        if erroreDiAvvio { errore = nil; erroreDiAvvio = false }
+        nonParte = nil
         apertura = a.apertura
         senzaCronologia = a.senzaCronologia
         estranei = a.estranei
@@ -377,6 +384,7 @@ struct SchermataConversazione: View {
     @EnvironmentObject private var elenco: ElencoChat
     @EnvironmentObject private var sociale: Sociale
     @Environment(\.scenePhase) private var faseDellaScena
+    @Environment(\.dismiss) private var chiudi
     let conversazione: Conversazione
     let io: Io?
     /// Chi c'è è cambiato: l'elenco si ricarica.
@@ -468,6 +476,7 @@ struct SchermataConversazione: View {
     private var segnaposto: String {
         let nome = ["nome": altro]
         if modello.aspettaIlSi { return Frasi.t("chat.dispositivo_in_attesa.segnaposto") }
+        if modello.nonParte != nil { return Frasi.t("app_chat.non_parte.segnaposto") }
         if conversazione.congelata { return Frasi.t("chat.congelato.segnaposto") }
         switch modello.apertura {
         case .tolto: return Frasi.t("chat.tolto.segnaposto")
@@ -674,7 +683,36 @@ struct SchermataConversazione: View {
     /// Sopra i messaggi: perché non si scrive, il caricamento, la pagina
     /// più vecchia.
     @ViewBuilder private func testata(_ lettore: ScrollViewProxy) -> some View {
-        if let blocco {
+        if let motivo = modello.nonParte {
+            VStack(spacing: 14) {
+                Image(systemName: "bubble.left.and.exclamationmark.bubble.right")
+                    .font(.system(size: 40, weight: .light))
+                    .foregroundStyle(Tema.testoTenue)
+                    .accessibilityHidden(true)
+                Text(Frasi.t("app_chat.non_parte.titolo"))
+                    .font(Tema.titolo(20, relativo: .title3))
+                    .foregroundStyle(Tema.testo)
+                Text(motivo)
+                    .font(Tema.corpo(.callout))
+                    .foregroundStyle(Tema.testoTenue)
+                    .multilineTextAlignment(.center)
+                HStack(spacing: 10) {
+                    Button(Frasi.t("sicurezza.riprova")) {
+                        Task { await modello.riprova(casa: casa) }
+                    }
+                    .buttonStyle(.bordered)
+                    Button(Frasi.t("app_chat.nascondi_chat")) {
+                        elenco.nascondi(conversazione)
+                        chiudi()
+                    }
+                    .buttonStyle(.bordered)
+                }
+                .padding(.top, 4)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 24)
+            .padding(.top, 60)
+        } else if let blocco {
             Riquadro(titolo: blocco.titolo, testo: blocco.testo)
                 .padding(.bottom, 8)
         }
