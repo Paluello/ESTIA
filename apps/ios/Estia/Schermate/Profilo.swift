@@ -156,6 +156,13 @@ struct SchermataImpostazioni: View {
             .listRowBackground(Tema.superficie)
 
             Section {
+                NavigationLink(destination: SchermataEliminaAccount()) {
+                    RigaImpostazione(titolo: Frasi.t("account.elimina.titolo"), simbolo: "person.crop.circle.badge.xmark", colore: Tema.pericolo)
+                }
+            }
+            .listRowBackground(Tema.superficie)
+
+            Section {
                 Button(Frasi.t("dispositivi.esci_da_questo"), role: .destructive) {
                     Task {
                         rischio = await casa.rischioDiUscire()

@@ -25,6 +25,7 @@ export interface MediaRepository {
   create(record: MediaRecord): void;
   find(id: string): MediaRecord | undefined;
   listForPosts(postIds: readonly string[]): MediaRecord[];
+  listForOwner(ownerId: string): MediaRecord[];
   attach(id: string, postId: string, position: number, altText: string, attachedAt: string): void;
   /** Bytes held by one member, which is what the quota is measured against. */
   bytesUsedBy(ownerId: string): number;
@@ -154,6 +155,14 @@ export class SqliteMediaRepository implements MediaRepository {
          WHERE id = ? AND post_id IS NULL AND deleted_at IS NULL`,
       )
       .run(postId, position, altText, attachedAt, id);
+  }
+
+  public listForOwner(ownerId: string): MediaRecord[] {
+    const rows = this.database
+      .prepare(`SELECT ${COLUMNS} FROM media WHERE owner_id = ? AND deleted_at IS NULL`)
+      .all(ownerId) as MediaRow[];
+
+    return rows.map(toRecord);
   }
 
   public bytesUsedBy(ownerId: string): number {

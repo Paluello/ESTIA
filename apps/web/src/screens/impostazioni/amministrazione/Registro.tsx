@@ -11,11 +11,22 @@ import { Sezione } from "../Sezione.js";
 import { quandoMedio as quando } from "../../../tempo.js";
 
 const ETICHETTE: Readonly<Record<string, Chiave>> = {
+  account_eliminato: "registro.account_eliminato",
+  account_eliminato_da_se: "registro.account_eliminato_da_se",
+  nome_liberato: "registro.nome_liberato",
   invite_created: "registro.invite_created",
   invite_revoked: "registro.invite_revoked",
   join_request_rejected: "registro.join_request_rejected",
   member_admitted: "registro.member_admitted",
 };
+
+/** Le voci che nominano la persona di cui si parla. */
+const CON_NOME = new Set([
+  "member_admitted",
+  "account_eliminato",
+  "account_eliminato_da_se",
+  "nome_liberato",
+]);
 
 function etichetta(azione: string): string {
   const chiave = ETICHETTE[azione];
@@ -44,7 +55,7 @@ export function Registro(): React.ReactElement {
             <span className="row__body">
               <span className="row__title">
                 {etichetta(evento.action)}
-                {evento.action === "member_admitted" && <> · {evento.subject}</>}
+                {CON_NOME.has(evento.action) && <> · {evento.subject}</>}
               </span>
               <span className="row__note">
                 {quando(evento.createdAt)}

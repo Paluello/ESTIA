@@ -386,6 +386,8 @@ export interface AuthorView {
   displayName: string;
   /** La foto del profilo, se c'è: si legge da `/api/v1/media/:id/thumb` (ADR 0055). */
   avatarId?: string;
+  /** L'account non c'è più (ADR 0056): resta il nome, per dire con chi si parlava. */
+  eliminato?: boolean;
 }
 
 export const authorViewSchema = {
@@ -397,6 +399,7 @@ export const authorViewSchema = {
     username: { type: "string" },
     displayName: { type: "string" },
     avatarId: { type: "string" },
+    eliminato: { type: "boolean" },
   },
 } as const;
 
@@ -1572,6 +1575,117 @@ export interface SessionView {
    */
   chiaveDiRete?: string;
 }
+
+/**
+ * Un account della Casa, come lo vede chi amministra quando ne elimina uno
+ * ([ADR 0056](../../../docs/adr/0056-un-account-si-elimina.md)).
+ */
+export interface AccountView {
+  id: string;
+  username: string;
+  displayName: string;
+  role: UserRole;
+  createdAt: string;
+  /** L'ultima volta che una sua sessione si è fatta vedere; assente se mai. */
+  lastSeenAt?: string;
+}
+
+/**
+ * Il nome di un account eliminato da poco: fermo fino a `liberoDal`, perché le
+ * altre Case facciano in tempo a sapere dell'uscita (ADR 0056 §3).
+ */
+export interface NomeFermoView {
+  username: string;
+  eliminatoIl: string;
+  liberoDal: string;
+}
+
+export const accountListSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["accounts", "nomiFermi"],
+  properties: {
+    nomiFermi: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["username", "eliminatoIl", "liberoDal"],
+        properties: {
+          username: { type: "string" },
+          eliminatoIl: { type: "string" },
+          liberoDal: { type: "string" },
+        },
+      },
+    },
+    accounts: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["id", "username", "displayName", "role", "createdAt"],
+        properties: {
+          id: { type: "string" },
+          username: { type: "string" },
+          displayName: { type: "string" },
+          role: { type: "string", enum: ["instance_admin", "instance_moderator", "member"] },
+          createdAt: { type: "string" },
+          lastSeenAt: { type: "string" },
+        },
+      },
+    },
+  },
+} as const;
+
+/**
+ * Eliminare il proprio account: la password si chiede di nuovo, perché una
+ * sessione rubata non deve poterlo fare da sola.
+ */
+export interface DeleteOwnAccountRequest {
+  password: string;
+}
+
+export const deleteOwnAccountRequestSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["password"],
+  properties: {
+    password: { type: "string", minLength: 1, maxLength: 1024 },
+  },
+} as const;
+
+/**
+ * Chi amministra elimina un account: scrive di nuovo il nome utente, così un
+ * id sbagliato incollato non cancella la persona sbagliata.
+ */
+export interface DeleteAccountRequest {
+  username: string;
+}
+
+export const deleteAccountRequestSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["username"],
+  properties: {
+    username: { type: "string", minLength: 1, maxLength: 64 },
+  },
+} as const;
+
+/** Com'è andata: quanti gruppi ordinati da un'altra Casa non hanno risposto. */
+export interface AccountDeletionResult {
+  username: string;
+  gruppiNonRaggiunti: number;
+}
+
+export const accountDeletionResultSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["username", "gruppiNonRaggiunti"],
+  properties: {
+    username: { type: "string" },
+    gruppiNonRaggiunti: { type: "integer", minimum: 0 },
+  },
+} as const;
 
 export const sessionListSchema = {
   type: "object",

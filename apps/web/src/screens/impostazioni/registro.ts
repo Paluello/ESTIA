@@ -4,6 +4,7 @@ import type { IconName } from "../../ui/index.js";
 import { TITOLI, type Chiave } from "./sezioni.js";
 import { Chat } from "./Chat.js";
 import { Dispositivi } from "./Dispositivi.js";
+import { Account } from "./Account.js";
 import { Aspetto } from "./Aspetto.js";
 import { Informazioni } from "./Informazioni.js";
 import { Presenza } from "./Presenza.js";
@@ -11,6 +12,7 @@ import { Segnalazioni } from "./Segnalazioni.js";
 import { Backup } from "./amministrazione/Backup.js";
 import { EstiaNet } from "./amministrazione/EstiaNet.js";
 import { Inviti } from "./amministrazione/Inviti.js";
+import { Persone } from "./amministrazione/Persone.js";
 import { Registro } from "./amministrazione/Registro.js";
 import { Stato } from "./amministrazione/Stato.js";
 
@@ -114,6 +116,18 @@ export const GRUPPI: readonly Gruppo[] = [
         },
         to: "/impostazioni/segnalazioni",
       },
+      {
+        chiave: "account",
+        componente: Account,
+        icona: "user",
+        get nota(): string {
+          return t("impostazioni.nota.account");
+        },
+        get titolo(): string {
+          return TITOLI.account;
+        },
+        to: "/impostazioni/account",
+      },
     ],
   },
   {
@@ -152,6 +166,19 @@ export const GRUPPI: readonly Gruppo[] = [
           return TITOLI.inviti;
         },
         to: "/impostazioni/amministrazione/inviti",
+      },
+      {
+        chiave: "persone",
+        componente: Persone,
+        icona: "users",
+        get nota(): string {
+          return t("impostazioni.nota.persone");
+        },
+        soloAdmin: true,
+        get titolo(): string {
+          return TITOLI.persone;
+        },
+        to: "/impostazioni/amministrazione/persone",
       },
       {
         chiave: "estianet",

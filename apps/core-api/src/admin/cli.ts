@@ -3,6 +3,7 @@ import readline from "node:readline/promises";
 import { Writable } from "node:stream";
 
 import { PASSWORD_MIN_LENGTH, USERNAME_PATTERN, createQrMatrix } from "@estia/contracts";
+import { fraseDiErrore } from "@estia/lingue";
 
 /**
  * Amministrare la Casa da un terminale, senza browser.
@@ -29,6 +30,13 @@ ESTIA — amministrare la Casa dal terminale
   collega [chiave]   Senza chiave: mostra la chiave di questa Casa, le Case collegate
                      e ti fa accettare chi ha chiesto di collegarsi. Con la chiave
                      di un'altra Casa: le chiede di collegarsi.
+  account            Elenca gli account della Casa e ti fa eliminare quelli che
+                     non servono, uno alla volta, dopo una conferma.
+  account elimina <nome>
+                     Elimina subito quell'account, dopo la conferma.
+  account libera <nome>
+                     Il nome di un account eliminato resta fermo 30 giorni:
+                     questo lo rende subito di nuovo disponibile.
 `;
 
 const BASE = `http://127.0.0.1:${process.env.ESTIA_PORT ?? "3000"}`;
@@ -71,7 +79,14 @@ async function chiama<T>(
   const dati = (testo === "" ? {} : JSON.parse(testo)) as T & Errore;
 
   if (!risposta.ok) {
-    throw new ErroreCli(dati.message ?? `L'istanza ha risposto ${risposta.status}.`);
+    // Il codice è quello che si legge (ADR 0046 §3): la frase italiana, se
+    // la tabella la conosce; altrimenti il messaggio che manda l'istanza.
+    const ripiego = dati.message ?? `L'istanza ha risposto ${risposta.status}.`;
+    throw new ErroreCli(
+      dati.code === undefined
+        ? ripiego
+        : fraseDiErrore("it", { code: dati.code, message: ripiego }),
+    );
   }
 
   return dati;
@@ -548,6 +563,162 @@ async function collega(chiave: string | undefined): Promise<void> {
   }
 }
 
+interface Account {
+  id: string;
+  username: string;
+  displayName: string;
+  role: string;
+  createdAt: string;
+  lastSeenAt?: string;
+}
+
+const RUOLI: Record<string, string> = {
+  instance_admin: "amministratore",
+  instance_moderator: "moderatore",
+  member: "membro",
+};
+
+/** Solo il giorno: per riconoscere un account di prova basta quello. */
+function giorno(iso: string | undefined): string {
+  return iso === undefined ? "mai" : iso.slice(0, 10);
+}
+
+/**
+ * Eliminare un account (ADR 0056). Si chiede di riscrivere il nome: è un
+ * gesto che non si annulla, e un «s» dato di riflesso non basta.
+ */
+async function eliminaUno(token: string, chi: Account): Promise<boolean> {
+  process.stdout.write(
+    [
+      "",
+      `Stai per eliminare @${chi.username}. Non si torna indietro:`,
+      "  - spariscono i suoi post, commenti, foto, messaggi e dispositivi;",
+      "  - esce da tutti i gruppi, che continuano senza quell'account;",
+      "  - il nome resta fermo per 30 giorni (estia account libera <nome> per liberarlo prima).",
+      "",
+    ].join("\n"),
+  );
+
+  const conferma = (await chiedi(`Per confermare scrivi il nome (${chi.username}): `)).trim();
+
+  if (conferma.toLowerCase() !== chi.username) {
+    process.stdout.write("Il nome non coincide: non ho eliminato niente.\n");
+    return false;
+  }
+
+  const esito = await chiama<{ username: string; gruppiNonRaggiunti: number }>(
+    "POST",
+    `/api/v1/admin/accounts/${encodeURIComponent(chi.id)}/elimina`,
+    { username: chi.username },
+    token,
+  );
+
+  process.stdout.write(`Eliminato: @${esito.username}.\n`);
+
+  if (esito.gruppiNonRaggiunti > 0) {
+    process.stdout.write(
+      `${esito.gruppiNonRaggiunti === 1 ? "Un gruppo" : `${esito.gruppiNonRaggiunti} gruppi`} di altre Case non ha risposto: lo scopriranno da sé quando chiedono chi c'è.\n`,
+    );
+  }
+
+  return true;
+}
+
+async function account(azione: string | undefined, nome: string | undefined): Promise<void> {
+  if (azione !== undefined && azione !== "elimina" && azione !== "libera") {
+    throw new ErroreCli(
+      `«${azione}» non lo conosco. Si usa: estia account [elimina <nome> | libera <nome>]`,
+    );
+  }
+
+  if (azione !== undefined && (nome === undefined || nome.trim() === "")) {
+    throw new ErroreCli(`Manca il nome: estia account ${azione} <nome>`);
+  }
+
+  const token = await accedi();
+
+  if (azione === "libera" && nome !== undefined) {
+    const cercato = nome.trim().replace(/^@/, "").toLowerCase();
+    await chiama(
+      "POST",
+      `/api/v1/admin/accounts/nomi/${encodeURIComponent(cercato)}/libera`,
+      undefined,
+      token,
+    );
+    process.stdout.write(`Il nome ${cercato} è di nuovo libero.\n`);
+    return;
+  }
+
+  const { accounts, nomiFermi } = await chiama<{
+    accounts: Account[];
+    nomiFermi: { username: string; liberoDal: string }[];
+  }>("GET", "/api/v1/admin/accounts", undefined, token);
+
+  if (nome !== undefined) {
+    const cercato = nome.trim().replace(/^@/, "").toLowerCase();
+    const chi = accounts.find((a) => a.username === cercato);
+
+    if (chi === undefined) {
+      throw new ErroreCli(`Su questa Casa non c'è nessun account @${cercato}.`);
+    }
+
+    await eliminaUno(token, chi);
+    return;
+  }
+
+  process.stdout.write(`\nGli account di questa Casa (${accounts.length}):\n\n`);
+  accounts.forEach((a, i) => {
+    const nomeVisibile = a.displayName === a.username ? "" : ` (${a.displayName})`;
+    process.stdout.write(
+      `  ${String(i + 1).padStart(2)}. @${a.username}${nomeVisibile}, ${RUOLI[a.role] ?? a.role}, dal ${giorno(a.createdAt)}, ultimo accesso ${giorno(a.lastSeenAt)}\n`,
+    );
+  });
+
+  if (nomiFermi.length > 0) {
+    process.stdout.write("\nNomi di account eliminati, fermi per ora:\n\n");
+    for (const fermo of nomiFermi) {
+      process.stdout.write(`      ${fermo.username}, libero dal ${giorno(fermo.liberoDal)}\n`);
+    }
+    process.stdout.write("\n  Per liberarne uno subito: estia account libera <nome>\n");
+  }
+
+  for (;;) {
+    const risposta = (
+      await chiedi("\nQuale vuoi eliminare? [numero o nome, invio = nessuno] ")
+    ).trim();
+
+    if (risposta === "") {
+      return;
+    }
+
+    const numero = Number.parseInt(risposta, 10);
+    const chi =
+      String(numero) === risposta
+        ? accounts[numero - 1]
+        : accounts.find((a) => a.username === risposta.replace(/^@/, "").toLowerCase());
+
+    if (chi === undefined) {
+      process.stdout.write("Non lo trovo nell'elenco.\n");
+      continue;
+    }
+
+    try {
+      if (await eliminaUno(token, chi)) {
+        accounts.splice(accounts.indexOf(chi), 1);
+      }
+    } catch (errore) {
+      if (!(errore instanceof ErroreCli)) {
+        throw errore;
+      }
+      process.stdout.write(`${errore.message}\n`);
+    }
+
+    if (accounts.length === 0) {
+      return;
+    }
+  }
+}
+
 async function main(argomenti: string[]): Promise<void> {
   const [comando, ...resto] = argomenti;
 
@@ -560,6 +731,8 @@ async function main(argomenti: string[]): Promise<void> {
       return richieste();
     case "collega":
       return collega(resto[0]);
+    case "account":
+      return account(resto[0], resto[1]);
     default:
       process.stdout.write(USAGE);
   }

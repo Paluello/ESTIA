@@ -167,7 +167,7 @@ export class IdentityService {
   }): Promise<UserRecord> {
     const username = input.username.trim().toLowerCase();
 
-    if (this.users.findByUsername(username) !== undefined) {
+    if (!this.isUsernameAvailable(username)) {
       throw new DomainError("username_taken", 409);
     }
 
@@ -201,7 +201,7 @@ export class IdentityService {
   }): UserRecord {
     const username = input.username.trim().toLowerCase();
 
-    if (this.users.findByUsername(username) !== undefined) {
+    if (!this.isUsernameAvailable(username)) {
       throw new DomainError("username_taken", 409);
     }
 
@@ -220,8 +220,17 @@ export class IdentityService {
     return record;
   }
 
+  /**
+   * Libero vuol dire che nessuno lo usa, e che non è il nome di un account
+   * eliminato da meno di 30 giorni (ADR 0056).
+   */
   public isUsernameAvailable(username: string): boolean {
-    return this.users.findByUsername(username.trim().toLowerCase()) === undefined;
+    const nome = username.trim().toLowerCase();
+
+    return (
+      this.users.findByUsername(nome) === undefined &&
+      !this.users.nomeRiservato(nome, this.now().toISOString())
+    );
   }
 
   public async createUser(input: {

@@ -130,8 +130,8 @@ Apple considera «raccolto» un dato che lascia il dispositivo in modo che lo sv
 
 - **L'app raccoglie o condivide dati?** Contenuti e account vanno alla Casa scelta dall'utente, non a chi pubblica l'app. Se il servizio di risveglio è attivo: **Device or other IDs**, raccolto, non condiviso, per **App functionality**, trattamento effimero no, obbligatorio no (si può spegnere).
 - **Cifratura in transito**: sì (QUIC/TLS di iroh fino alla Casa).
-- **Cancellazione dei dati**: l'utente cancella i propri contenuti dall'app; l'account lo cancella l'amministratore della Casa. URL da indicare: la sezione «Your rights» della privacy policy.
-- **Account**: l'app non crea account presso lo sviluppatore. Google chiede comunque un metodo di cancellazione dell'account: si indica la privacy policy, che spiega che l'account sta sulla Casa.
+- **Cancellazione dei dati**: l'utente cancella i propri contenuti dall'app, e anche l'intero account (Impostazioni → «Elimina il mio account», [ADR 0056](../adr/0056-un-account-si-elimina.md)); può farlo anche l'amministratore della Casa. URL da indicare: la sezione «Your rights» della privacy policy.
+- **Account**: l'app non crea account presso lo sviluppatore. Google e Apple chiedono che l'account si possa eliminare dall'app: c'è, nelle Impostazioni. Per il modulo web di Google si indica la privacy policy, che spiega che l'account sta sulla Casa e come eliminarlo.
 
 ## Cifratura ed esportazione
 

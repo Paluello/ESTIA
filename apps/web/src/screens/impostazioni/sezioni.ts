@@ -17,6 +17,7 @@
 import { t } from "../../lingua.js";
 
 export type Chiave =
+  | "account"
   | "aspetto"
   | "presenza"
   | "chat"
@@ -27,13 +28,20 @@ export type Chiave =
   | "estianet"
   | "backup"
   | "stato"
-  | "registro";
+  | "registro"
+  | "persone";
 
 /**
  * Il nome di ogni sezione: lo legge la nav, la ricerca e la pagina stessa. Si
  * legge nella lingua di chi guarda nel momento in cui lo si chiede.
  */
 export const TITOLI: Readonly<Record<Chiave, string>> = {
+  get account(): string {
+    return t("sezioni.account");
+  },
+  get persone(): string {
+    return t("sezioni.persone");
+  },
   get aspetto(): string {
     return t("sezioni.aspetto");
   },

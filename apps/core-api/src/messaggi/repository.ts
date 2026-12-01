@@ -238,6 +238,8 @@ export interface MessaggiRepository {
    * posto nel progressivo resta vuoto.
    */
   ritiraVoce(conversazioneId: string, autoreId: string, id: string): boolean;
+  /** Ritira tutte le voci di un autore, e dice in quali conversazioni stavano. */
+  ritiraVociDi(autoreId: string): string[];
   /** Le case con almeno un membro nella conversazione. */
   caseDellaConversazione(conversazioneId: string): string[];
   /**
@@ -881,9 +883,10 @@ export class SqliteMessaggiRepository implements MessaggiRepository {
   getMembers(conversazioneId: string): AuthorView[] {
     const rows = this.db
       .prepare(
-        `SELECT cm.user_id, u.username, u.display_name, u.avatar_id
+        `SELECT cm.user_id, u.username, u.display_name, u.avatar_id, ae.username AS eliminato
          FROM conversazione_membri cm
          LEFT JOIN users u ON u.id = cm.user_id
+         LEFT JOIN account_eliminati ae ON ae.user_id = cm.user_id
          WHERE cm.conversazione_id = ?
          ORDER BY cm.joined_at ASC`,
       )
@@ -892,9 +895,15 @@ export class SqliteMessaggiRepository implements MessaggiRepository {
       username: string | null;
       display_name: string | null;
       avatar_id: string | null;
+      eliminato: string | null;
     }>;
 
     return rows.map((r) => {
+      // Chi ha eliminato l'account resta nelle chat a due dell'altro, con il
+      // nome che aveva e nient'altro (ADR 0056).
+      if (r.username === null && r.eliminato !== null) {
+        return { id: r.user_id, username: r.eliminato, displayName: r.eliminato, eliminato: true };
+      }
       if (r.username !== null && r.display_name !== null) {
         return {
           ...(r.avatar_id === null ? {} : { avatarId: r.avatar_id }),
@@ -1519,6 +1528,16 @@ export class SqliteMessaggiRepository implements MessaggiRepository {
       .run(conversazioneId, id, autoreId);
 
     return Number(esito.changes) > 0;
+  }
+
+  public ritiraVociDi(autoreId: string): string[] {
+    const righe = this.db
+      .prepare(`SELECT DISTINCT conversazione_id FROM archivio_voci WHERE autore_id = ?`)
+      .all(autoreId) as Array<{ conversazione_id: string }>;
+
+    this.db.prepare(`DELETE FROM archivio_voci WHERE autore_id = ?`).run(autoreId);
+
+    return righe.map((r) => r.conversazione_id);
   }
 
   public casaPartecipa(remoteKey: string): boolean {
