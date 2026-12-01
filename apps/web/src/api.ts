@@ -1,5 +1,8 @@
 import type {
   AccessoDaRiaprireView,
+  AccountDeletionResult,
+  AccountView,
+  DeleteOwnAccountRequest,
   AdminDiagnostics,
   AdoptCommunityRelay,
   CommunityRelaysView,
@@ -199,6 +202,25 @@ export const api = {
   /** Un codice d'ingresso e il QR per collegare un'app nuova a questo account (ADR 0044 §5). */
   emettiIngresso: (token: string): Promise<IngressoEmessoView> =>
     request("/api/v1/dispositivi/ingressi", { method: "POST", token }),
+
+  /** Eliminare il proprio account, con la password (ADR 0056). */
+  eliminaMioAccount: (
+    token: string,
+    body: DeleteOwnAccountRequest,
+  ): Promise<AccountDeletionResult> =>
+    request("/api/v1/account/elimina", { body, method: "POST", token }),
+
+  /** Gli account della Casa, per chi amministra. */
+  accounts: (token: string): Promise<{ accounts: AccountView[] }> =>
+    request("/api/v1/admin/accounts", { token }),
+
+  /** Chi amministra elimina un account, riscrivendone il nome. */
+  eliminaAccount: (token: string, id: string, username: string): Promise<AccountDeletionResult> =>
+    request(`/api/v1/admin/accounts/${encodeURIComponent(id)}/elimina`, {
+      body: { username },
+      method: "POST",
+      token,
+    }),
 
   revokeSession: (token: string, id: string): Promise<void> =>
     request(`/api/v1/auth/sessions/${id}`, { method: "DELETE", token }),

@@ -133,6 +133,7 @@ fun Impostazioni(
     val inAlto by casa.inAlto.collectAsState()
     val inciampi by casa.inciampi.collectAsState()
     var chiediConferma by remember { mutableStateOf(false) }
+    var eliminaAccount by remember { mutableStateOf(false) }
     var avviso by remember { mutableStateOf<String?>(null) }
     // Gli altri dispositivi che aspettano un sì, e se questo lo aspetta ancora.
     var richieste by remember { mutableIntStateOf(0) }
@@ -249,8 +250,18 @@ fun Impostazioni(
             ) {
                 Text(Frasi.t("dispositivi.esci_da_questo"))
             }
+            Divisore()
+            TextButton(
+                onClick = { eliminaAccount = true },
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                modifier = Modifier.fillMaxWidth().padding(4.dp),
+            ) {
+                Text(Frasi.t("account.elimina.pulsante"))
+            }
         }
     }
+
+    if (eliminaAccount) EliminaAccount(casa) { eliminaAccount = false }
 
     avviso?.let { AvvisoSoloAdmin(it) { avviso = null } }
 
