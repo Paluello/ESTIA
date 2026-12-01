@@ -117,7 +117,7 @@ describe("eliminare il proprio account", () => {
       expect(dopo.statusCode).toBe(401);
       expect((await login(app, PROVA)).statusCode).toBe(401);
 
-      // Il nome resta riservato: chi chiede di entrare con quel nome non passa.
+      // Il nome resta fermo per 30 giorni: chi chiede di entrare con quel nome non passa.
       const stessoNome = await app.inject({
         method: "POST",
         payload: { inviteCode: await invito(app, admin), message: "", ...PROVA },
@@ -125,6 +125,26 @@ describe("eliminare il proprio account", () => {
       });
       expect(stessoNome.statusCode).toBe(409);
       expect(stessoNome.json().code).toBe("username_taken");
+
+      // Chi amministra lo vede fra i nomi fermi, e lo può liberare subito.
+      const elenco = await app.inject({ headers: bearer(admin), url: "/api/v1/admin/accounts" });
+      expect(elenco.json().nomiFermi).toMatchObject([{ username: "prova" }]);
+      const liberato = await app.inject({
+        headers: bearer(admin),
+        method: "POST",
+        url: "/api/v1/admin/accounts/nomi/prova/libera",
+      });
+      expect(liberato.statusCode).toBe(204);
+      const ancora = await app.inject({
+        headers: bearer(admin),
+        method: "POST",
+        url: "/api/v1/admin/accounts/nomi/prova/libera",
+      });
+      expect(ancora.statusCode).toBe(404);
+
+      // Il nome è di nuovo libero, e il nuovo account è un'altra persona.
+      const nuova = await entra(app, admin, PROVA);
+      expect(nuova.id).not.toBe(prova.id);
 
       const database = openDatabase(dataDir);
       try {

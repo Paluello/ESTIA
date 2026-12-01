@@ -902,7 +902,7 @@ export class SqliteMessaggiRepository implements MessaggiRepository {
       // Chi ha eliminato l'account resta nelle chat a due dell'altro, con il
       // nome che aveva e nient'altro (ADR 0056).
       if (r.username === null && r.eliminato !== null) {
-        return { id: r.user_id, username: r.eliminato, displayName: r.eliminato };
+        return { id: r.user_id, username: r.eliminato, displayName: r.eliminato, eliminato: true };
       }
       if (r.username !== null && r.display_name !== null) {
         return {

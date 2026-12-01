@@ -3,6 +3,7 @@ import type {
   AccountDeletionResult,
   AccountView,
   DeleteOwnAccountRequest,
+  NomeFermoView,
   AdminDiagnostics,
   AdoptCommunityRelay,
   CommunityRelaysView,
@@ -211,8 +212,15 @@ export const api = {
     request("/api/v1/account/elimina", { body, method: "POST", token }),
 
   /** Gli account della Casa, per chi amministra. */
-  accounts: (token: string): Promise<{ accounts: AccountView[] }> =>
+  accounts: (token: string): Promise<{ accounts: AccountView[]; nomiFermi: NomeFermoView[] }> =>
     request("/api/v1/admin/accounts", { token }),
+
+  /** Il nome di un account eliminato torna libero subito, invece che dopo 30 giorni. */
+  liberaNome: (token: string, username: string): Promise<void> =>
+    request(`/api/v1/admin/accounts/nomi/${encodeURIComponent(username)}/libera`, {
+      method: "POST",
+      token,
+    }),
 
   /** Chi amministra elimina un account, riscrivendone il nome. */
   eliminaAccount: (token: string, id: string, username: string): Promise<AccountDeletionResult> =>

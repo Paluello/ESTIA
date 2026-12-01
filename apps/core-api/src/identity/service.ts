@@ -221,13 +221,16 @@ export class IdentityService {
   }
 
   /**
-   * Libero vuol dire che nessuno lo usa **e nessuno l'ha mai usato**: il nome
-   * di un account eliminato resta riservato (ADR 0056).
+   * Libero vuol dire che nessuno lo usa, e che non è il nome di un account
+   * eliminato da meno di 30 giorni (ADR 0056).
    */
   public isUsernameAvailable(username: string): boolean {
     const nome = username.trim().toLowerCase();
 
-    return this.users.findByUsername(nome) === undefined && !this.users.nomeRiservato(nome);
+    return (
+      this.users.findByUsername(nome) === undefined &&
+      !this.users.nomeRiservato(nome, this.now().toISOString())
+    );
   }
 
   public async createUser(input: {

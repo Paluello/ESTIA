@@ -42,8 +42,8 @@ export interface UserRepository {
   updateDisplayName(id: string, displayName: string): void;
   updatePasswordHash(id: string, passwordHash: string): void;
   countActive(): number;
-  /** Il nome di un account eliminato (ADR 0056): non torna mai libero. */
-  nomeRiservato(username: string): boolean;
+  /** Il nome di un account eliminato da poco (ADR 0056): fermo fino a `libero_dal`. */
+  nomeRiservato(username: string, adesso: string): boolean;
   /** Il nome che aveva un account eliminato, per chi deve ancora dire chi era. */
   nomeEliminato(id: string): string | undefined;
 }
@@ -179,10 +179,11 @@ export class SqliteUserRepository implements UserRepository {
     return Number(row.total);
   }
 
-  public nomeRiservato(username: string): boolean {
+  public nomeRiservato(username: string, adesso: string): boolean {
     return (
-      this.database.prepare("SELECT 1 FROM account_eliminati WHERE username = ?").get(username) !==
-      undefined
+      this.database
+        .prepare("SELECT 1 FROM account_eliminati WHERE username = ? AND libero_dal > ?")
+        .get(username, adesso) !== undefined
     );
   }
 

@@ -1176,7 +1176,9 @@ export function Messaggi(): React.ReactElement {
   const creatore = selezionata?.membri.find((m) => selezionata.ruoli?.[m.id] === "creatore");
   const titoloChat = gruppo
     ? selezionata?.nome || t("gruppi.senza_nome")
-    : (altroMembro?.displayName ?? altroMembro?.username);
+    : altroMembro?.eliminato === true
+      ? t("messaggi.account_eliminato", { nome: altroMembro.username })
+      : (altroMembro?.displayName ?? altroMembro?.username);
 
   const abbastanza = termine.trim().length >= MINIMO;
 
@@ -1705,7 +1707,9 @@ export function Messaggi(): React.ReactElement {
                         const unGruppo = eUnGruppo(c);
                         const nome = unGruppo
                           ? c.nome || t("gruppi.senza_nome")
-                          : (altro?.displayName ?? altro?.username ?? t("messaggi.utente"));
+                          : altro?.eliminato === true
+                            ? t("messaggi.account_eliminato", { nome: altro.username })
+                            : (altro?.displayName ?? altro?.username ?? t("messaggi.utente"));
                         // Il colore dell'avatar di un gruppo viene dal suo id: non cambia col nome.
                         const userHandle = unGruppo ? c.id : (altro?.username ?? "anon");
                         const isActive = c.id === selezionataId;

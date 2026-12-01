@@ -13,6 +13,7 @@ import { quandoMedio as quando } from "../../../tempo.js";
 const ETICHETTE: Readonly<Record<string, Chiave>> = {
   account_eliminato: "registro.account_eliminato",
   account_eliminato_da_se: "registro.account_eliminato_da_se",
+  nome_liberato: "registro.nome_liberato",
   invite_created: "registro.invite_created",
   invite_revoked: "registro.invite_revoked",
   join_request_rejected: "registro.join_request_rejected",
@@ -20,7 +21,12 @@ const ETICHETTE: Readonly<Record<string, Chiave>> = {
 };
 
 /** Le voci che nominano la persona di cui si parla. */
-const CON_NOME = new Set(["member_admitted", "account_eliminato", "account_eliminato_da_se"]);
+const CON_NOME = new Set([
+  "member_admitted",
+  "account_eliminato",
+  "account_eliminato_da_se",
+  "nome_liberato",
+]);
 
 function etichetta(azione: string): string {
   const chiave = ETICHETTE[azione];

@@ -1239,8 +1239,10 @@ describe("un account che si elimina (ADR 0056)", () => {
   /** Quello che fa `AccountService` dopo aver fatto uscire: la riga va, il nome resta. */
   function sparisce(casa: Casa, id: string, username: string): void {
     casa.database
-      .prepare("INSERT INTO account_eliminati (user_id, username, eliminato_il) VALUES (?, ?, ?)")
-      .run(id, username, ORA);
+      .prepare(
+        "INSERT INTO account_eliminati (user_id, username, eliminato_il, libero_dal) VALUES (?, ?, ?, ?)",
+      )
+      .run(id, username, ORA, ORA);
     casa.database.prepare("DELETE FROM users WHERE id = ?").run(id);
   }
 

@@ -8,6 +8,7 @@ import {
   type AccountView,
   type DeleteAccountRequest,
   type DeleteOwnAccountRequest,
+  type NomeFermoView,
 } from "@estia/contracts";
 import type { FastifyInstance } from "fastify";
 
@@ -57,13 +58,33 @@ export function registerAccountRoutes(
     },
   );
 
-  app.get<{ Reply: { accounts: AccountView[] } }>(
+  app.get<{ Reply: { accounts: AccountView[]; nomiFermi: NomeFermoView[] } }>(
     "/api/v1/admin/accounts",
     {
       preHandler: asAdmin,
       schema: { response: { 200: accountListSchema }, tags: ["admin"] },
     },
-    async () => ({ accounts: services.account.elenca() }),
+    async () => ({ accounts: services.account.elenca(), nomiFermi: services.account.nomiFermi() }),
+  );
+
+  app.post<{ Params: { username: string } }>(
+    "/api/v1/admin/accounts/nomi/:username/libera",
+    {
+      preHandler: asAdmin,
+      schema: {
+        params: {
+          type: "object",
+          required: ["username"],
+          properties: { username: { type: "string", maxLength: 64 } },
+        },
+        response: { 404: errorResponseSchema },
+        tags: ["admin"],
+      },
+    },
+    async (request, reply) => {
+      services.account.liberaNome(request.params.username, request.caller!.user.id);
+      return reply.status(204).send();
+    },
   );
 
   app.post<{ Params: { id: string }; Body: DeleteAccountRequest; Reply: AccountDeletionResult }>(

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
-import type { AccountDeletionResult, AccountView, UserRole } from "@estia/contracts";
+import type { AccountDeletionResult, AccountView, NomeFermoView, UserRole } from "@estia/contracts";
 
 import type { AuditRepository } from "../admission/repository.js";
 import type { Transactor } from "../db/database.js";
@@ -22,7 +22,7 @@ import { DomainError } from "../errors.js";
  *    file compresi;
  * 4. la riga in `users` se ne va, e con lei per `ON DELETE CASCADE` sessioni,
  *    chiavi dei dispositivi, post, commenti, profilo, follow, sveglie; resta
- *    soltanto il nome, riservato, in `account_eliminati`.
+ *    soltanto il nome in `account_eliminati`, fermo per 30 giorni.
  *
  * I primi tre passi parlano con il resto del mondo e possono andare male a
  * metà: l'ultimo è una transazione sola, ed è quello che conta. Un account
@@ -60,6 +60,9 @@ export interface AccountServiceOptions {
   audit: AuditRepository;
   now?: () => Date;
 }
+
+/** Quanto resta fermo il nome di un account eliminato (ADR 0056 §3). */
+export const NOME_FERMO_MS = 30 * 24 * 60 * 60 * 1000;
 
 export class AccountService {
   readonly #db: DatabaseSync;
@@ -111,6 +114,50 @@ export class AccountService {
     }));
   }
 
+  /** I nomi di account eliminati che non sono ancora tornati liberi. */
+  public nomiFermi(): NomeFermoView[] {
+    const righe = this.#db
+      .prepare(
+        `SELECT username, eliminato_il, libero_dal FROM account_eliminati
+          WHERE libero_dal > ? ORDER BY eliminato_il ASC`,
+      )
+      .all(this.#now().toISOString()) as Array<{
+      username: string;
+      eliminato_il: string;
+      libero_dal: string;
+    }>;
+
+    return righe.map((r) => ({
+      eliminatoIl: r.eliminato_il,
+      liberoDal: r.libero_dal,
+      username: r.username,
+    }));
+  }
+
+  /**
+   * Chi amministra libera subito un nome fermo: per gli account di prova, o
+   * quando sa che nessun'altra Casa conosceva quella persona.
+   */
+  public liberaNome(username: string, attoreId: string): void {
+    const adesso = this.#now().toISOString();
+    const nome = username.trim().toLowerCase();
+    const esito = this.#db
+      .prepare("UPDATE account_eliminati SET libero_dal = ? WHERE username = ? AND libero_dal > ?")
+      .run(adesso, nome, adesso);
+
+    if (Number(esito.changes) === 0) {
+      throw new DomainError("nome_non_fermo", 404);
+    }
+
+    this.#audit.record({
+      action: "nome_liberato",
+      actorUserId: attoreId,
+      createdAt: adesso,
+      id: randomUUID(),
+      subject: nome,
+    });
+  }
+
   /**
    * Elimina un account. `attoreId` è chi lo chiede: la persona stessa o chi
    * amministra. Il controllo dei diritti sta nelle rotte; qui c'è quello che
@@ -147,16 +194,18 @@ export class AccountService {
     await this.#media.forgetOwner(userId);
 
     // 4. L'account. Tutto o niente.
-    const adesso = this.#now().toISOString();
+    const ora = this.#now();
+    const adesso = ora.toISOString();
+    const liberoDal = new Date(ora.getTime() + NOME_FERMO_MS).toISOString();
     this.#transaction(() => {
       // Le voci scritte nel frattempo, fra il passo 3 e questo.
       this.#db.prepare("DELETE FROM archivio_voci WHERE autore_id = ?").run(userId);
       this.#db
         .prepare(
-          `INSERT INTO account_eliminati (user_id, username, eliminato_il) VALUES (?, ?, ?)
-           ON CONFLICT (user_id) DO NOTHING`,
+          `INSERT INTO account_eliminati (user_id, username, eliminato_il, libero_dal)
+           VALUES (?, ?, ?, ?) ON CONFLICT (user_id) DO NOTHING`,
         )
-        .run(userId, utente.username, adesso);
+        .run(userId, utente.username, adesso, liberoDal);
       this.#db.prepare("DELETE FROM users WHERE id = ?").run(userId);
       this.#audit.record({
         action: attoreId === userId ? "account_eliminato_da_se" : "account_eliminato",

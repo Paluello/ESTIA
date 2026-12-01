@@ -386,6 +386,8 @@ export interface AuthorView {
   displayName: string;
   /** La foto del profilo, se c'è: si legge da `/api/v1/media/:id/thumb` (ADR 0055). */
   avatarId?: string;
+  /** L'account non c'è più (ADR 0056): resta il nome, per dire con chi si parlava. */
+  eliminato?: boolean;
 }
 
 export const authorViewSchema = {
@@ -397,6 +399,7 @@ export const authorViewSchema = {
     username: { type: "string" },
     displayName: { type: "string" },
     avatarId: { type: "string" },
+    eliminato: { type: "boolean" },
   },
 } as const;
 
@@ -1587,11 +1590,34 @@ export interface AccountView {
   lastSeenAt?: string;
 }
 
+/**
+ * Il nome di un account eliminato da poco: fermo fino a `liberoDal`, perché le
+ * altre Case facciano in tempo a sapere dell'uscita (ADR 0056 §3).
+ */
+export interface NomeFermoView {
+  username: string;
+  eliminatoIl: string;
+  liberoDal: string;
+}
+
 export const accountListSchema = {
   type: "object",
   additionalProperties: false,
-  required: ["accounts"],
+  required: ["accounts", "nomiFermi"],
   properties: {
+    nomiFermi: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["username", "eliminatoIl", "liberoDal"],
+        properties: {
+          username: { type: "string" },
+          eliminatoIl: { type: "string" },
+          liberoDal: { type: "string" },
+        },
+      },
+    },
     accounts: {
       type: "array",
       items: {

@@ -31,11 +31,13 @@ Le rotte sono `POST` e non `DELETE` con un corpo, perché non tutti i client del
 
 I primi tre passi parlano con il resto del mondo e possono fallire a metà. Il quarto è quello che conta: dopo, l'account non può più entrare in nessun modo.
 
-### 3. Il nome resta riservato, per sempre
+### 3. Il nome resta fermo 30 giorni, poi torna libero
 
-Resta una sola riga, in `account_eliminati (user_id, username, eliminato_il)`, che della persona non dice niente tranne il nome. Nessun account nuovo può prendere quel nome su quella Casa.
+Resta una sola riga, in `account_eliminati (user_id, username, eliminato_il, libero_dal)`, che della persona non dice niente tranne il nome. Per 30 giorni nessun account nuovo può prendere quel nome. Poi torna libero, come un numero di telefono che il gestore ridà a qualcun altro dopo un periodo di quarantena. Chi amministra può liberarlo prima (`estia account libera <nome>`, o «Libera ora» nel pannello), per esempio per un account di prova. Il proprietario ha scelto così il 2026-12-01, invece di tenere il nome per sempre.
 
-Non è prudenza generica. Nei gruppi MLS la credenziale è `nome@casa` (ADR 0042 §0). Se il nome tornasse libero, un account nuovo con lo stesso nome avrebbe nel registro chiavi che nell'albero non ci sono, mentre le foglie vecchie non sarebbero più riconosciute. È esattamente il segnale con cui il client propone «Fai rientrare» dopo una riapertura (ADR 0054 §4). Un contatto che preme il pulsante farebbe entrare uno sconosciuto nelle chat di un altro. Tenere il nome chiude questa strada senza toccare il client.
+L'attesa serve perché le altre Case riconoscono le persone per `nome@casa` (ADR 0042 §0). Se il nome tornasse libero subito, un account nuovo con lo stesso nome avrebbe nel registro chiavi che negli alberi dei gruppi non ci sono, mentre le foglie vecchie non sarebbero più riconosciute. È lo stesso segnale con cui il client propone «Fai rientrare» dopo una riapertura (ADR 0054 §4). In 30 giorni le Case collegate fanno in tempo a chiedere chi c'è nei gruppi (lo stesso tempo dopo cui ADR 0042 §3 considera persa una Casa che tace): a quel punto la persona vecchia è fra i `rimossi`, e il «Fai rientrare» non la propone più, perché riguarda solo chi è ancora membro. Resta un rischio dichiarato, che chi amministra si prende quando libera un nome prima: chi aveva una chat a due con la persona vecchia da un'altra Casa la ritrova con il nome nuovo, e vede cambiare il numero di sicurezza (ADR 0050).
+
+Le conversazioni a due di questa Casa non si confondono mai: si legano all'id dell'account, non al nome, e quello nuovo ha un id nuovo. Lì la persona che se n'è andata compare come «nome (account eliminato)».
 
 La stessa riga serve alle composizioni dei gruppi: chi è uscito va ancora nominato fra i `rimossi`, e senza la riga in `users` la Casa non saprebbe più dire come si chiamava.
 
@@ -45,7 +47,7 @@ L'account esce dai gruppi come chiunque esca: la composizione lo dà fra i tolti
 
 Le sue chiavi private non servono più a nessuno: le sessioni sono chiuse e le chiavi dei dispositivi sono cancellate, quindi un telefono che le avesse ancora in memoria non riceve più niente dalla Casa. Chi elimina da sé, in più, esce dall'app come con «Esci», e l'app cancella identità e stato dei gruppi.
 
-Le conversazioni a due restano all'altra persona, con il nome di chi se n'è andato e senza le sue parole. Non si può più scrivere a quell'account: non ci sono chiavi d'ingresso da prendere.
+Le conversazioni a due restano all'altra persona, con il nome di chi se n'è andato segnato come account eliminato, e senza le sue parole. Non si può più scrivere a quell'account: non ci sono chiavi d'ingresso da prendere.
 
 ### 5. In federazione
 
@@ -58,5 +60,5 @@ Le conversazioni a due restano all'altra persona, con il nome di chi se n'è and
 
 - Le schede degli store e la privacy policy possono dire che l'account si elimina dall'app.
 - Un account eliminato non si recupera, nemmeno da chi amministra. Un backup fatto prima lo contiene ancora: ripristinarlo lo riporta, come riporta tutto il resto di quel giorno.
-- Il nome di un account di prova eliminato non si può riusare su quella Casa. Per riprovare serve un nome nuovo.
+- Il nome di un account eliminato torna libero dopo 30 giorni, o subito se chi amministra lo libera.
 - Il ritiro delle parole vale anche per i messaggi che altri hanno già letto: chi resta nel gruppo vede le sue righe sparire, come per un ritiro fatto a mano.

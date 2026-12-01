@@ -1,4 +1,4 @@
-import type { AccountView } from "@estia/contracts";
+import type { AccountView, NomeFermoView } from "@estia/contracts";
 import { useCallback, useEffect, useState } from "react";
 
 import { api } from "../../../api.js";
@@ -25,13 +25,16 @@ export function Persone(): React.ReactElement {
   const { token, user } = useSignedIn();
   const { errore: mostraErrore, successo } = useAvvisi();
   const [accounts, setAccounts] = useState<AccountView[]>([]);
+  const [fermi, setFermi] = useState<NomeFermoView[]>([]);
   const [chi, setChi] = useState<AccountView | undefined>();
   const [nome, setNome] = useState("");
   const [lavoro, setLavoro] = useState(false);
 
   const carica = useCallback(async () => {
     try {
-      setAccounts((await api.accounts(token)).accounts);
+      const elenco = await api.accounts(token);
+      setAccounts(elenco.accounts);
+      setFermi(elenco.nomiFermi);
     } catch (err: unknown) {
       mostraErrore(err, t("persone.errore_elenco"));
     }
@@ -70,6 +73,16 @@ export function Persone(): React.ReactElement {
     }
   };
 
+  const libera = async (username: string): Promise<void> => {
+    try {
+      await api.liberaNome(token, username);
+      successo(t("persone.liberato", { nome: username }));
+      await carica();
+    } catch (err: unknown) {
+      mostraErrore(err, t("persone.errore_libera"));
+    }
+  };
+
   return (
     <Sezione chiave="persone" scopo={t("persone.scopo")}>
       <div className="card card--flush">
@@ -101,6 +114,30 @@ export function Persone(): React.ReactElement {
           {t("persone.da_terminale")}
         </p>
       </div>
+
+      {fermi.length > 0 && (
+        <div className="card card--flush">
+          <h2 className="gruppo">{t("persone.nomi_fermi")}</h2>
+          {fermi.map((fermo) => (
+            <div className="row" key={`${fermo.username}-${fermo.eliminatoIl}`}>
+              <span className="row__body">
+                <span className="row__title">{fermo.username}</span>
+                <span className="row__note">
+                  {t("persone.nome_fermo", { quando: quando(fermo.liberoDal) })}
+                </span>
+              </span>
+              <span className="row__end">
+                <Button onClick={() => void libera(fermo.username)} variant="secondary">
+                  {t("persone.libera")}
+                </Button>
+              </span>
+            </div>
+          ))}
+          <p className="muted chiavi__testo" style={{ padding: "var(--s-3) var(--s-4)" }}>
+            {t("persone.nomi_fermi.spiegazione")}
+          </p>
+        </div>
+      )}
 
       <Sheet
         onClose={() => setChi(undefined)}

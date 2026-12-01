@@ -34,6 +34,9 @@ ESTIA — amministrare la Casa dal terminale
                      non servono, uno alla volta, dopo una conferma.
   account elimina <nome>
                      Elimina subito quell'account, dopo la conferma.
+  account libera <nome>
+                     Il nome di un account eliminato resta fermo 30 giorni:
+                     questo lo rende subito di nuovo disponibile.
 `;
 
 const BASE = `http://127.0.0.1:${process.env.ESTIA_PORT ?? "3000"}`;
@@ -591,7 +594,7 @@ async function eliminaUno(token: string, chi: Account): Promise<boolean> {
       `Stai per eliminare @${chi.username}. Non si torna indietro:`,
       "  - spariscono i suoi post, commenti, foto, messaggi e dispositivi;",
       "  - esce da tutti i gruppi, che continuano senza quell'account;",
-      "  - il nome resta riservato: nessuno potrà più chiamarsi così su questa Casa.",
+      "  - il nome resta fermo per 30 giorni (estia account libera <nome> per liberarlo prima).",
       "",
     ].join("\n"),
   );
@@ -622,21 +625,34 @@ async function eliminaUno(token: string, chi: Account): Promise<boolean> {
 }
 
 async function account(azione: string | undefined, nome: string | undefined): Promise<void> {
-  if (azione !== undefined && azione !== "elimina") {
-    throw new ErroreCli(`«${azione}» non lo conosco. Si usa: estia account [elimina <nome>]`);
+  if (azione !== undefined && azione !== "elimina" && azione !== "libera") {
+    throw new ErroreCli(
+      `«${azione}» non lo conosco. Si usa: estia account [elimina <nome> | libera <nome>]`,
+    );
   }
 
-  if (azione === "elimina" && (nome === undefined || nome.trim() === "")) {
-    throw new ErroreCli("Manca il nome: estia account elimina <nome>");
+  if (azione !== undefined && (nome === undefined || nome.trim() === "")) {
+    throw new ErroreCli(`Manca il nome: estia account ${azione} <nome>`);
   }
 
   const token = await accedi();
-  const { accounts } = await chiama<{ accounts: Account[] }>(
-    "GET",
-    "/api/v1/admin/accounts",
-    undefined,
-    token,
-  );
+
+  if (azione === "libera" && nome !== undefined) {
+    const cercato = nome.trim().replace(/^@/, "").toLowerCase();
+    await chiama(
+      "POST",
+      `/api/v1/admin/accounts/nomi/${encodeURIComponent(cercato)}/libera`,
+      undefined,
+      token,
+    );
+    process.stdout.write(`Il nome ${cercato} è di nuovo libero.\n`);
+    return;
+  }
+
+  const { accounts, nomiFermi } = await chiama<{
+    accounts: Account[];
+    nomiFermi: { username: string; liberoDal: string }[];
+  }>("GET", "/api/v1/admin/accounts", undefined, token);
 
   if (nome !== undefined) {
     const cercato = nome.trim().replace(/^@/, "").toLowerCase();
@@ -657,6 +673,14 @@ async function account(azione: string | undefined, nome: string | undefined): Pr
       `  ${String(i + 1).padStart(2)}. @${a.username}${nomeVisibile}, ${RUOLI[a.role] ?? a.role}, dal ${giorno(a.createdAt)}, ultimo accesso ${giorno(a.lastSeenAt)}\n`,
     );
   });
+
+  if (nomiFermi.length > 0) {
+    process.stdout.write("\nNomi di account eliminati, fermi per ora:\n\n");
+    for (const fermo of nomiFermi) {
+      process.stdout.write(`      ${fermo.username}, libero dal ${giorno(fermo.liberoDal)}\n`);
+    }
+    process.stdout.write("\n  Per liberarne uno subito: estia account libera <nome>\n");
+  }
 
   for (;;) {
     const risposta = (

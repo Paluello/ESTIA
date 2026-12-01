@@ -357,7 +357,7 @@ Per togliere un account, per esempio quelli di prova:
 estia account
 ```
 
-elenca gli account della Casa, con il ruolo e l'ultimo accesso, e ti chiede quale eliminare. Prima di cancellare chiede di riscrivere il nome, perché non si torna indietro: spariscono post, commenti, foto, messaggi e dispositivi di quella persona, che esce anche da tutti i gruppi, e il nome resta riservato per sempre su questa Casa. Se sai già chi, `estia account elimina <nome>`. L'unico amministratore non si può eliminare. Ogni persona può anche eliminare il proprio account dall'app, nelle Impostazioni ([ADR 0056](adr/0056-un-account-si-elimina.md)).
+elenca gli account della Casa, con il ruolo e l'ultimo accesso, e ti chiede quale eliminare. Prima di cancellare chiede di riscrivere il nome, perché non si torna indietro: spariscono post, commenti, foto, messaggi e dispositivi di quella persona, che esce anche da tutti i gruppi, e il nome resta fermo per 30 giorni, così le Case collegate fanno in tempo a sapere che quella persona non c'è più. Se sai già chi, `estia account elimina <nome>`. Per un account di prova puoi liberare subito il nome con `estia account libera <nome>`. L'unico amministratore non si può eliminare. Ogni persona può anche eliminare il proprio account dall'app, nelle Impostazioni ([ADR 0056](adr/0056-un-account-si-elimina.md)).
 
 ## 9. Fai entrare qualcuno
 

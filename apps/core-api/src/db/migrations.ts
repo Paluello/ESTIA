@@ -1222,17 +1222,18 @@ export const migrations: readonly Migration[] = [
     statements: [
       // Un account eliminato (ADR 0056). La riga in `users` se ne va, e con
       // lei tutto quello che le è legato; resta questa, che non dice niente
-      // della persona tranne il nome. Serve a due cose: il nome non torna
-      // libero, perché nei gruppi MLS la credenziale è `nome@casa` e chi lo
-      // prendesse dopo verrebbe scambiato per chi c'era prima (il «Fai
-      // rientrare» di ADR 0054 §4 lo farebbe entrare nelle chat di un altro);
-      // e le composizioni dei gruppi sanno ancora dire chi è uscito.
+      // della persona tranne il nome. Serve a due cose: il nome resta fermo
+      // fino a `libero_dal` (30 giorni, o prima se chi amministra lo libera),
+      // perché le altre Case riconoscono le persone per `nome@casa` e devono
+      // fare in tempo a sapere dell'uscita; e le composizioni dei gruppi
+      // sanno ancora dire chi è uscito, anche quando il nome è di un altro.
       `CREATE TABLE account_eliminati (
          user_id TEXT PRIMARY KEY NOT NULL,
          username TEXT NOT NULL,
-         eliminato_il TEXT NOT NULL
+         eliminato_il TEXT NOT NULL,
+         libero_dal TEXT NOT NULL
        ) STRICT`,
-      `CREATE UNIQUE INDEX account_eliminati_username ON account_eliminati (username)`,
+      `CREATE INDEX account_eliminati_username ON account_eliminati (username, libero_dal)`,
     ],
   },
 ];
