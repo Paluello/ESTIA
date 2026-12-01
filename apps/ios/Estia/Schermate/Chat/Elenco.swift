@@ -467,6 +467,12 @@ private struct RigaConversazione: View {
         return conversazione.gruppo ? nomeDelMittente(ultimo.mittente, in: conversazione) : nil
     }
 
+    /// Chat a due con chi abita un'altra Casa.
+    private var fuori: Bool {
+        guard !conversazione.gruppo, let mia = io?.casa else { return false }
+        return conversazione.membri.contains { $0.id != io?.id && $0.casa != mia }
+    }
+
     /// Quando l'anteprima non c'è (il messaggio non è ancora stato aperto
     /// su questo dispositivo), una riga neutra: chi c'è.
     private var neutra: String {
@@ -490,6 +496,13 @@ private struct RigaConversazione: View {
                             .font(.system(size: 12))
                             .foregroundStyle(Tema.testoTenue)
                             .accessibilityHidden(true)
+                    } else if fuori {
+                        // Abita un'altra Casa: due persone con lo stesso nome,
+                        // una qui e una fuori, così non si confondono.
+                        Image(systemName: "globe")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Tema.testoTenue)
+                            .accessibilityLabel(Frasi.t("app_chat.altra_casa"))
                     }
                     Text(nome)
                         .font(Tema.corpo(.body, peso: .semibold))

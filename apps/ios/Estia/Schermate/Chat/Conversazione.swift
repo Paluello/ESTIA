@@ -116,9 +116,20 @@ final class StatoConversazione: ObservableObject {
     func avvia(casa: Casa, nonLetti: UInt32) async {
         guard !pronta else { return }
         self.casa = casa
+        // Una Casa che non risponde non deve lasciare ferma la chat su
+        // «Apro la conversazione…»: dopo un po' si dice e si può
+        // riprovare. Se poi la risposta arriva, la chat si apre lo stesso.
+        let sentinella = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(25))
+            guard let self, !Task.isCancelled, !self.pronta else { return }
+            self.nonParte = Frasi.t("app_chat.non_risponde")
+            self.pronta = true
+        }
+        defer { sentinella.cancel() }
         do {
             let sessioni = try await casa.sessioniPronte()
             apertura = try await sessioni.apriConversazione(conversazione: id)
+            nonParte = nil
             aspettaIlSi = false
             if apertura == .pronta {
                 let pagina = try await sessioni.cronologia(conversazione: id, prima: nil)
@@ -1007,3 +1018,4 @@ private struct Riquadro: View {
         .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
+

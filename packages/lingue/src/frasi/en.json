@@ -1664,5 +1664,7 @@
   "app_chat.nascondi_chat": "Hide chat",
   "app_chat.non_parte.titolo": "This chat won't open",
   "app_chat.non_parte.segnaposto": "You can't write here for now",
-  "profilo.errore.remoto": "They live in another Home that isn't showing them right now: it may have left EstiaNet, be switched off, or the name may have changed."
+  "profilo.errore.remoto": "They live in another Home that isn't showing them right now: it may have left EstiaNet, be switched off, or the name may have changed.",
+  "app_chat.altra_casa": "Lives in another Home",
+  "app_chat.non_risponde": "The Home isn't answering, or the other person's isn't. It may be off or no longer reachable: try again in a while."
 }

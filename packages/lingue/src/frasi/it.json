@@ -1664,5 +1664,7 @@
   "app_chat.nascondi_chat": "Nascondi la chat",
   "app_chat.non_parte.titolo": "Questa chat non si apre",
   "app_chat.non_parte.segnaposto": "Per ora non si può scrivere",
-  "profilo.errore.remoto": "Abita in un'altra Casa, che adesso non lo fa vedere: forse non è più in EstiaNet, è spenta o il nome è cambiato."
+  "profilo.errore.remoto": "Abita in un'altra Casa, che adesso non lo fa vedere: forse non è più in EstiaNet, è spenta o il nome è cambiato.",
+  "app_chat.altra_casa": "Abita un'altra Casa",
+  "app_chat.non_risponde": "La Casa non risponde, o quella dell'altra persona. Può essere spenta o non più raggiungibile: riprova tra un po'."
 }
