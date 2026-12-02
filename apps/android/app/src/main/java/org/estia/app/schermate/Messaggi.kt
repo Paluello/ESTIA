@@ -53,6 +53,7 @@ import org.estia.app.schermate.chat.BozzaConversazione
 import org.estia.app.schermate.chat.Destinatario
 import org.estia.app.schermate.chat.ElencoConversazioni
 import org.estia.app.schermate.chat.NuovoMessaggio
+import org.estia.app.schermate.sociale.Chi
 import org.estia.app.schermate.chat.SchermataConversazione
 import org.estia.app.schermate.chat.StatoElenco
 import org.estia.nucleo.Conversazione
@@ -90,7 +91,12 @@ internal fun codiceDellaCasa(e: Throwable): String? {
  * barra di navigazione allora si toglie, come nelle chat.
  */
 @Composable
-fun Messaggi(casa: Casa, modifier: Modifier = Modifier, onAperta: (Boolean) -> Unit = {}) {
+fun Messaggi(
+    casa: Casa,
+    modifier: Modifier = Modifier,
+    onAperta: (Boolean) -> Unit = {},
+    onApriPersona: (Chi) -> Unit = {},
+) {
     var conversazioni by remember { mutableStateOf<List<Conversazione>>(emptyList()) }
     var io by remember { mutableStateOf<Io?>(null) }
     var stato by remember { mutableStateOf(StatoElenco.Carico) }
@@ -276,6 +282,7 @@ fun Messaggi(casa: Casa, modifier: Modifier = Modifier, onAperta: (Boolean) -> U
                         io,
                         primo = primi[scelta.id],
                         nomiCase = nomiCase,
+                        onApriPersona = onApriPersona,
                         onPrimoMandato = { primi.remove(scelta.id) },
                         onIndietro = { aperta = null },
                         onCambiata = { ambito.launch { carica() } },

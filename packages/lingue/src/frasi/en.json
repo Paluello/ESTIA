@@ -1706,5 +1706,6 @@
   "app_nuovo.vuoto": "People in your Home and people you follow show up here. Search a name to find someone on the network.",
   "app_nuovo.bozza": "Write your first message to {nome}. The chat starts when you send it.",
   "app_nuovo.creo": "Opening the chat…",
-  "app_chat.di_casa": "from {casa}"
+  "app_chat.di_casa": "from {casa}",
+  "app_chat.cifrata": "Messages are end-to-end encrypted: only the devices of the people in this chat can read them, not the Homes that keep them."
 }

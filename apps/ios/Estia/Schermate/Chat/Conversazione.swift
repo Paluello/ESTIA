@@ -502,6 +502,12 @@ struct SchermataConversazione: View {
 
     private var puoAprireInfo: Bool { conversazione.gruppo && modello.apertura != .tolto }
 
+    /// Nelle conversazioni a due il titolo porta al profilo dell'altra persona.
+    private var profiloDellAltro: RiferimentoPersona? {
+        guard let altro = altroMembro(conversazione, io: io) else { return nil }
+        return RiferimentoPersona(username: altro.username, instanceKey: altro.casa == io?.casa ? nil : altro.casa)
+    }
+
     var body: some View {
         ScrollViewReader { lettore in
             ScrollView {
@@ -604,8 +610,20 @@ struct SchermataConversazione: View {
                 Button { info = true } label: { titolo }
                     .buttonStyle(.plain)
                     .accessibilityHint(Frasi.t("gruppi.membri.voce"))
+            } else if let profiloDellAltro {
+                NavigationLink(value: profiloDellAltro) { titolo }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(Frasi.t("messaggi.vedi_profilo"))
             } else {
                 titolo
+            }
+        }
+        if let profiloDellAltro, let altro = altroMembro(conversazione, io: io) {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink(value: profiloDellAltro) {
+                    Avatar(nome: nome, chiave: chiaveColore(username: altro.username, casa: altro.casa, io: io), lato: 32)
+                }
+                .accessibilityLabel(Frasi.t("messaggi.vedi_profilo"))
             }
         }
         if puoAprireInfo {
@@ -676,6 +694,18 @@ struct SchermataConversazione: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
                 .onAppear { caricaPrima(lettore) }
+        } else if modello.apertura == .pronta, !modello.messaggi.isEmpty {
+            // In cima alla conversazione: chi può leggere questi messaggi.
+            Text(Frasi.t("app_chat.cifrata"))
+                .font(Tema.corpo(.footnote))
+                .foregroundStyle(Tema.testoTenue)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .modifier(Vetro(forma: RoundedRectangle(cornerRadius: 14, style: .continuous)))
+                .padding(.horizontal, 24)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity)
         } else if modello.apertura == .pronta, modello.messaggi.isEmpty, modello.inUscita.isEmpty {
             Text(Frasi.t("messaggi.nessun_messaggio"))
                 .font(Tema.corpo(.callout))

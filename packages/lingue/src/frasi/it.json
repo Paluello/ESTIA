@@ -1706,5 +1706,6 @@
   "app_nuovo.vuoto": "Qui compaiono le persone della tua Casa e chi segui. Cerca un nome per trovare qualcuno nella rete.",
   "app_nuovo.bozza": "Scrivi il primo messaggio a {nome}. La conversazione comincia quando lo mandi.",
   "app_nuovo.creo": "Apro la conversazione…",
-  "app_chat.di_casa": "di {casa}"
+  "app_chat.di_casa": "di {casa}",
+  "app_chat.cifrata": "I messaggi sono cifrati end-to-end: li leggono solo i dispositivi di chi è in questa conversazione, non le Case che li custodiscono."
 }

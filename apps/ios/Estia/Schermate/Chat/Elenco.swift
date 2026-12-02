@@ -166,7 +166,9 @@ struct Messaggi: View {
     @EnvironmentObject private var persone: PersoneDellaCasa
     @EnvironmentObject private var attivita: ContoNotifiche
     @State private var foglio: Foglio?
-    @State private var percorso: [Meta] = []
+    /// La pila: conversazioni e bozze (`Meta`), e da lì profili e post,
+    /// come nel resto dell'app.
+    @State private var percorso = NavigationPath()
     /// Il primo messaggio scritto nella bozza, che la conversazione appena
     /// creata manda appena è aperta.
     @State private var primi: [String: String] = [:]
@@ -262,10 +264,12 @@ struct Messaggi: View {
                     BozzaConversazione(destinatario: destinatario) { creata, testo in
                         elenco.aggiungi(creata)
                         primi[creata.id] = testo
-                        percorso = [.conversazione(creata.id)]
+                        percorso = NavigationPath([Meta.conversazione(creata.id)])
                     }
                 }
             }
+            // Profili e post, aperti dal titolo di una conversazione.
+            .destinazioniEstia()
             .sheet(isPresented: $impostazioni) {
                 NavigationStack {
                     SchermataImpostazioni()
@@ -351,7 +355,7 @@ struct Messaggi: View {
             ForEach(trovate, id: \.id) { c in
                 // Un pulsante e non un collegamento: niente freccia a destra,
                 // che è il segno delle impostazioni, non delle chat.
-                Button { percorso.append(.conversazione(c.id)) } label: {
+                Button { percorso.append(Meta.conversazione(c.id)) } label: {
                     RigaConversazione(conversazione: c, io: io, foto: fotoDi(c), casaAltrove: casaDi(c))
                 }
                 .listRowBackground(Tema.sfondo)
@@ -389,7 +393,7 @@ struct Messaggi: View {
     private func apri(_ creata: Conversazione) {
         foglio = nil
         elenco.aggiungi(creata)
-        percorso = [.conversazione(creata.id)]
+        percorso = NavigationPath([Meta.conversazione(creata.id)])
     }
 
     /// La foto dell'altra persona, se abita la tua Casa (di chi abita altrove
@@ -409,15 +413,15 @@ struct Messaggi: View {
     private func scegli(_ d: Destinatario) {
         foglio = nil
         if let c = d.conversazione(fra: elenco.conversazioni, io: io) {
-            percorso = [.conversazione(c.id)]
+            percorso = NavigationPath([Meta.conversazione(c.id)])
         } else {
-            percorso = [.bozza(d)]
+            percorso = NavigationPath([Meta.bozza(d)])
         }
     }
 
     /// Si è usciti da un gruppo: si torna all'elenco, dove non c'è più.
     private func esce(da id: String) {
-        percorso = []
+        percorso = NavigationPath()
         elenco.togli(id)
     }
 }
