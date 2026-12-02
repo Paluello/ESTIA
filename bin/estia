@@ -536,12 +536,56 @@ FINE
 	docker "$@" "$IMAGE"
 }
 
+# Il comando `estia` sta sulla macchina, fuori dall'immagine: senza questo
+# passo l'istanza si aggiornava e il comando restava quello di prima, senza i
+# comandi nuovi. Si scarica, si confronta e si sostituisce solo se cambia.
+CLI_URL="${ESTIA_CLI_URL:-https://raw.githubusercontent.com/Paluello/ESTIA/main/bin/estia}"
+
+aggiorna_cli() {
+	questo="$(command -v estia 2>/dev/null || true)"
+	case "$questo" in
+		/*) ;;
+		*) questo="$0" ;;
+	esac
+	[ -f "$questo" ] || return 0
+
+	tmp="$(mktemp)"
+	if ! curl -fsSL "$CLI_URL" -o "$tmp" 2>/dev/null || ! head -n 1 "$tmp" | grep -q '^#!/bin/sh'; then
+		rm -f "$tmp"
+		avviso "Non riesco a scaricare il comando estia nuovo: resta quello di prima."
+		return 0
+	fi
+
+	if cmp -s "$tmp" "$questo"; then
+		rm -f "$tmp"
+		sayb "   ${CCYAN}└──${C0} Il comando estia è già l'ultimo."
+		return 0
+	fi
+
+	if [ -w "$questo" ]; then
+		cp "$tmp" "$questo" && chmod 755 "$questo"
+	elif command -v sudo >/dev/null 2>&1; then
+		sayb "   ${CCYAN}├──${C0} Per aggiornare ${questo} serve la password di sudo."
+		sudo cp "$tmp" "$questo" && sudo chmod 755 "$questo"
+	else
+		rm -f "$tmp"
+		avviso "Non posso scrivere ${questo}: aggiornalo con ${CLI_URL}"
+		return 0
+	fi
+	rm -f "$tmp"
+	sayb "   ${CCYAN}└──${C0} ${CGREEN}Comando estia aggiornato${C0}: i comandi nuovi ci sono dalla prossima volta."
+}
+
 cmd_aggiorna() {
 	check_docker
 	sayb "
 ${CCYAN}╔════════════════════════════════════════════════════════════════════╗
 ║  🔄 ESTIA — Aggiornamento dell'istanza                             ║
 ╚════════════════════════════════════════════════════════════════════╝${C0}"
+
+	sayb "${C1}0. Il comando estia${C0}"
+	aggiorna_cli || true
+	sayb ""
 
 	sayb "${C1}1. Download dell'immagine${C0}"
 	sayb "   ${CCYAN}├──${C0} Immagine:   ${IMAGE}"
@@ -646,6 +690,6 @@ case "$COMMAND" in
 		mostra_aiuto
 		;;
 	*)
-		die "Comando sconosciuto: «${COMMAND}». Digita 'estia aiuto' per l'elenco."
+		die "Comando sconosciuto: «${COMMAND}». Digita 'estia aiuto' per l'elenco. Se è un comando nuovo, il tuo estia può essere vecchio: 'estia aggiorna' aggiorna anche lui."
 		;;
 esac
