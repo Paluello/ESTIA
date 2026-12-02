@@ -147,6 +147,10 @@ internal fun SchermataConversazione(
     onCambiata: () -> Unit,
     onUscita: () -> Unit,
     modifier: Modifier = Modifier,
+    // Il primo messaggio, scritto nella bozza prima che la conversazione
+    // esistesse: parte appena è aperta, o resta nel campo se non si può.
+    primo: String? = null,
+    onPrimoMandato: () -> Unit = {},
 ) {
     var messaggi by remember { mutableStateOf<List<Messaggio>>(emptyList()) }
     var ultimaPagina by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -378,6 +382,12 @@ internal fun SchermataConversazione(
             segnata[0] = altrui.lastOrNull()?.creatoIl
         }
         caricata = true
+        if (!primo.isNullOrBlank()) {
+            val pronta = apertura == Apertura.PRONTA && !aspettaIlSi && !senzaCronologia &&
+                estranei.isEmpty() && !conversazione.congelata
+            if (pronta) casa.posta.invia(conversazione.id, primo.trim(), null) else testo = primo
+            onPrimoMandato()
+        }
         while (isActive) {
             giro()
             val attesa = if (aspettaIlSi || apertura != Apertura.PRONTA) 15_000L else 60_000L

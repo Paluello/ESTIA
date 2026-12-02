@@ -20,22 +20,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,9 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -56,8 +46,10 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.estia.app.Casa
-import org.estia.app.Frasi
+import org.estia.app.schermate.chat.BozzaConversazione
+import org.estia.app.schermate.chat.Destinatario
 import org.estia.app.schermate.chat.ElencoConversazioni
+import org.estia.app.schermate.chat.NuovoMessaggio
 import org.estia.app.schermate.chat.SchermataConversazione
 import org.estia.app.schermate.chat.StatoElenco
 import org.estia.nucleo.Conversazione
@@ -65,8 +57,8 @@ import org.estia.nucleo.ErroreNucleo
 import org.estia.nucleo.Io
 import org.estia.nucleo.PersonaDaInvitare
 
-/** Che cosa si comincia: una conversazione a due, o un gruppo. */
-private enum class Foglio { Diretta, Gruppo }
+/** Il foglio aperto: scegliere a chi scrivere, o creare un gruppo. */
+private enum class Foglio { Nuovo, Gruppo }
 
 /** Quante conversazioni al più fanno un giro in sottofondo quando si rilegge tutto. */
 private const val GIRI_IN_SOTTOFONDO = 10
@@ -102,6 +94,9 @@ fun Messaggi(casa: Casa, modifier: Modifier = Modifier, onAperta: (Boolean) -> U
     var aggiorno by remember { mutableStateOf(false) }
     var aperta by rememberSaveable { mutableStateOf<String?>(null) }
     var foglio by remember { mutableStateOf<Foglio?>(null) }
+    // La conversazione che nascerà al primo messaggio, e quel messaggio.
+    var bozza by remember { mutableStateOf<Destinatario?>(null) }
+    val primi = remember { mutableStateMapOf<String, String>() }
     val ambito = rememberCoroutineScope()
     val apertaOra by rememberUpdatedState(aperta)
     val avvisa by rememberUpdatedState(onAperta)
@@ -129,8 +124,16 @@ fun Messaggi(casa: Casa, modifier: Modifier = Modifier, onAperta: (Boolean) -> U
 
     fun apri(creata: Conversazione) {
         foglio = null
+        bozza = null
         if (conversazioni.none { it.id == creata.id }) conversazioni = listOf(creata) + conversazioni
         aperta = creata.id
+    }
+
+    // Si è scelta una persona: la conversazione che c'è già, o una bozza.
+    fun scegli(d: Destinatario) {
+        foglio = null
+        val gia = d.conversazione(conversazioni, io)
+        if (gia != null) aperta = gia.id else bozza = d
     }
 
     LaunchedEffect(Unit) {
@@ -195,13 +198,25 @@ fun Messaggi(casa: Casa, modifier: Modifier = Modifier, onAperta: (Boolean) -> U
         if (stato == StatoElenco.Pronto && io?.approvato == true && conversazioni.none { it.id == id }) aperta = null
     }
 
-    LaunchedEffect(aperta) { avvisa(aperta != null) }
+    LaunchedEffect(aperta, bozza) { avvisa(aperta != null || bozza != null) }
     DisposableEffect(Unit) { onDispose { avvisa(false) } }
 
     if (aperta != null) BackHandler { aperta = null }
 
     val verso = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
-    AnimatedContent(
+    val inBozza = bozza
+    if (inBozza != null) {
+        BozzaConversazione(
+            casa,
+            inBozza,
+            onIndietro = { bozza = null },
+            onCreata = { creata, testo ->
+                primi[creata.id] = testo
+                apri(creata)
+            },
+            modifier = modifier,
+        )
+    } else AnimatedContent(
         targetState = aperta,
         transitionSpec = {
             if (targetState != null) {
@@ -216,7 +231,9 @@ fun Messaggi(casa: Casa, modifier: Modifier = Modifier, onAperta: (Boolean) -> U
         if (id == null) {
             custodia.SaveableStateProvider("elenco") {
                 ElencoConversazioni(
-                    conversazioni = conversazioni,
+                    // Le conversazioni a due senza nemmeno un messaggio non si
+                    // mostrano, come in ogni chat: si ritrovano scegliendo la persona.
+                    conversazioni = conversazioni.filter { it.gruppo || it.ultimoMessaggioIl != null || it.nonLetti > 0u },
                     io = io,
                     stato = stato,
                     aggiorno = aggiorno,
@@ -229,8 +246,7 @@ fun Messaggi(casa: Casa, modifier: Modifier = Modifier, onAperta: (Boolean) -> U
                     },
                     onRicontrolla = { carica() },
                     onApri = { aperta = it.id },
-                    onNuova = { foglio = Foglio.Diretta },
-                    onNuovoGruppo = { foglio = Foglio.Gruppo },
+                    onNuova = { foglio = Foglio.Nuovo },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -244,6 +260,8 @@ fun Messaggi(casa: Casa, modifier: Modifier = Modifier, onAperta: (Boolean) -> U
                         casa,
                         scelta,
                         io,
+                        primo = primi[scelta.id],
+                        onPrimoMandato = { primi.remove(scelta.id) },
                         onIndietro = { aperta = null },
                         onCambiata = { ambito.launch { carica() } },
                         onUscita = {
@@ -260,61 +278,15 @@ fun Messaggi(casa: Casa, modifier: Modifier = Modifier, onAperta: (Boolean) -> U
     }
 
     when (foglio) {
-        Foglio.Diretta -> NuovaConversazione(casa, onChiudi = { foglio = null }) { creata -> apri(creata) }
+        Foglio.Nuovo -> NuovoMessaggio(
+            casa,
+            io,
+            conversazioni,
+            onChiudi = { foglio = null },
+            onScegli = { scegli(it) },
+            onNuovoGruppo = { foglio = Foglio.Gruppo },
+        )
         Foglio.Gruppo -> NuovoGruppo(casa, io, onChiudi = { foglio = null }) { creato -> apri(creato) }
         null -> {}
     }
-}
-
-/** La finestra per cominciare una conversazione con qualcuno. */
-@Composable
-private fun NuovaConversazione(casa: Casa, onChiudi: () -> Unit, onCreata: (Conversazione) -> Unit) {
-    var chi by rememberSaveable { mutableStateOf("") }
-    var inCorso by remember { mutableStateOf(false) }
-    var errore by remember { mutableStateOf<String?>(null) }
-    val ambito = rememberCoroutineScope()
-
-    fun comincia() {
-        val persona = personaDaInvitare(chi) ?: return
-        inCorso = true
-        errore = null
-        ambito.launch {
-            try {
-                onCreata(casa.sessioniPronte().creaDiretta(persona))
-            } catch (e: Exception) {
-                errore = Frasi.t("messaggi.errore_avvio")
-            } finally {
-                inCorso = false
-            }
-        }
-    }
-
-    AlertDialog(
-        onDismissRequest = onChiudi,
-        title = { Text(Frasi.t("app_messaggi.nuova")) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = chi,
-                    onValueChange = { chi = it },
-                    label = { Text(Frasi.t("app_messaggi.chi")) },
-                    placeholder = { Text(Frasi.t("messaggi.cerca.segnaposto")) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    errore ?: Frasi.t("app_messaggi.chi.aiuto"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (errore == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { comincia() }, enabled = !inCorso && personaDaInvitare(chi) != null) {
-                Text(Frasi.t("app_messaggi.comincia"))
-            }
-        },
-        dismissButton = { TextButton(onClick = onChiudi) { Text(Frasi.t("comune.annulla")) } },
-    )
 }

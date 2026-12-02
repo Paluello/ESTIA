@@ -28,10 +28,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -85,12 +83,10 @@ internal fun ElencoConversazioni(
     onRicontrolla: suspend () -> Unit,
     onApri: (Conversazione) -> Unit,
     onNuova: () -> Unit,
-    onNuovoGruppo: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var cerco by rememberSaveable { mutableStateOf(false) }
     var cerca by rememberSaveable { mutableStateOf("") }
-    var menu by remember { mutableStateOf(false) }
     val barra = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val orologio = ricordaOrologio()
     val fuocoRicerca = remember { FocusRequester() }
@@ -162,32 +158,17 @@ internal fun ElencoConversazioni(
             }
         },
         floatingActionButton = {
+            // Il pulsante fisso in basso a destra: il gesto più frequente di
+            // una chat sta sempre sotto il pollice. Apre «Nuovo messaggio»,
+            // dove c'è anche «Nuovo gruppo».
             if (io?.approvato == true && !cerco) {
-                Box {
-                    FloatingActionButton(
-                        onClick = { menu = true },
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ) {
-                        Icon(Icons.Filled.Edit, contentDescription = Frasi.t("app_messaggi.nuova_o_gruppo"))
-                    }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(Frasi.t("app_messaggi.nuova")) },
-                            onClick = {
-                                menu = false
-                                onNuova()
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(Frasi.t("gruppi.nuovo.voce")) },
-                            onClick = {
-                                menu = false
-                                onNuovoGruppo()
-                            },
-                        )
-                    }
-                }
+                ExtendedFloatingActionButton(
+                    onClick = onNuova,
+                    icon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                    text = { Text(Frasi.t("app_nuovo.scrivi")) },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                )
             }
         },
     ) { margini ->

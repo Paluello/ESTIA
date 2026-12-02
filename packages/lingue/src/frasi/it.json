@@ -1690,5 +1690,20 @@
   "persone.liberato": "Il nome {nome} è di nuovo libero.",
   "persone.errore_libera": "Non sono riuscito a liberare il nome.",
   "persone.nomi_fermi.spiegazione": "Il nome di un account eliminato resta fermo per 30 giorni, così le Case collegate fanno in tempo a sapere che quella persona non c'è più. Se era un account di prova puoi liberarlo subito.",
-  "messaggi.account_eliminato": "{nome} (account eliminato)"
+  "messaggi.account_eliminato": "{nome} (account eliminato)",
+  "app_nuovo.scrivi": "Scrivi",
+  "app_nuovo.titolo": "Nuovo messaggio",
+  "app_nuovo.cerca": "Cerca nella tua Casa e nella rete",
+  "app_nuovo.gruppo": "Nuovo gruppo",
+  "app_nuovo.recenti": "Recenti",
+  "app_nuovo.casa": "Nella tua Casa",
+  "app_nuovo.seguiti": "Chi segui in altre Case",
+  "app_nuovo.trovati": "Nella rete",
+  "app_nuovo.cercando": "Cerco…",
+  "app_nuovo.a_mano": "Scrivi a «{chi}»",
+  "app_nuovo.a_mano.nota": "Il nome utente, oppure nome@chiave per chi abita in un'altra Casa",
+  "app_nuovo.altra_casa": "altra Casa",
+  "app_nuovo.vuoto": "Qui compaiono le persone della tua Casa e chi segui. Cerca un nome per trovare qualcuno nella rete.",
+  "app_nuovo.bozza": "Scrivi il primo messaggio a {nome}. La conversazione comincia quando lo mandi.",
+  "app_nuovo.creo": "Apro la conversazione…"
 }

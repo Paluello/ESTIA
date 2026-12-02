@@ -375,10 +375,15 @@ struct SchermataConversazione: View {
     @Environment(\.scenePhase) private var faseDellaScena
     let conversazione: Conversazione
     let io: Io?
+    /// Il primo messaggio, scritto nella bozza prima che la conversazione
+    /// esistesse: parte appena è aperta, o resta nel campo se non si può.
+    let primo: String?
     /// Chi c'è è cambiato: l'elenco si ricarica.
     let cambiata: () async -> Void
     /// Questa persona è uscita dal gruppo.
     let uscita: () -> Void
+    /// Il primo messaggio è partito, o è tornato nel campo.
+    let primoMandato: () -> Void
 
     @StateObject private var modello: StatoConversazione
     @State private var testo = ""
@@ -398,13 +403,17 @@ struct SchermataConversazione: View {
     init(
         conversazione: Conversazione,
         io: Io?,
+        primo: String? = nil,
         cambiata: @escaping () async -> Void,
-        uscita: @escaping () -> Void
+        uscita: @escaping () -> Void,
+        primoMandato: @escaping () -> Void = {}
     ) {
         self.conversazione = conversazione
         self.io = io
+        self.primo = primo
         self.cambiata = cambiata
         self.uscita = uscita
+        self.primoMandato = primoMandato
         _modello = StateObject(wrappedValue: StatoConversazione(
             id: conversazione.id,
             lettaFinoA: conversazione.lettaFinoA
@@ -845,6 +854,15 @@ struct SchermataConversazione: View {
 
     private func avvio(_ lettore: ScrollViewProxy) async {
         await modello.avvia(casa: casa, nonLetti: conversazione.nonLetti)
+        if let primo, !primo.isEmpty {
+            if modello.apertura == .pronta, !spento {
+                modello.invia(primo, risponde: nil, mittente: ioMembro)
+                inviati += 1
+            } else {
+                testo = primo
+            }
+            primoMandato()
+        }
         // Aperta: ai non letti se ce ne sono, altrimenti in fondo.
         try? await Task.sleep(for: .milliseconds(60))
         if modello.nonLettiDa != nil {
