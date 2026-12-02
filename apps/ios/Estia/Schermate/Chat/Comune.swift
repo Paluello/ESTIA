@@ -11,6 +11,26 @@ func nomeConversazione(_ conversazione: Conversazione, io: Io?) -> String {
     return altri.map(nomeDellaPersona).joined(separator: ", ")
 }
 
+/// L'altra persona di una conversazione a due.
+func altroMembro(_ conversazione: Conversazione, io: Io?) -> Persona? {
+    guard !conversazione.gruppo else { return nil }
+    return conversazione.membri.first { $0.id != io?.id }
+}
+
+/// La chiave del colore di una persona: il nome utente per chi abita la tua
+/// Casa, come nel resto dell'app; `nome@casa` per chi abita altrove, così due
+/// persone con lo stesso nome in due Case non hanno lo stesso colore.
+func chiaveColore(username: String, casa: String?, io: Io?) -> String {
+    guard let casa, !casa.isEmpty, casa != io?.casa else { return username }
+    return "\(username)@\(casa)"
+}
+
+/// La stessa chiave, da come MLS nomina chi scrive (`username@casa`).
+func chiaveColore(membro: String, io: Io?) -> String {
+    let parti = membro.split(separator: "@", maxSplits: 1).map(String.init)
+    return chiaveColore(username: parti.first ?? membro, casa: parti.count > 1 ? parti[1] : nil, io: io)
+}
+
 /// Chi ha scritto (`username@casa`), col nome che la conversazione conosce.
 func nomeDelMittente(_ membro: String?, in conversazione: Conversazione) -> String {
     guard let membro else { return Frasi.t("messaggi.interlocutore") }
@@ -189,5 +209,23 @@ struct PulsanteTondo: ViewModifier {
                 .tint(Tema.accento)
                 .foregroundStyle(Tema.sopraAccento)
         }
+    }
+}
+
+/// Il nome della Casa di chi abita altrove, piccolo accanto al suo nome: due
+/// persone con lo stesso nome in due Case non si confondono.
+struct TargaCasa: View {
+    let nome: String
+
+    var body: some View {
+        Text(nome)
+            .font(Tema.corpo(.caption2, peso: .semibold))
+            .foregroundStyle(Tema.testoTenue)
+            .lineLimit(1)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .background(Tema.superficie2, in: Capsule())
+            .overlay(Capsule().stroke(Tema.bordo, lineWidth: 0.5))
+            .accessibilityLabel(Frasi.t("app_chat.di_casa", ["casa": nome]))
     }
 }

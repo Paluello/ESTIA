@@ -1705,5 +1705,6 @@
   "app_nuovo.altra_casa": "another Home",
   "app_nuovo.vuoto": "People in your Home and people you follow show up here. Search a name to find someone on the network.",
   "app_nuovo.bozza": "Write your first message to {nome}. The chat starts when you send it.",
-  "app_nuovo.creo": "Opening the chat…"
+  "app_nuovo.creo": "Opening the chat…",
+  "app_chat.di_casa": "from {casa}"
 }

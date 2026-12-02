@@ -8,8 +8,10 @@ import android.content.Context
 import android.text.format.DateFormat
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material3.Icon
@@ -26,7 +28,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -278,6 +283,50 @@ internal object IconeChat {
             "ContentCopy",
             "M16 1H4c-1.1 0-2 0.9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 0.9-2 2v14c0 1.1 0.9 2 2 2h11c1.1 0 2-0.9 2-2V7" +
                 "c0-1.1-0.9-2-2-2zm0 16H8V7h11v14z",
+        )
+    }
+}
+
+/** L'altra persona di una conversazione a due. */
+internal fun altroMembro(c: Conversazione, io: Io?): Persona? =
+    if (c.gruppo) null else c.membri.firstOrNull { it.id != io?.id }
+
+/**
+ * La chiave del colore di una persona: il nome utente per chi abita la tua
+ * Casa, come nel resto dell'app; `nome@casa` per chi abita altrove, così due
+ * persone con lo stesso nome in due Case non hanno lo stesso colore.
+ */
+internal fun chiaveColore(username: String, casa: String?, io: Io?): String =
+    if (casa.isNullOrEmpty() || casa == io?.casa) username else "$username@$casa"
+
+/** La stessa chiave, da come MLS nomina chi scrive (`username@casa`). */
+internal fun chiaveColore(membro: String, io: Io?): String {
+    val parti = membro.split("@", limit = 2)
+    return chiaveColore(parti[0], parti.getOrNull(1), io)
+}
+
+/** Il nome della Casa di questa chiave, o «altra Casa» se non è collegata. */
+internal fun nomeCasa(nomiCase: Map<String, String>, chiave: String?): String =
+    chiave?.let { nomiCase[it] }?.takeIf { it.isNotBlank() } ?: Frasi.t("app_nuovo.altra_casa")
+
+/**
+ * Il nome della Casa di chi abita altrove, piccolo accanto al suo nome: due
+ * persone con lo stesso nome in due Case non si confondono.
+ */
+@Composable
+internal fun TargaCasa(nome: String, modifier: Modifier = Modifier) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(50),
+        modifier = modifier.semantics { contentDescription = Frasi.t("app_chat.di_casa", mapOf("casa" to nome)) },
+    ) {
+        Text(
+            nome,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
         )
     }
 }

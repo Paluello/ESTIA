@@ -74,6 +74,7 @@ import org.estia.app.personeDiCasa
 import org.estia.app.relazioni
 import org.estia.app.schermate.codiceDellaCasa
 import org.estia.app.schermate.personaDaInvitare
+import org.estia.app.schermate.sociale.Volto
 import org.estia.nucleo.Conversazione
 import org.estia.nucleo.Io
 import org.estia.nucleo.PersonaDaInvitare
@@ -82,7 +83,13 @@ import org.estia.nucleo.PersonaDaInvitare
  * A chi si scrive: un vicino di casa (`casa` null) o una persona di
  * un'altra Casa, con il nome da mostrare mentre la conversazione non c'è.
  */
-internal data class Destinatario(val username: String, val casa: String?, val nome: String) {
+internal data class Destinatario(
+    val username: String,
+    val casa: String?,
+    val nome: String,
+    /** La foto del profilo, per chi abita la tua Casa. */
+    val foto: String? = null,
+) {
     val chiave: String get() = "${casa ?: ""}/$username"
     val persona: PersonaDaInvitare get() = PersonaDaInvitare(username, casa)
 
@@ -104,6 +111,7 @@ internal fun NuovoMessaggio(
     casa: Casa,
     io: Io?,
     conversazioni: List<Conversazione>,
+    nomiCase: Map<String, String>,
     onChiudi: () -> Unit,
     onScegli: (Destinatario) -> Unit,
     onNuovoGruppo: () -> Unit,
@@ -131,7 +139,7 @@ internal fun NuovoMessaggio(
         cercando = true
         try {
             val r = casa.cercaPersone(cercato, "rete")
-            trovati = r.locali.filter { it.username != io?.username }.map { Destinatario(it.username, null, it.displayName) } +
+            trovati = r.locali.filter { it.username != io?.username }.map { Destinatario(it.username, null, it.displayName, it.avatarId) } +
                 r.remoti.map { Destinatario(it.username, it.instanceKey, it.displayName) }
         } catch (e: CancellationException) {
             throw e
@@ -152,7 +160,7 @@ internal fun NuovoMessaggio(
         .take(5)
     val vicini = (diCasa ?: emptyList())
         .filter { it.username != io?.username }
-        .map { Destinatario(it.username, null, it.displayName.ifEmpty { it.username }) }
+        .map { Destinatario(it.username, null, it.displayName.ifEmpty { it.username }, it.avatarId) }
         .sortedBy { it.nome.lowercase() }
     val seguiti = (relazioni?.following ?: emptyList())
         .filter { it.state == "accettato" && it.instanceKey != "locale" }
@@ -221,7 +229,7 @@ internal fun NuovoMessaggio(
                             )
                         }
                         items(sezione.persone, key = { "p:${sezione.titolo}:${it.chiave}" }) { d ->
-                            RigaPersona(d) { onScegli(d) }
+                            RigaPersona(d, io, nomiCase) { onScegli(d) }
                         }
                     }
                     if (cercando) {
@@ -280,7 +288,7 @@ private fun RigaAzione(icona: androidx.compose.ui.graphics.vector.ImageVector, t
 
 /** Una persona nell'elenco: iniziali, nome, `@nome` e, se abita altrove, «altra Casa». */
 @Composable
-private fun RigaPersona(d: Destinatario, onClick: () -> Unit) {
+private fun RigaPersona(d: Destinatario, io: Io?, nomiCase: Map<String, String>, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -289,12 +297,12 @@ private fun RigaPersona(d: Destinatario, onClick: () -> Unit) {
             .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(d.nome, d.username, 40.dp)
+        Volto(d.nome, d.username, 40.dp, foto = d.foto, chiave = chiaveColore(d.username, d.casa, io))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(d.nome, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                if (d.casa == null) "@${d.username}" else "@${d.username} · ${Frasi.t("app_nuovo.altra_casa")}",
+                if (d.casa == null) "@${d.username}" else "@${d.username} · ${nomeCasa(nomiCase, d.casa)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -386,7 +394,13 @@ internal fun BozzaConversazione(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Spacer(Modifier.height(32.dp))
-            Avatar(destinatario.nome, destinatario.username, 72.dp)
+            Volto(
+                destinatario.nome,
+                destinatario.username,
+                72.dp,
+                foto = destinatario.foto,
+                chiave = chiaveColore(destinatario.username, destinatario.casa, null),
+            )
             Text(destinatario.nome, style = MaterialTheme.typography.headlineSmall)
             Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(16.dp)) {
                 Text(

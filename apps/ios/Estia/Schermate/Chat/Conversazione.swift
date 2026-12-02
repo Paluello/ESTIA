@@ -494,7 +494,10 @@ struct SchermataConversazione: View {
         if conversazione.gruppo {
             return Frasi.t("app_chat.membri", ["n": "\(conversazione.membri.count)"])
         }
-        return conversazione.membri.first { $0.id != io?.id }.map { "@\($0.username)" }
+        guard let altro = conversazione.membri.first(where: { $0.id != io?.id }) else { return nil }
+        // Chi abita altrove porta anche il nome della sua Casa.
+        if altro.casa != io?.casa { return "@\(altro.username) · \(elenco.nomeCasa(altro.casa))" }
+        return "@\(altro.username)"
     }
 
     private var puoAprireInfo: Bool { conversazione.gruppo && modello.apertura != .tolto }
@@ -699,6 +702,7 @@ struct SchermataConversazione: View {
                 voce: voce,
                 gruppo: conversazione.gruppo,
                 mittente: m.mio ? Frasi.t("messaggi.tu") : nomeDelMittente(m.mittente, in: conversazione),
+                chiaveColore: m.mittente.map { chiaveColore(membro: $0, io: io) },
                 evento: m.evento.map { testoEvento($0, di: m, in: conversazione) },
                 puoRispondere: !spento,
                 puoRitirare: m.mio && modello.apertura == .pronta && !conversazione.congelata,

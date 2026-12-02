@@ -46,6 +46,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.estia.app.Casa
+import org.estia.app.PersonaDiCasa
+import org.estia.app.istanzeCollegate
+import org.estia.app.personeDiCasa
 import org.estia.app.schermate.chat.BozzaConversazione
 import org.estia.app.schermate.chat.Destinatario
 import org.estia.app.schermate.chat.ElencoConversazioni
@@ -97,6 +100,9 @@ fun Messaggi(casa: Casa, modifier: Modifier = Modifier, onAperta: (Boolean) -> U
     // La conversazione che nascerà al primo messaggio, e quel messaggio.
     var bozza by remember { mutableStateOf<Destinatario?>(null) }
     val primi = remember { mutableStateMapOf<String, String>() }
+    // I nomi delle Case collegate per chiave, e chi abita la tua (per le foto).
+    var nomiCase by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var vicini by remember { mutableStateOf<List<PersonaDiCasa>>(emptyList()) }
     val ambito = rememberCoroutineScope()
     val apertaOra by rememberUpdatedState(aperta)
     val avvisa by rememberUpdatedState(onAperta)
@@ -112,6 +118,12 @@ fun Messaggi(casa: Casa, modifier: Modifier = Modifier, onAperta: (Boolean) -> U
             if (!sessioni.io().approvato) runCatching { sessioni.dispositivi() }
             val chi = sessioni.io()
             io = chi
+            if (nomiCase.isEmpty()) {
+                runCatching { casa.istanzeCollegate() }.getOrNull()?.let { collegate ->
+                    nomiCase = collegate.mapNotNull { i -> i.instanceKey?.let { it to i.declaredName } }.toMap()
+                }
+            }
+            if (vicini.isEmpty()) runCatching { casa.personeDiCasa() }.getOrNull()?.let { vicini = it }
             if (chi.approvato) conversazioni = sessioni.conversazioni()
             StatoElenco.Pronto
         } catch (e: CancellationException) {
@@ -235,6 +247,8 @@ fun Messaggi(casa: Casa, modifier: Modifier = Modifier, onAperta: (Boolean) -> U
                     // mostrano, come in ogni chat: si ritrovano scegliendo la persona.
                     conversazioni = conversazioni.filter { it.gruppo || it.ultimoMessaggioIl != null || it.nonLetti > 0u },
                     io = io,
+                    nomiCase = nomiCase,
+                    vicini = vicini,
                     stato = stato,
                     aggiorno = aggiorno,
                     onAggiorna = {
@@ -261,6 +275,7 @@ fun Messaggi(casa: Casa, modifier: Modifier = Modifier, onAperta: (Boolean) -> U
                         scelta,
                         io,
                         primo = primi[scelta.id],
+                        nomiCase = nomiCase,
                         onPrimoMandato = { primi.remove(scelta.id) },
                         onIndietro = { aperta = null },
                         onCambiata = { ambito.launch { carica() } },
@@ -282,6 +297,7 @@ fun Messaggi(casa: Casa, modifier: Modifier = Modifier, onAperta: (Boolean) -> U
             casa,
             io,
             conversazioni,
+            nomiCase,
             onChiudi = { foglio = null },
             onScegli = { scegli(it) },
             onNuovoGruppo = { foglio = Foglio.Gruppo },

@@ -15,6 +15,8 @@ struct Destinatario: Hashable, Identifiable {
     let username: String
     let casa: String?
     let nome: String
+    /// La foto del profilo, per chi abita la tua Casa.
+    var foto: String? = nil
 
     var id: String { "\(casa ?? "")/\(username)" }
 
@@ -68,7 +70,7 @@ struct NuovoMessaggio: View {
     private var diCasa: [Destinatario] {
         persone.persone
             .filter { $0.username != io?.username }
-            .map { Destinatario(username: $0.username, casa: nil, nome: $0.displayName.isEmpty ? $0.username : $0.displayName) }
+            .map { Destinatario(username: $0.username, casa: nil, nome: $0.displayName.isEmpty ? $0.username : $0.displayName, foto: $0.avatarId) }
             .sorted { $0.nome.localizedCaseInsensitiveCompare($1.nome) == .orderedAscending }
     }
 
@@ -126,7 +128,7 @@ struct NuovoMessaggio: View {
                 ForEach(sezioni, id: \.titolo) { sezione in
                     Section(sezione.titolo) {
                         ForEach(sezione.persone) { d in
-                            Button { scegli(d) } label: { RigaPersona(destinatario: d) }
+                            Button { scegli(d) } label: { RigaPersona(destinatario: d, io: io) }
                         }
                     }
                 }
@@ -202,7 +204,7 @@ struct NuovoMessaggio: View {
         guard let r = try? await casa.chiedi(RisultatiRicerca.self, "GET", percorso), !Task.isCancelled else { return }
         let locali = r.locali
             .filter { $0.username != io?.username }
-            .map { Destinatario(username: $0.username, casa: nil, nome: $0.displayName) }
+            .map { Destinatario(username: $0.username, casa: nil, nome: $0.displayName, foto: $0.avatarId) }
         let remoti = r.remoti.map { Destinatario(username: $0.username, casa: $0.instanceKey, nome: $0.displayName) }
         trovati = locali + remoti
     }
@@ -210,11 +212,18 @@ struct NuovoMessaggio: View {
 
 /// Una persona nell'elenco: iniziali, nome, `@nome` e, se abita altrove, «altra Casa».
 private struct RigaPersona: View {
+    @EnvironmentObject private var elenco: ElencoChat
     let destinatario: Destinatario
+    let io: Io?
 
     var body: some View {
         HStack(spacing: 12) {
-            Avatar(nome: destinatario.nome, chiave: destinatario.username, lato: 40)
+            Avatar(
+                nome: destinatario.nome,
+                chiave: chiaveColore(username: destinatario.username, casa: destinatario.casa, io: io),
+                lato: 40,
+                foto: destinatario.foto
+            )
             VStack(alignment: .leading, spacing: 1) {
                 Text(destinatario.nome)
                     .font(Tema.corpo(.body, peso: .semibold))
@@ -222,7 +231,7 @@ private struct RigaPersona: View {
                     .lineLimit(1)
                 Text(destinatario.casa == nil
                     ? "@\(destinatario.username)"
-                    : "@\(destinatario.username) · \(Frasi.t("app_nuovo.altra_casa"))")
+                    : "@\(destinatario.username) · \(elenco.nomeCasa(destinatario.casa))")
                     .font(Tema.corpo(.footnote))
                     .foregroundStyle(Tema.testoTenue)
                     .lineLimit(1)
@@ -248,7 +257,7 @@ struct BozzaConversazione: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                Avatar(nome: destinatario.nome, chiave: destinatario.username, lato: 72)
+                Avatar(nome: destinatario.nome, chiave: chiaveColore(username: destinatario.username, casa: destinatario.casa, io: nil), lato: 72, foto: destinatario.foto)
                     .padding(.top, 40)
                 Text(destinatario.nome)
                     .font(Tema.titolo(22, relativo: .title2))

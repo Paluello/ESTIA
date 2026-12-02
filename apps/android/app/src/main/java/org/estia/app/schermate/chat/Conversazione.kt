@@ -151,6 +151,8 @@ internal fun SchermataConversazione(
     // esistesse: parte appena è aperta, o resta nel campo se non si può.
     primo: String? = null,
     onPrimoMandato: () -> Unit = {},
+    // I nomi delle Case collegate, per dire di quale Casa è chi abita altrove.
+    nomiCase: Map<String, String> = emptyMap(),
 ) {
     var messaggi by remember { mutableStateOf<List<Messaggio>>(emptyList()) }
     var ultimaPagina by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -556,7 +558,9 @@ internal fun SchermataConversazione(
     val sottotitolo = when {
         !collegato -> Frasi.t("app_chat.collegamento")
         conversazione.gruppo -> Frasi.t("app_chat.membri", mapOf("n" to "${conversazione.membri.size}"))
-        else -> null
+        else -> altroMembro(conversazione, io)?.let { a ->
+            if (a.casa != io?.casa) "@${a.username} · ${nomeCasa(nomiCase, a.casa)}" else "@${a.username}"
+        }
     }
 
     Scaffold(
@@ -579,7 +583,8 @@ internal fun SchermataConversazione(
                             ) { info = true },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Avatar(nomeMostrato, conversazione.id, 40.dp)
+                        val altro = altroMembro(conversazione, io)
+                        Avatar(nomeMostrato, altro?.let { chiaveColore(it.username, it.casa, io) } ?: conversazione.id, 40.dp)
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(
@@ -667,7 +672,7 @@ internal fun SchermataConversazione(
                                     ultimo = riga.ultimo,
                                     gruppo = conversazione.gruppo,
                                     autore = autoreDi(m),
-                                    chiaveAutore = personaDi(conversazione, m.mittente)?.id ?: (m.mittente ?: ""),
+                                    chiaveAutore = m.mittente?.let { chiaveColore(it, io) } ?: "",
                                     ora = orologio.ora(m.creatoIl),
                                     citazione = citazioneDi(m),
                                     evidenziata = evidenziato == m.id,

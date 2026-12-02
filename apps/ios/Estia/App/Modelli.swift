@@ -535,6 +535,9 @@ struct RisultatiRicerca: Decodable {
 struct IstanzeCollegate: Decodable {
     struct Istanza: Decodable {
         let declaredName: String
+        /// La chiave della Casa, come la portano le sue persone
+        /// (`username@chiave`). Manca nelle Case di prima del 2/12/2026.
+        let instanceKey: String?
     }
 
     let instances: [Istanza]

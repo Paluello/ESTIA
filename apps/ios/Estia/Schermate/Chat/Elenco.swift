@@ -22,6 +22,15 @@ final class ElencoChat: ObservableObject {
     @Published private(set) var stato: Stato = .carico
     /// Il motivo dell'ultimo guasto, da mostrare sotto l'avviso.
     @Published private(set) var dettaglio: String?
+    /// I nomi delle Case collegate, per chiave: «Casa Rossi» accanto a chi
+    /// abita lì, invece di «altra Casa».
+    @Published private(set) var nomiCase: [String: String] = [:]
+
+    /// Il nome della Casa di questa chiave, o «altra Casa» se non è collegata.
+    func nomeCasa(_ chiave: String?) -> String {
+        guard let chiave, let nome = nomiCase[chiave], !nome.isEmpty else { return Frasi.t("app_nuovo.altra_casa") }
+        return nome
+    }
 
     /// La conversazione sullo schermo: i suoi giri li fa lei.
     var aperta: String?
@@ -114,6 +123,12 @@ final class ElencoChat: ObservableObject {
             guard sessioni.io().approvato else {
                 stato = .pronto
                 return
+            }
+            if nomiCase.isEmpty, let collegate = try? await casa.chiedi(IstanzeCollegate.self, "GET", "/api/v1/instances") {
+                nomiCase = Dictionary(
+                    collegate.instances.compactMap { i in i.instanceKey.map { ($0, i.declaredName) } },
+                    uniquingKeysWith: { primo, _ in primo }
+                )
             }
             let lette = try await sessioni.conversazioni()
             // Come in ogni chat: in cima quella dove si è scritto per ultimi.
@@ -334,8 +349,10 @@ struct Messaggi: View {
     private var lista: some View {
         List {
             ForEach(trovate, id: \.id) { c in
-                NavigationLink(value: Meta.conversazione(c.id)) {
-                    RigaConversazione(conversazione: c, io: io)
+                // Un pulsante e non un collegamento: niente freccia a destra,
+                // che è il segno delle impostazioni, non delle chat.
+                Button { percorso.append(.conversazione(c.id)) } label: {
+                    RigaConversazione(conversazione: c, io: io, foto: fotoDi(c), casaAltrove: casaDi(c))
                 }
                 .listRowBackground(Tema.sfondo)
                 .listRowSeparatorTint(Tema.bordo)
@@ -373,6 +390,19 @@ struct Messaggi: View {
         foglio = nil
         elenco.aggiungi(creata)
         percorso = [.conversazione(creata.id)]
+    }
+
+    /// La foto dell'altra persona, se abita la tua Casa (di chi abita altrove
+    /// la foto non arriva ancora).
+    private func fotoDi(_ c: Conversazione) -> String? {
+        guard let altro = altroMembro(c, io: io), altro.casa == io?.casa else { return nil }
+        return persone.persone.first { $0.username == altro.username }?.avatarId
+    }
+
+    /// Il nome della Casa dell'altra persona, se non è la tua.
+    private func casaDi(_ c: Conversazione) -> String? {
+        guard let altro = altroMembro(c, io: io), altro.casa != io?.casa else { return nil }
+        return elenco.nomeCasa(altro.casa)
     }
 
     /// Si è scelta una persona: la conversazione che c'è già, o una bozza.
@@ -413,6 +443,14 @@ private struct PulsanteLargo: ViewModifier {
 private struct RigaConversazione: View {
     let conversazione: Conversazione
     let io: Io?
+    let foto: String?
+    /// Il nome della Casa dell'altra persona, quando non è la tua.
+    let casaAltrove: String?
+
+    private var chiave: String {
+        guard let altro = altroMembro(conversazione, io: io) else { return conversazione.id }
+        return chiaveColore(username: altro.username, casa: altro.casa, io: io)
+    }
 
     private var quando: Date? {
         (conversazione.ultimo?.creatoIl).flatMap(Quando.data)
@@ -449,7 +487,7 @@ private struct RigaConversazione: View {
         let nome = nomeConversazione(conversazione, io: io)
         let nonLetti = conversazione.nonLetti
         HStack(spacing: 12) {
-            Avatar(nome: nome, chiave: conversazione.id, lato: 52)
+            Avatar(nome: nome, chiave: chiave, lato: 52, foto: foto)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     if conversazione.gruppo {
@@ -462,6 +500,10 @@ private struct RigaConversazione: View {
                         .font(Tema.corpo(.body, peso: .semibold))
                         .foregroundStyle(Tema.testo)
                         .lineLimit(1)
+                        .layoutPriority(1)
+                    if let casaAltrove {
+                        TargaCasa(nome: casaAltrove)
+                    }
                     Spacer(minLength: 4)
                     if let spunte {
                         Spunte(stato: spunte)
