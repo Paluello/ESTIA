@@ -183,7 +183,11 @@ data class Seguito(
 data class Relazioni(val followers: List<Seguace> = emptyList(), val following: List<Seguito> = emptyList())
 
 @Serializable
-data class IstanzaCollegata(val declaredName: String = "")
+data class IstanzaCollegata(
+    val declaredName: String = "",
+    /** La chiave della Casa, come la portano le sue persone. Manca nelle Case di prima del 2/12/2026. */
+    val instanceKey: String? = null,
+)
 
 @Serializable
 data class IstanzeCollegate(val instances: List<IstanzaCollegata> = emptyList())

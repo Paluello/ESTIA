@@ -94,14 +94,17 @@ export function registerFederationRoutes(
   /**
    * Dove si sta cercando, per chi cerca.
    *
-   * L'unica rotta di questo file aperta a un membro qualunque, e mostra una
-   * cosa sola: il nome che ogni istanza **collegata dichiara di sé**. Niente
-   * chiavi, niente ultime visite, niente strada percorsa — quelle rispondono a
-   * domande di chi amministra. Le istanze in attesa e quelle bloccate non
-   * compaiono: un collegamento che non c'è non è un posto dove si cerca.
+   * L'unica rotta di questo file aperta a un membro qualunque, e mostra due
+   * cose: il nome che ogni istanza **collegata dichiara di sé**, e la sua
+   * chiave, perché l'app possa dire «Casa Rossi» accanto a chi abita lì
+   * (due persone con lo stesso nome in due Case non si confondono). Niente
+   * ultime visite, niente strada percorsa — quelle rispondono a domande di chi
+   * amministra. Le istanze in attesa e quelle bloccate non compaiono: un
+   * collegamento che non c'è non è un posto dove si cerca.
    *
-   * Non allarga nessun confine: quei nomi arrivano già ai membri nel campo
-   * `tramite` dei risultati di ricerca.
+   * Non allarga nessun confine: la stessa coppia arriva già ai membri nei
+   * risultati di ricerca (`instanceKey` e `tramite`), e la chiave è quella che
+   * le persone di quella Casa portano nel nome (`username@chiave`).
    */
   app.get<{ Reply: { instances: ConnectedInstanceView[] } }>(
     "/api/v1/instances",
@@ -116,7 +119,7 @@ export function registerFederationRoutes(
       instances: services.federation
         .list()
         .filter((record) => record.state === "collegata")
-        .map((record) => ({ declaredName: record.declaredName })),
+        .map((record) => ({ declaredName: record.declaredName, instanceKey: record.publicKey })),
     }),
   );
 

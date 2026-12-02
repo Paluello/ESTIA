@@ -1852,14 +1852,22 @@ export const federationViewSchema = {
  */
 export interface ConnectedInstanceView {
   declaredName: string;
+  /**
+   * The Home's key, as people of that Home carry it (`username@key`): lets
+   * the app say «Casa Rossi» next to a name instead of «another Home». The
+   * same pair already reaches members in search results (`instanceKey`,
+   * `tramite`).
+   */
+  instanceKey: string;
 }
 
 export const connectedInstanceViewSchema = {
   type: "object",
   additionalProperties: false,
-  required: ["declaredName"],
+  required: ["declaredName", "instanceKey"],
   properties: {
     declaredName: { type: "string" },
+    instanceKey: { type: "string" },
   },
 } as const;
 
