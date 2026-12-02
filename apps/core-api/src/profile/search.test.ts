@@ -158,6 +158,61 @@ describe("la ricerca e il suo ambito", () => {
   });
 });
 
+describe("perché non trova, e chi suggerire", () => {
+  it("nella rete dice quante Case ha chiesto e quali non hanno risposto", async () => {
+    await withMembri(async (app, token) => {
+      vi.spyOn(app.federationService, "searchConnected").mockResolvedValue({
+        collegate: 2,
+        hits: [],
+        senzaRisposta: ["Via dei Mille"],
+      });
+
+      expect((await cerca(app, token, "q=zeno&ambito=rete")).json().rete).toEqual({
+        collegate: 2,
+        senzaRisposta: ["Via dei Mille"],
+      });
+    });
+  });
+
+  it("in casa i suggeriti sono i vicini, senza di sé e senza chiedere fuori", async () => {
+    await withMembri(async (app, token) => {
+      const rete = vi.spyOn(app.federationService, "searchConnected");
+      const risposta = await app.inject({
+        headers: { authorization: `Bearer ${token}` },
+        method: "GET",
+        url: "/api/v1/profiles/suggeriti?ambito=istanza",
+      });
+
+      expect(risposta.statusCode).toBe(200);
+      expect((risposta.json() as ProfileSearchResult).locali.map((p) => p.username)).toEqual([
+        "anna",
+        "annalisa",
+      ]);
+      expect(rete).not.toHaveBeenCalled();
+    });
+  });
+
+  it("in rete i suggeriti chiedono alle Case collegate con il termine vuoto", async () => {
+    await withMembri(async (app, token) => {
+      const rete = vi.spyOn(app.federationService, "searchConnected").mockResolvedValue({
+        collegate: 1,
+        hits: [{ istanza: "chiave", nome: "Zeno", tramite: "Via dei Mille", utente: "zeno" }],
+        senzaRisposta: [],
+      });
+      const risposta = await app.inject({
+        headers: { authorization: `Bearer ${token}` },
+        method: "GET",
+        url: "/api/v1/profiles/suggeriti?ambito=rete",
+      });
+
+      expect(rete).toHaveBeenCalledWith("");
+      expect((risposta.json() as ProfileSearchResult).remoti).toEqual([
+        { displayName: "Zeno", instanceKey: "chiave", tramite: "Via dei Mille", username: "zeno" },
+      ]);
+    });
+  });
+});
+
 describe("chi abita la Casa", () => {
   it("dice nome e ruolo, prima chi amministra", async () => {
     await withMembri(async (app, token) => {
