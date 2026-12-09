@@ -5,6 +5,6 @@
         <item name="android:windowBackground">@color/sfondo</item>
     </style>
     <color name="sfondo">#FBFAF6</color>
-    <color name="accento">#EDB03A</color>
-    <color name="sopra_accento">#221803</color>
+    <!-- Lo sfondo dell'icona: lo stesso di giorno e di notte. -->
+    <color name="icona_sfondo">#E4EEF3</color>
 </resources>

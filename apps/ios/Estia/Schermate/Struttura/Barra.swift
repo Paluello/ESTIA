@@ -22,7 +22,7 @@ enum PreferenzeNavigazione {
 
 /// Le pagine che si aprono da ogni scheda.
 enum PaginaEstia: Hashable {
-    case impostazioni, cerca, notifiche, casa, navigazione
+    case impostazioni, cerca, notifiche, casa, navigazione, icona
     /// Un post di questa Casa di cui si conosce solo l'id (da una notifica).
     case post(String)
 }
@@ -133,6 +133,7 @@ struct DestinazioniEstia: ViewModifier {
                 case .notifiche: SchermataNotifiche()
                 case .casa: SchermataCasa()
                 case .navigazione: SchermataNavigazione()
+                case .icona: SchermataIcona()
                 case let .post(id): PaginaPostDaId(id: id)
                 }
             }

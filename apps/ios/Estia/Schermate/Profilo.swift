@@ -152,6 +152,10 @@ struct SchermataImpostazioni: View {
                     RigaImpostazione(titolo: Frasi.t("app_ui.navigazione"), simbolo: "dock.rectangle", colore: Tema.testoTenue,
                                      valore: inAlto == .cerca ? Frasi.t("nav.cerca") : Frasi.t("nav.notifiche"))
                 }
+                NavigationLink(value: PaginaEstia.icona) {
+                    RigaImpostazione(titolo: Frasi.t("app_ui.icona"), simbolo: "app.fill", colore: Tema.rete,
+                                     valore: IconaApp.attuale.nome)
+                }
             }
             .listRowBackground(Tema.superficie)
 
@@ -324,6 +328,122 @@ struct SchermataNavigazione: View {
         .padding(14)
         .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityHidden(true)
+    }
+}
+
+/// I colori dell'icona: la cementina di ESTIA, la stessa forma in cinque
+/// combinazioni dei colori dell'app. Ardesia è l'icona principale; le altre
+/// sono le icone alternative di project.yml.
+enum IconaApp: String, CaseIterable, Identifiable {
+    case ardesia, terracotta, bosco, ocra, notte
+
+    var id: String { rawValue }
+
+    /// Il nome per `setAlternateIconName`: nil è l'icona principale.
+    var nomeAlternativa: String? {
+        switch self {
+        case .ardesia: nil
+        case .terracotta: "AppIconTerracotta"
+        case .bosco: "AppIconBosco"
+        case .ocra: "AppIconOcra"
+        case .notte: "AppIconNotte"
+        }
+    }
+
+    /// L'immagine piccola da mostrare nella scelta.
+    var anteprima: String { "Icona" + rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+
+    var nome: String {
+        switch self {
+        case .ardesia: Frasi.t("app_ui.icona.ardesia")
+        case .terracotta: Frasi.t("app_ui.icona.terracotta")
+        case .bosco: Frasi.t("app_ui.icona.bosco")
+        case .ocra: Frasi.t("app_ui.icona.ocra")
+        case .notte: Frasi.t("app_ui.icona.notte")
+        }
+    }
+
+    static var attuale: IconaApp {
+        let nome = UIApplication.shared.alternateIconName
+        return allCases.first { $0.nomeAlternativa == nome } ?? .ardesia
+    }
+}
+
+/// Impostazioni → Icona: si tocca un colore e l'icona sulla schermata Home
+/// cambia subito. iOS lo conferma con un suo avviso.
+struct SchermataIcona: View {
+    @State private var scelta = IconaApp.attuale
+    @State private var cambio: IconaApp?
+    @State private var errore = false
+
+    private let colonne = [GridItem(.adaptive(minimum: 92), spacing: 16)]
+
+    var body: some View {
+        List {
+            Section {
+                LazyVGrid(columns: colonne, spacing: 20) {
+                    ForEach(IconaApp.allCases) { icona in
+                        bottone(icona)
+                    }
+                }
+                .padding(.vertical, 10)
+            } footer: {
+                Text(Frasi.t("app_ui.icona.nota"))
+            }
+        }
+        .font(Tema.corpo())
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(Tema.sfondo)
+        .navigationTitle(Frasi.t("app_ui.icona"))
+        .navigationBarTitleDisplayMode(.inline)
+        .alert(Frasi.t("app_ui.icona.errore"), isPresented: $errore) {
+            Button(Frasi.t("app_ui.ho_capito"), role: .cancel) {}
+        }
+    }
+
+    private func bottone(_ icona: IconaApp) -> some View {
+        let accesa = scelta == icona
+        return Button {
+            scegli(icona)
+        } label: {
+            VStack(spacing: 8) {
+                Image(icona.anteprima)
+                    .resizable()
+                    .frame(width: 64, height: 64)
+                    .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 15, style: .continuous)
+                            .strokeBorder(accesa ? Tema.rete : Tema.bordo, lineWidth: accesa ? 3 : 1)
+                    }
+                    .overlay {
+                        if cambio == icona { ProgressView() }
+                    }
+                Text(icona.nome)
+                    .font(Tema.corpo(.footnote, peso: accesa ? .semibold : .regular))
+                    .foregroundStyle(accesa ? Tema.testo : Tema.testoTenue)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+        .disabled(cambio != nil)
+        .accessibilityLabel(icona.nome)
+        .accessibilityAddTraits(accesa ? .isSelected : [])
+    }
+
+    private func scegli(_ icona: IconaApp) {
+        guard icona != scelta, UIApplication.shared.supportsAlternateIcons else { return }
+        cambio = icona
+        Task { @MainActor in
+            do {
+                try await UIApplication.shared.setAlternateIconName(icona.nomeAlternativa)
+                scelta = icona
+            } catch {
+                scelta = IconaApp.attuale
+                errore = true
+            }
+            cambio = nil
+        }
     }
 }
 

@@ -47,6 +47,11 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.estia.app
         TARGETED_DEVICE_FAMILY: "1"
+        # L'icona è la cementina; gli altri quattro colori si scelgono in
+        # Impostazioni → Icona.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconTerracotta AppIconBosco AppIconOcra AppIconNotte
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         # Il nucleo c'è solo per arm64: telefono e simulatore su Apple Silicon.
         EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
         ENABLE_USER_SCRIPT_SANDBOXING: YES
