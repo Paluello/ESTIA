@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Button
@@ -65,6 +67,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.estia.app.Casa
@@ -190,13 +194,26 @@ private suspend fun leggiRete(casa: Casa, s: StatoBacheca) = coroutineScope {
     }
 }
 
+/**
+ * Oltre questo la bacheca smette di girare e lo dice: meglio «non riesco a
+ * leggere, riprova» di una rotella che non finisce mai.
+ */
+private const val TETTO_LETTURA_MS = 45_000L
+
 private suspend fun leggi(casa: Casa, s: StatoBacheca, modo: Modo) {
+    // Il nome della Casa in cima: se all'avvio la Casa non aveva risposto, si richiede ora.
+    if (casa.istanza.value == null) casa.aggiornaIstanza()
     try {
-        if (modo == Modo.Casa) leggiCasa(casa, s) else leggiRete(casa, s)
+        withTimeout(TETTO_LETTURA_MS) {
+            if (modo == Modo.Casa) leggiCasa(casa, s) else leggiRete(casa, s)
+        }
         if (s.lente == modo) {
             s.stato = StatoCarico.Pronto
             s.lettaIl = System.currentTimeMillis()
         }
+    } catch (e: TimeoutCancellationException) {
+        casa.annota("bacheca", IllegalStateException("la Casa non ha risposto in ${TETTO_LETTURA_MS / 1000} s"))
+        if (s.lente == modo) s.stato = StatoCarico.Errore
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -299,40 +316,17 @@ fun Bacheca(
             },
             modifier = Modifier.padding(margini).fillMaxSize(),
         ) {
-            when {
-                s.post.isEmpty() && s.stato == StatoCarico.Carico -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    CircularProgressIndicator()
+            val apriCasa: (() -> Unit)? = if (modo == Modo.Casa) ({ onPagina(Pagine.CASA) }) else null
+            if (s.post.isEmpty()) {
+                // Anche senza post, in cima c'è sempre la Casa: il nome, chi la
+                // abita, e toccandola il suo profilo.
+                Column(Modifier.fillMaxSize()) {
+                    Insegna(modo, istanza, onCrea, apriCasa)
+                    Box(Modifier.weight(1f).fillMaxWidth()) { BachecaVuota(casa, s, modo, onCrea, onPagina) }
                 }
-                s.post.isEmpty() && s.stato == StatoCarico.Errore -> Vuoto(
-                    Frasi.t("feed.errore_lettura"),
-                    Frasi.t("comune.istanza_irraggiungibile"),
-                    azione = {
-                        TextButton(onClick = { ambito.launch { s.stato = StatoCarico.Carico; leggi(casa, s, modo) } }) {
-                            Text(Frasi.t("app_chat.riprova"))
-                        }
-                    },
-                )
-                s.post.isEmpty() && modo == Modo.Casa -> Vuoto(
-                    Frasi.t("feed.vuoto.istanza.titolo"),
-                    Frasi.t("feed.vuoto.istanza.testo", mapOf("crea" to Frasi.t("feed.vuoto.istanza.crea"))),
-                    icona = Icons.Filled.Home,
-                    azione = {
-                        Button(onClick = onCrea, modifier = Modifier.padding(top = 8.dp)) {
-                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(Frasi.t("nav.crea"), modifier = Modifier.padding(start = 8.dp))
-                        }
-                    },
-                )
-                s.post.isEmpty() -> Vuoto(
-                    Frasi.t("feed.vuoto.rete.titolo"),
-                    Frasi.t("feed.vuoto.rete.testo", mapOf("qui" to Frasi.t("feed.vuoto.rete.qui"))),
-                    icona = IconeSociali.Rete,
-                    azione = {
-                        Button(onClick = { onPagina(Pagine.CERCA) }, modifier = Modifier.padding(top = 8.dp)) { Text(Frasi.t("nav.cerca")) }
-                    },
-                )
-                else -> LazyColumn(state = s.elenco, modifier = Modifier.fillMaxSize()) {
-                    item(key = "insegna") { Insegna(modo, istanza, onCrea) }
+            } else {
+                LazyColumn(state = s.elenco, modifier = Modifier.fillMaxSize()) {
+                    item(key = "insegna") { Insegna(modo, istanza, onCrea, apriCasa) }
                     if (s.mancanti.isNotEmpty()) {
                         item(key = "mancanti") { Mancanti(s.mancanti) }
                     }
@@ -357,6 +351,45 @@ fun Bacheca(
                 }
             }
         }
+    }
+}
+
+/** Quando non ci sono post: si carica, non si è riusciti, o non c'è davvero niente. */
+@Composable
+private fun BachecaVuota(casa: Casa, s: StatoBacheca, modo: Modo, onCrea: () -> Unit, onPagina: (String) -> Unit) {
+    val ambito = rememberCoroutineScope()
+    when {
+        s.stato == StatoCarico.Carico -> Box(Modifier.fillMaxSize(), Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        s.stato == StatoCarico.Errore -> Vuoto(
+            Frasi.t("feed.errore_lettura"),
+            Frasi.t("comune.istanza_irraggiungibile"),
+            azione = {
+                TextButton(onClick = { ambito.launch { s.stato = StatoCarico.Carico; leggi(casa, s, modo) } }) {
+                    Text(Frasi.t("app_chat.riprova"))
+                }
+            },
+        )
+        modo == Modo.Casa -> Vuoto(
+            Frasi.t("feed.vuoto.istanza.titolo"),
+            Frasi.t("feed.vuoto.istanza.testo", mapOf("crea" to Frasi.t("feed.vuoto.istanza.crea"))),
+            icona = Icons.Filled.Home,
+            azione = {
+                Button(onClick = onCrea, modifier = Modifier.padding(top = 8.dp)) {
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(Frasi.t("nav.crea"), modifier = Modifier.padding(start = 8.dp))
+                }
+            },
+        )
+        else -> Vuoto(
+            Frasi.t("feed.vuoto.rete.titolo"),
+            Frasi.t("feed.vuoto.rete.testo", mapOf("qui" to Frasi.t("feed.vuoto.rete.qui"))),
+            icona = IconeSociali.Rete,
+            azione = {
+                Button(onClick = { onPagina(Pagine.CERCA) }, modifier = Modifier.padding(top = 8.dp)) { Text(Frasi.t("nav.cerca")) }
+            },
+        )
     }
 }
 
@@ -417,12 +450,20 @@ private fun Mancanti(mancanti: List<CasaMancante>) {
  * e il campo per scrivere; in Rete il globo e chi c'è dentro.
  */
 @Composable
-private fun Insegna(modo: Modo, istanza: IstanzaPubblica?, onCrea: () -> Unit) {
+private fun Insegna(modo: Modo, istanza: IstanzaPubblica?, onCrea: () -> Unit, onApriCasa: (() -> Unit)? = null) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            // Toccare la Casa apre il suo profilo: nome, descrizione, chi la abita.
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .then(if (onApriCasa != null) Modifier.clickable(onClick = onApriCasa) else Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             val chiave = istanza?.publicKey
             if (modo == Modo.Casa && chiave != null) {
                 Piastrella(chiave, lato = 44.dp)
@@ -454,6 +495,13 @@ private fun Insegna(modo: Modo, istanza: IstanzaPubblica?, onCrea: () -> Unit) {
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (onApriCasa != null) {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = Frasi.t("app_ui.casa"),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

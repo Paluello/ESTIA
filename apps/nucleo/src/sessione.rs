@@ -604,6 +604,11 @@ pub struct Motore<I: Istanza> {
     /// Una cosa alla volta: due giri insieme sulla stessa conversazione si
     /// pesterebbero i piedi sullo stato del gruppo (`inSerie` in `Messaggi.tsx`).
     in_serie: tokio::sync::Mutex<()>,
+    /// Il codice della chiave di firma, letto una volta: [`Motore::io`] lo
+    /// chiede l'interfaccia, anche dal thread principale, e non deve
+    /// aspettare la serratura del dispositivo mentre un'operazione MLS lunga
+    /// la tiene (magari aspettando la rete).
+    codice: String,
 }
 
 impl<I: Istanza> Motore<I> {
@@ -656,6 +661,7 @@ impl<I: Istanza> Motore<I> {
             taccuino: Mutex::new(taccuino),
             aperte: Mutex::default(),
             in_serie: tokio::sync::Mutex::new(()),
+            codice: codice_di(&b64(&chiave)),
         };
         motore.riempi_la_scorta().await?;
         Ok(motore)
@@ -669,7 +675,7 @@ impl<I: Istanza> Motore<I> {
             casa: self.io.casa.clone(),
             dispositivo: registrato.id,
             approvato: registrato.approvato,
-            codice: codice_di(&b64(&self.dispositivo.chiave_di_firma())),
+            codice: self.codice.clone(),
         }
     }
 

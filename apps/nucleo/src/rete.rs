@@ -33,6 +33,8 @@ use crate::filo::{
 /// senza tetto di tempo (ADR 0041).
 pub const ATTESA_COLLEGAMENTO: Duration = Duration::from_secs(30);
 pub const ATTESA_RISPOSTA: Duration = Duration::from_secs(60);
+/// Quanto si aspetta che la connessione già aperta accetti uno stream nuovo.
+pub const ATTESA_STREAM: Duration = Duration::from_secs(15);
 /// Dopo un collegamento fallito, per quanto le domande che aspettavano in
 /// fila si sentono dire subito che la Casa non risponde, invece di provare
 /// ciascuna per [`ATTESA_COLLEGAMENTO`]: con la Casa spenta l'app non resta
@@ -274,19 +276,35 @@ impl Rete {
                     c
                 }
             };
-            let (mut invio, mut ricezione) = match connessione.open_bi().await {
-                Ok(stream) => stream,
-                Err(_) if tentativo == 0 => {
+            // Senza tetto, uno stream che non si apre mai (la connessione
+            // morta in silenzio cambiando rete, o i posti finiti) terrebbe la
+            // serratura per sempre, e ogni altra domanda dietro di lui: l'app
+            // resterebbe a caricare all'infinito.
+            let aperto = tokio::time::timeout(ATTESA_STREAM, connessione.open_bi()).await;
+            let (mut invio, mut ricezione) = match aperto {
+                Ok(Ok(stream)) => stream,
+                Ok(Err(_)) | Err(_) if tentativo == 0 => {
+                    connessione.close(0u32.into(), b"");
                     *guardia = None;
                     continue;
                 }
-                Err(e) => return Err(anyhow!("stream rifiutato: {e}")),
+                Ok(Err(e)) => return Err(anyhow!("stream rifiutato: {e}")),
+                Err(_) => {
+                    connessione.close(0u32.into(), b"");
+                    *guardia = None;
+                    bail!("la Casa non apre la richiesta");
+                }
             };
             // Da qui la richiesta è partita: niente più tentativi.
             drop(guardia);
-            invio.write_all(&cornice).await?;
-            invio.write_all(&corpo).await?;
-            invio.finish()?;
+            tokio::time::timeout(ATTESA_RISPOSTA, async {
+                invio.write_all(&cornice).await?;
+                invio.write_all(&corpo).await?;
+                invio.finish()?;
+                anyhow::Ok(())
+            })
+            .await
+            .map_err(|_| anyhow!("la Casa non riceve la richiesta"))??;
             let grezzo = tokio::time::timeout(
                 ATTESA_RISPOSTA,
                 ricezione.read_to_end(4 + TETTO_INTESTAZIONE + TETTO_CORPO_RISPOSTA),
