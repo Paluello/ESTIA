@@ -172,7 +172,11 @@ struct Bacheca: View {
                 .barraEstia(lente: $lente, nuove: attivita.nuove)
                 .destinazioniEstia()
                 .refreshable { await bacheca.carica(lente, casa: casa) }
-                .task(id: lente) { await bacheca.carica(lente, casa: casa) }
+                .task(id: lente) {
+                    async let nome: Void = casa.aggiornaIstanzaSeManca()
+                    await bacheca.carica(lente, casa: casa)
+                    await nome
+                }
                 .onChange(of: sociale.pubblicato?.id) { _, _ in
                     if let nuovo = sociale.pubblicato { bacheca.accogli(nuovo) }
                 }
@@ -200,19 +204,31 @@ struct Bacheca: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
                 if lente == .istanza {
-                    if let chiave = casa.istanza?.publicKey {
-                        Piastrella(chiave: chiave, lato: 48)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(casa.nomeIstanza)
-                            .font(Tema.titolo(22, relativo: .title2))
-                            .foregroundStyle(Tema.testo)
-                        if let n = casa.istanza?.memberCount {
-                            Text(Frasi.n("insegna.chi_legge", n))
-                                .font(Tema.corpo(.footnote))
+                    // Toccare la Casa apre il suo profilo: nome, descrizione, chi la abita.
+                    NavigationLink(value: PaginaEstia.casa) {
+                        HStack(spacing: 12) {
+                            if let chiave = casa.istanza?.publicKey {
+                                Piastrella(chiave: chiave, lato: 48)
+                            }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(casa.nomeIstanza)
+                                    .font(Tema.titolo(22, relativo: .title2))
+                                    .foregroundStyle(Tema.testo)
+                                if let n = casa.istanza?.memberCount {
+                                    Text(Frasi.n("insegna.chi_legge", n))
+                                        .font(Tema.corpo(.footnote))
+                                        .foregroundStyle(Tema.testoTenue)
+                                }
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(Tema.testoTenue)
+                                .accessibilityHidden(true)
                         }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                 } else {
                     Image(systemName: "globe")
                         .font(.system(size: 24, weight: .medium))
@@ -265,11 +281,17 @@ struct Bacheca: View {
         if bacheca.post.isEmpty {
             switch bacheca.stato {
             case .carico:
-                ProgressView(Frasi.t("comune.carico"))
-                    .font(Tema.corpo())
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // Anche mentre si carica, in cima c'è la Casa.
+                ScrollView {
+                    insegna
+                    ProgressView(Frasi.t("comune.carico"))
+                        .font(Tema.corpo())
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 60)
+                }
             case .errore:
                 ScrollView {
+                    insegna
                     VStack(spacing: 16) {
                         Avviso(titolo: Frasi.t("feed.errore_lettura"), testo: Frasi.t("comune.non_ha_funzionato"))
                         Button(Frasi.t("sicurezza.riprova")) {
@@ -277,7 +299,7 @@ struct Bacheca: View {
                         }
                         .modifier(PulsanteChiaro())
                     }
-                    .padding(.top, 80)
+                    .padding(.top, 40)
                 }
             case .pronto:
                 ScrollView {

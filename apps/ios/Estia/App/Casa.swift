@@ -345,6 +345,13 @@ final class Casa: ObservableObject {
         }
     }
 
+    /// Il nome e la piastrella della Casa, se all'avvio non erano arrivati.
+    func aggiornaIstanzaSeManca() async {
+        if istanza == nil, let casa = try? await chiedi(IstanzaPubblica.self, "GET", "/api/v1/instance") {
+            istanza = casa
+        }
+    }
+
     /// Chi amministra la Casa può invitare, accogliere, cambiare la rete.
     var amministra: Bool { utente?.role == "instance_admin" }
 

@@ -40,6 +40,8 @@ rustup target add aarch64-linux-android >/dev/null
 rm -rf app/src/generato app/src/main/jniLibs
 mkdir -p app/src/generato/kotlin app/src/main/jniLibs/arm64-v8a app/src/main/assets/frasi
 cp -R "$nucleo/target/legami/kotlin/." app/src/generato/kotlin/
+# Il nucleo non deve girare sul thread principale (vedi lo script).
+python3 scripts/fuori-dal-main.py app/src/generato/kotlin/org/estia/nucleo/estia_nucleo.kt
 cp "$nucleo/target/aarch64-linux-android/$profilo/libestia_nucleo.so" app/src/main/jniLibs/arm64-v8a/
 "$strumenti/llvm-strip" --strip-unneeded app/src/main/jniLibs/arm64-v8a/libestia_nucleo.so
 
