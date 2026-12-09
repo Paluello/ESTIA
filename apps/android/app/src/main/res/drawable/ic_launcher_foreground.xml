@@ -4,8 +4,15 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Una casa piena, nella zona sicura di 66 dp al centro. -->
-    <path
-        android:fillColor="@color/sopra_accento"
-        android:pathData="M54,33 L78,53 L72,53 L72,75 L60,75 L60,62 L48,62 L48,75 L36,75 L36,53 L30,53 Z" />
+    <!-- La cementina di ESTIA (docs/DESIGN_SYSTEM.md, «Il simbolo»): la
+         piastrella occupa i 60 dp al centro, e oltre il bordo continua il
+         pavimento, così qualunque maschera del launcher ne mostra un pezzo. -->
+    <path android:fillColor="#2F6480" android:fillType="evenOdd"
+        android:pathData="M-2.25,24 a26.25,26.25 0 1,0 52.5,0 a26.25,26.25 0 1,0 -52.5,0 Z M3.375,24 a20.625,20.625 0 1,0 41.25,0 a20.625,20.625 0 1,0 -41.25,0 Z M57.75,24 a26.25,26.25 0 1,0 52.5,0 a26.25,26.25 0 1,0 -52.5,0 Z M63.375,24 a20.625,20.625 0 1,0 41.25,0 a20.625,20.625 0 1,0 -41.25,0 Z M57.75,84 a26.25,26.25 0 1,0 52.5,0 a26.25,26.25 0 1,0 -52.5,0 Z M63.375,84 a20.625,20.625 0 1,0 41.25,0 a20.625,20.625 0 1,0 -41.25,0 Z M-2.25,84 a26.25,26.25 0 1,0 52.5,0 a26.25,26.25 0 1,0 -52.5,0 Z M3.375,84 a20.625,20.625 0 1,0 41.25,0 a20.625,20.625 0 1,0 -41.25,0 Z" />
+    <path android:fillColor="#EDB03A"
+        android:pathData="M7.594,24 a16.406,16.406 0 1,0 32.812,0 a16.406,16.406 0 1,0 -32.812,0 Z M67.594,24 a16.406,16.406 0 1,0 32.812,0 a16.406,16.406 0 1,0 -32.812,0 Z M67.594,84 a16.406,16.406 0 1,0 32.812,0 a16.406,16.406 0 1,0 -32.812,0 Z M7.594,84 a16.406,16.406 0 1,0 32.812,0 a16.406,16.406 0 1,0 -32.812,0 Z" />
+    <path android:fillColor="#B4552D" android:fillType="evenOdd"
+        android:pathData="M43.688,54 a10.312,10.312 0 1,0 20.625,0 a10.312,10.312 0 1,0 -20.625,0 Z M50.25,54 a3.75,3.75 0 1,0 7.5,0 a3.75,3.75 0 1,0 -7.5,0 Z" />
+    <path android:fillColor="#EDB03A"
+        android:pathData="M50.25,54 a3.75,3.75 0 1,0 7.5,0 a3.75,3.75 0 1,0 -7.5,0 Z" />
 </vector>

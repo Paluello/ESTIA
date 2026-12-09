@@ -202,6 +202,24 @@ link — con essa la possibilità di aprire una voce in una scheda nuova. Sotto
 c'è un `<dialog>` vero, quindi `aria-haspopup="dialog"` è la sola cosa esatta
 da scrivere.
 
+## Il simbolo
+
+Il simbolo di ESTIA è una **cementina**: una piastrella quadrata col disco
+terracotta al centro e, in ogni angolo, un quarto di sole ocra abbracciato da
+un anello. Messe una accanto all'altra, le piastrelle fanno un pavimento: gli
+angoli si uniscono in soli interi, come nei pavimenti di casa.
+
+- Proporzioni su 256 unità: disco centrale 44 (punto 16), sole 70, spazio 18,
+  anello 24. I sorgenti stanno in `apps/ios/Estia/Risorse/Assets.xcassets`
+  come PNG; i vettori nel launcher Android
+  (`apps/android/app/src/main/res/drawable/ic_launcher_*.xml`).
+- Cinque colori, stessa forma: **Ardesia** (celeste, anelli ardesia: è
+  l'icona principale), Terracotta, Bosco, Ocra, Notte. Su iPhone si scelgono
+  in Impostazioni → Icona.
+- La Piastrella della Casa (`Aspetto/Piastrella.swift`) resta un'altra cosa:
+  è generata dalla chiave di ogni Casa e la riconosce, il simbolo riconosce
+  ESTIA.
+
 ## Le icone
 
 I tracciati stanno in `apps/web/src/ui/icons/Icon.tsx`, disegnati qui. Quanti

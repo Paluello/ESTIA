@@ -5,6 +5,13 @@ name: ios
 # release «iphone», e chi prova lo installa con Sideloadly o AltStore usando il
 # proprio Apple ID (anche gratuito: vale 7 giorni). Link fisso:
 #   https://github.com/Paluello/ESTIA/releases/download/iphone/estia-iphone.ipa
+#
+# Accanto al .ipa va la sorgente AltStore/SideStore (altstore.json), che
+# https://estia.paluello.me/altstore.json ripubblica. Perché AltStore veda gli
+# aggiornamenti, ogni build su main ha un numero nuovo: la versione è
+# <maggiore>.<minore> di MARKETING_VERSION in project.yml più il numero
+# dell'esecuzione (0.1.97, 0.1.98, …), e la build è quel numero. Per passare a
+# 0.2 basta cambiare MARKETING_VERSION. Le build da Xcode restano 0.1.0 (1).
 
 on:
   push:
@@ -94,39 +101,78 @@ jobs:
         working-directory: apps/ios
         run: ./scripts/prepara.sh
 
+      - name: Numero di versione
+        id: versione
+        working-directory: apps/ios
+        run: |
+          set -euo pipefail
+          base="$(sed -n 's/^ *MARKETING_VERSION: *"\{0,1\}\([0-9]*\.[0-9]*\).*/\1/p' project.yml | head -1)"
+          [ -n "$base" ] || { echo "MARKETING_VERSION non trovata in project.yml"; exit 1; }
+          build="${GITHUB_RUN_NUMBER}"
+          echo "versione=${base}.${build}" >> "$GITHUB_OUTPUT"
+          echo "build=${build}" >> "$GITHUB_OUTPUT"
+          echo "ESTIA ${base}.${build} (${build})"
+
       - name: Build per iPhone, senza firma
         working-directory: apps/ios
+        env:
+          VERSIONE: ${{ steps.versione.outputs.versione }}
+          BUILD: ${{ steps.versione.outputs.build }}
         run: |
           set -euo pipefail
           xcodebuild -project Estia.xcodeproj -scheme Estia -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION="$VERSIONE" CURRENT_PROJECT_VERSION="$BUILD" \
             build > build.log 2>&1 \
             || { grep -E "error:" build.log | sort -u | head -80; tail -20 build.log; exit 65; }
           # Un .ipa è una cartella Payload con dentro l'app, compressa.
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/Estia.app Payload/
+          # La versione si scrive anche direttamente nell'Info.plist dell'app
+          # (non è firmata, quindi si può), e si ricontrolla: una sorgente che
+          # dice 0.1.97 sopra un'app che dice 0.1.0 fa impazzire AltStore.
+          plist=Payload/Estia.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSIONE" "$plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" "$plist"
+          [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" = "$VERSIONE" ]
+          [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")" = "$BUILD" ]
+          plutil -convert json -o "$GITHUB_WORKSPACE/Info.json" "$plist"
           zip -qry "$GITHUB_WORKSPACE/estia-iphone.ipa" Payload
           ls -l "$GITHUB_WORKSPACE/estia-iphone.ipa"
+
+      - name: Sorgente AltStore
+        run: |
+          node apps/ios/scripts/sorgente-altstore.mjs \
+            --info Info.json --ipa estia-iphone.ipa \
+            --url "https://github.com/${GITHUB_REPOSITORY}/releases/download/iphone/estia-iphone.ipa" \
+            --commit "$GITHUB_SHA" --out altstore.json
+          cat altstore.json
 
       - uses: actions/upload-artifact@v4
         with:
           name: estia-iphone-ipa
-          path: estia-iphone.ipa
+          path: |
+            estia-iphone.ipa
+            altstore.json
           retention-days: 14
 
       - name: Nella release «iphone»
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSIONE: ${{ steps.versione.outputs.versione }}
+          BUILD: ${{ steps.versione.outputs.build }}
         run: |
           set -euo pipefail
           data="$(date -u +%Y-%m-%d)"
           link="https://github.com/${GITHUB_REPOSITORY}/releases/download/iphone/estia-iphone.ipa"
           note="$(printf '%s\n' \
-            "L'app ESTIA per iPhone, costruita il ${data} da ${GITHUB_SHA::7}, **senza firma**. Il link resta sempre lo stesso: ${link}" \
+            "L'app ESTIA per iPhone, versione **${VERSIONE}** (build ${BUILD}), costruita il ${data} da ${GITHUB_SHA::7}, **senza firma**. Il link resta sempre lo stesso: ${link}" \
             "" \
-            "Non si installa toccando il file: Apple non lo permette senza un account sviluppatore a pagamento. Serve un computer (Mac o Windows) con **Sideloadly** (o AltStore): collega l'iPhone, trascina il file, inserisci il tuo Apple ID. Sideloadly lo firma a nome tuo e lo installa." \
+            "Il modo più comodo è **AltStore o SideStore**: aggiungi la sorgente https://estia.paluello.me/altstore.json e gli aggiornamenti arrivano da soli. Istruzioni: https://estia.paluello.me" \
+            "" \
+            "Non si installa toccando il file: Apple non lo permette senza un account sviluppatore a pagamento. In alternativa serve un computer (Mac o Windows) con **Sideloadly**: collega l'iPhone, trascina il file, inserisci il tuo Apple ID. Sideloadly lo firma a nome tuo e lo installa." \
             "" \
             "Con un Apple ID gratuito l'app smette di aprirsi dopo 7 giorni e va reinstallata allo stesso modo. Sull'iPhone serve la Modalità sviluppatore (Impostazioni → Privacy e sicurezza)." \
             "" \
@@ -137,3 +183,5 @@ jobs:
           git push -f origin refs/tags/iphone
           gh release edit iphone --notes "$note" --latest=false
           gh release upload iphone estia-iphone.ipa --clobber
+          # La sorgente dopo il .ipa: chi la legge trova già il file che descrive.
+          gh release upload iphone altstore.json --clobber
