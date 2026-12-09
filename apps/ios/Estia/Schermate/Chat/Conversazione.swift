@@ -375,10 +375,15 @@ struct SchermataConversazione: View {
     @Environment(\.scenePhase) private var faseDellaScena
     let conversazione: Conversazione
     let io: Io?
+    /// Il primo messaggio, scritto nella bozza prima che la conversazione
+    /// esistesse: parte appena è aperta, o resta nel campo se non si può.
+    let primo: String?
     /// Chi c'è è cambiato: l'elenco si ricarica.
     let cambiata: () async -> Void
     /// Questa persona è uscita dal gruppo.
     let uscita: () -> Void
+    /// Il primo messaggio è partito, o è tornato nel campo.
+    let primoMandato: () -> Void
 
     @StateObject private var modello: StatoConversazione
     @State private var testo = ""
@@ -398,13 +403,17 @@ struct SchermataConversazione: View {
     init(
         conversazione: Conversazione,
         io: Io?,
+        primo: String? = nil,
         cambiata: @escaping () async -> Void,
-        uscita: @escaping () -> Void
+        uscita: @escaping () -> Void,
+        primoMandato: @escaping () -> Void = {}
     ) {
         self.conversazione = conversazione
         self.io = io
+        self.primo = primo
         self.cambiata = cambiata
         self.uscita = uscita
+        self.primoMandato = primoMandato
         _modello = StateObject(wrappedValue: StatoConversazione(
             id: conversazione.id,
             lettaFinoA: conversazione.lettaFinoA
@@ -485,10 +494,19 @@ struct SchermataConversazione: View {
         if conversazione.gruppo {
             return Frasi.t("app_chat.membri", ["n": "\(conversazione.membri.count)"])
         }
-        return conversazione.membri.first { $0.id != io?.id }.map { "@\($0.username)" }
+        guard let altro = conversazione.membri.first(where: { $0.id != io?.id }) else { return nil }
+        // Chi abita altrove porta anche il nome della sua Casa.
+        if altro.casa != io?.casa { return "@\(altro.username) · \(elenco.nomeCasa(altro.casa))" }
+        return "@\(altro.username)"
     }
 
     private var puoAprireInfo: Bool { conversazione.gruppo && modello.apertura != .tolto }
+
+    /// Nelle conversazioni a due il titolo porta al profilo dell'altra persona.
+    private var profiloDellAltro: RiferimentoPersona? {
+        guard let altro = altroMembro(conversazione, io: io) else { return nil }
+        return RiferimentoPersona(username: altro.username, instanceKey: altro.casa == io?.casa ? nil : altro.casa)
+    }
 
     var body: some View {
         ScrollViewReader { lettore in
@@ -592,8 +610,20 @@ struct SchermataConversazione: View {
                 Button { info = true } label: { titolo }
                     .buttonStyle(.plain)
                     .accessibilityHint(Frasi.t("gruppi.membri.voce"))
+            } else if let profiloDellAltro {
+                NavigationLink(value: profiloDellAltro) { titolo }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(Frasi.t("messaggi.vedi_profilo"))
             } else {
                 titolo
+            }
+        }
+        if let profiloDellAltro, let altro = altroMembro(conversazione, io: io) {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink(value: profiloDellAltro) {
+                    Avatar(nome: nome, chiave: chiaveColore(username: altro.username, casa: altro.casa, io: io), lato: 32)
+                }
+                .accessibilityLabel(Frasi.t("messaggi.vedi_profilo"))
             }
         }
         if puoAprireInfo {
@@ -664,6 +694,18 @@ struct SchermataConversazione: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
                 .onAppear { caricaPrima(lettore) }
+        } else if modello.apertura == .pronta, !modello.messaggi.isEmpty {
+            // In cima alla conversazione: chi può leggere questi messaggi.
+            Text(Frasi.t("app_chat.cifrata"))
+                .font(Tema.corpo(.footnote))
+                .foregroundStyle(Tema.testoTenue)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .modifier(Vetro(forma: RoundedRectangle(cornerRadius: 14, style: .continuous)))
+                .padding(.horizontal, 24)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity)
         } else if modello.apertura == .pronta, modello.messaggi.isEmpty, modello.inUscita.isEmpty {
             Text(Frasi.t("messaggi.nessun_messaggio"))
                 .font(Tema.corpo(.callout))
@@ -690,6 +732,7 @@ struct SchermataConversazione: View {
                 voce: voce,
                 gruppo: conversazione.gruppo,
                 mittente: m.mio ? Frasi.t("messaggi.tu") : nomeDelMittente(m.mittente, in: conversazione),
+                chiaveColore: m.mittente.map { chiaveColore(membro: $0, io: io) },
                 evento: m.evento.map { testoEvento($0, di: m, in: conversazione) },
                 puoRispondere: !spento,
                 puoRitirare: m.mio && modello.apertura == .pronta && !conversazione.congelata,
@@ -845,6 +888,15 @@ struct SchermataConversazione: View {
 
     private func avvio(_ lettore: ScrollViewProxy) async {
         await modello.avvia(casa: casa, nonLetti: conversazione.nonLetti)
+        if let primo, !primo.isEmpty {
+            if modello.apertura == .pronta, !spento {
+                modello.invia(primo, risponde: nil, mittente: ioMembro)
+                inviati += 1
+            } else {
+                testo = primo
+            }
+            primoMandato()
+        }
         // Aperta: ai non letti se ce ne sono, altrimenti in fondo.
         try? await Task.sleep(for: .milliseconds(60))
         if modello.nonLettiDa != nil {

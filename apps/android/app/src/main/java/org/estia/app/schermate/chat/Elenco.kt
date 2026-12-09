@@ -28,10 +28,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,6 +68,8 @@ import androidx.compose.ui.unit.dp
 import org.estia.app.Frasi
 import org.estia.app.schermate.AttesaDelSi
 import org.estia.app.schermate.Avviso
+import org.estia.app.PersonaDiCasa
+import org.estia.app.schermate.sociale.Volto
 import org.estia.nucleo.Conversazione
 import org.estia.nucleo.Io
 import org.estia.nucleo.StatoMessaggio
@@ -79,18 +79,18 @@ import org.estia.nucleo.StatoMessaggio
 internal fun ElencoConversazioni(
     conversazioni: List<Conversazione>,
     io: Io?,
+    nomiCase: Map<String, String>,
+    vicini: List<PersonaDiCasa>,
     stato: StatoElenco,
     aggiorno: Boolean,
     onAggiorna: () -> Unit,
     onRicontrolla: suspend () -> Unit,
     onApri: (Conversazione) -> Unit,
     onNuova: () -> Unit,
-    onNuovoGruppo: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var cerco by rememberSaveable { mutableStateOf(false) }
     var cerca by rememberSaveable { mutableStateOf("") }
-    var menu by remember { mutableStateOf(false) }
     val barra = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val orologio = ricordaOrologio()
     val fuocoRicerca = remember { FocusRequester() }
@@ -162,32 +162,17 @@ internal fun ElencoConversazioni(
             }
         },
         floatingActionButton = {
+            // Il pulsante fisso in basso a destra: il gesto più frequente di
+            // una chat sta sempre sotto il pollice. Apre «Nuovo messaggio»,
+            // dove c'è anche «Nuovo gruppo».
             if (io?.approvato == true && !cerco) {
-                Box {
-                    FloatingActionButton(
-                        onClick = { menu = true },
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ) {
-                        Icon(Icons.Filled.Edit, contentDescription = Frasi.t("app_messaggi.nuova_o_gruppo"))
-                    }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(Frasi.t("app_messaggi.nuova")) },
-                            onClick = {
-                                menu = false
-                                onNuova()
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(Frasi.t("gruppi.nuovo.voce")) },
-                            onClick = {
-                                menu = false
-                                onNuovoGruppo()
-                            },
-                        )
-                    }
-                }
+                ExtendedFloatingActionButton(
+                    onClick = onNuova,
+                    icon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                    text = { Text(Frasi.t("app_nuovo.scrivi")) },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                )
             }
         },
     ) { margini ->
@@ -218,7 +203,15 @@ internal fun ElencoConversazioni(
                 mostrate.isEmpty() -> Avviso(Frasi.t("app_chat.nessuna"), "")
                 else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
                     items(mostrate, key = { it.id }) { c ->
-                        RigaConversazione(c, io, orologio) { onApri(c) }
+                        val altro = altroMembro(c, io)
+                        RigaConversazione(
+                            c,
+                            io,
+                            orologio,
+                            // La foto arriva per chi abita la tua Casa; di chi abita altrove non ancora.
+                            foto = altro?.takeIf { it.casa == io?.casa }?.let { a -> vicini.firstOrNull { it.username == a.username }?.avatarId },
+                            casaAltrove = altro?.takeIf { it.casa != io?.casa }?.let { nomeCasa(nomiCase, it.casa) },
+                        ) { onApri(c) }
                         HorizontalDivider(
                             Modifier.padding(start = 80.dp),
                             color = MaterialTheme.colorScheme.outlineVariant,
@@ -231,7 +224,14 @@ internal fun ElencoConversazioni(
 }
 
 @Composable
-private fun RigaConversazione(c: Conversazione, io: Io?, orologio: Orologio, onClick: () -> Unit) {
+private fun RigaConversazione(
+    c: Conversazione,
+    io: Io?,
+    orologio: Orologio,
+    foto: String?,
+    casaAltrove: String?,
+    onClick: () -> Unit,
+) {
     val nome = nomeConversazione(c, io)
     val ultimo = c.ultimo
     val nonLetti = c.nonLetti.toInt()
@@ -277,7 +277,14 @@ private fun RigaConversazione(c: Conversazione, io: Io?, orologio: Orologio, onC
             .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(nome, c.id, 52.dp)
+        val altro = altroMembro(c, io)
+        Volto(
+            nome,
+            altro?.username ?: c.id,
+            52.dp,
+            foto = foto,
+            chiave = altro?.let { chiaveColore(it.username, it.casa, io) } ?: c.id,
+        )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -287,8 +294,13 @@ private fun RigaConversazione(c: Conversazione, io: Io?, orologio: Orologio, onC
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f, fill = false),
                 )
+                if (casaAltrove != null) {
+                    Spacer(Modifier.width(6.dp))
+                    TargaCasa(casaAltrove)
+                }
+                Spacer(Modifier.weight(1f))
                 if (ultimo != null && ultimo.mio && ultimo.evento == null) {
                     Spacer(Modifier.width(6.dp))
                     SegnoConsegna(consegnaDi(ultimo, c.lettaFinoA), tenue)

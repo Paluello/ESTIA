@@ -1698,5 +1698,22 @@
   "persone.liberato": "The name {nome} is free again.",
   "persone.errore_libera": "I could not release the name.",
   "persone.nomi_fermi.spiegazione": "The name of a deleted account stays on hold for 30 days, so connected Casas have time to learn that the person is gone. If it was a test account you can release it now.",
-  "messaggi.account_eliminato": "{nome} (account deleted)"
+  "messaggi.account_eliminato": "{nome} (account deleted)",
+  "app_nuovo.scrivi": "Write",
+  "app_nuovo.titolo": "New message",
+  "app_nuovo.cerca": "Search your Home and the network",
+  "app_nuovo.gruppo": "New group",
+  "app_nuovo.recenti": "Recent",
+  "app_nuovo.casa": "In your Home",
+  "app_nuovo.seguiti": "People you follow in other Homes",
+  "app_nuovo.trovati": "On the network",
+  "app_nuovo.cercando": "Searching…",
+  "app_nuovo.a_mano": "Write to “{chi}”",
+  "app_nuovo.a_mano.nota": "Their username, or username@key for someone in another Home",
+  "app_nuovo.altra_casa": "another Home",
+  "app_nuovo.vuoto": "People in your Home and people you follow show up here. Search a name to find someone on the network.",
+  "app_nuovo.bozza": "Write your first message to {nome}. The chat starts when you send it.",
+  "app_nuovo.creo": "Opening the chat…",
+  "app_chat.di_casa": "from {casa}",
+  "app_chat.cifrata": "Messages are end-to-end encrypted: only the devices of the people in this chat can read them, not the Homes that keep them."
 }

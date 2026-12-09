@@ -89,6 +89,8 @@ struct Nuvoletta: View {
     let gruppo: Bool
     /// Chi l'ha scritto, già detto come va mostrato.
     let mittente: String
+    /// La chiave del colore di chi scrive, la stessa dell'elenco.
+    var chiaveColore: String? = nil
     /// Che cosa racconta, se è un evento del gruppo.
     let evento: String?
     let puoRispondere: Bool
@@ -145,7 +147,7 @@ struct Nuvoletta: View {
             if mio { Spacer(minLength: 52) }
             if gruppo && !mio {
                 if voce.ultimo {
-                    Avatar(nome: mittente, chiave: m.mittente ?? mittente, lato: Self.lato)
+                    Avatar(nome: mittente, chiave: chiaveColore ?? m.mittente ?? mittente, lato: Self.lato)
                 } else {
                     Color.clear.frame(width: Self.lato, height: 1)
                 }
@@ -201,7 +203,7 @@ struct Nuvoletta: View {
             if gruppo, !mio, voce.primo {
                 Text(mittente)
                     .font(Tema.corpo(.caption, peso: .semibold))
-                    .foregroundStyle(Iniziale.colori[Iniziale.indice(m.mittente ?? mittente)].1)
+                    .foregroundStyle(Iniziale.colori[Iniziale.indice(chiaveColore ?? m.mittente ?? mittente)].1)
                     .lineLimit(1)
             }
             if let citazione = voce.citazione {
