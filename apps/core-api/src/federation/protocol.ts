@@ -171,6 +171,7 @@ export interface ProfiloRequest {
 export interface CercaRequest {
   tipo: "cerca";
   nome: string;
+  /** Vuoto: «chi c'è», per i suggeriti. */
   termine: string;
 }
 
@@ -1788,7 +1789,14 @@ export function parseRequest(value: unknown): { request?: ProtocolRequest; error
   }
 
   if (value.tipo === "cerca") {
-    const termine = readShortText(value.termine, MAX_NAME_LENGTH);
+    // Un termine vuoto è lecito, ed è come una Casa collegata chiede dei
+    // suggeriti: le prime persone che hanno scelto di comparire in EstiaNet,
+    // con lo stesso tetto di una ricerca. Non apre niente di nuovo: a una Casa
+    // collegata le stesse persone le dà già una ricerca per lettera.
+    const termine =
+      typeof value.termine === "string" && value.termine.trim().length === 0
+        ? ""
+        : readShortText(value.termine, MAX_NAME_LENGTH);
 
     return termine === undefined
       ? { error: errorResponse("malformata", "Manca il testo da cercare.") }

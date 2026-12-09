@@ -122,8 +122,14 @@ const TIMEOUT_DOMANDA_MS = 8_000;
 /** Le fotografie sono grandi e passano spesso per un relay: hanno il loro. */
 const TIMEOUT_IMMAGINE_MS = 20_000;
 
-/** La ricerca aveva già il suo, ed era il solo posto ad averlo. */
-const TIMEOUT_RICERCA_MS = 2_000;
+/**
+ * La ricerca ha il suo, più corto della domanda qualsiasi perché una persona
+ * sta guardando lo schermo. Era 2 secondi, ed era troppo poco: ogni domanda
+ * apre una connessione nuova, e fra un NAS e una VPS il primo contatto passa
+ * spesso per un relay e ne prende di più. La risposta arrivava e veniva
+ * buttata, e la ricerca sembrava non trovare nessuno (2026-11-30).
+ */
+const TIMEOUT_RICERCA_MS = 6_000;
 
 /** Il battito chiede una cosa sola e minuscola: se non torna subito, non c'è. */
 export const TIMEOUT_BATTITO_MS = 5_000;
@@ -1741,8 +1747,9 @@ export class FederationService implements AlpnService {
   public async searchConnected(
     term: string,
     timeoutMs = TIMEOUT_RICERCA_MS,
-  ): Promise<RemoteSearchHit[]> {
+  ): Promise<RicercaInRete> {
     const connected = this.#remotes.list().filter((remote) => remote.state === "collegata");
+    const senzaRisposta: string[] = [];
 
     const answers = await Promise.all(
       connected.map(async (remote) => {
@@ -1759,6 +1766,7 @@ export class FederationService implements AlpnService {
           );
 
           if (!isOk(response) || !Array.isArray(response.profili)) {
+            senzaRisposta.push(remote.declaredName);
             return [];
           }
 
@@ -1769,12 +1777,13 @@ export class FederationService implements AlpnService {
             utente: profilo.utente,
           }));
         } catch {
+          senzaRisposta.push(remote.declaredName);
           return [];
         }
       }),
     );
 
-    return answers.flat();
+    return { collegate: connected.length, hits: answers.flat(), senzaRisposta };
   }
 
   /**
@@ -2918,6 +2927,18 @@ export class FederationService implements AlpnService {
 
     return this.#remotes.remove(key);
   }
+}
+
+/**
+ * Una ricerca nella rete, con quanto serve per dire **perché** non ha trovato:
+ * nessuna Casa collegata, una Casa che non ha risposto, oppure risposte vuote.
+ */
+export interface RicercaInRete {
+  hits: RemoteSearchHit[];
+  /** Quante Case collegate sono state interrogate. */
+  collegate: number;
+  /** I nomi dichiarati di quelle che non hanno risposto in tempo, o hanno rifiutato. */
+  senzaRisposta: string[];
 }
 
 export interface RemoteSearchHit {

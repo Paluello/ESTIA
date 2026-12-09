@@ -2133,7 +2133,29 @@ export interface ProfileSearchResult {
    * copy that outlives the person it names.
    */
   remoti: RemoteProfileHit[];
+  /**
+   * Solo nell'ambito `rete`: com'è andata la domanda alle Case collegate, per
+   * poter dire perché non ha trovato nessuno invece di mostrare il vuoto.
+   */
+  rete?: EsitoRicercaInRete;
 }
+
+export interface EsitoRicercaInRete {
+  /** Quante Case collegate sono state interrogate (0: nessun collegamento). */
+  collegate: number;
+  /** I nomi dichiarati delle Case che non hanno risposto in tempo. */
+  senzaRisposta: string[];
+}
+
+export const esitoRicercaInReteSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["collegate", "senzaRisposta"],
+  properties: {
+    collegate: { type: "integer", minimum: 0 },
+    senzaRisposta: { type: "array", items: { type: "string" } },
+  },
+} as const;
 
 export const profileSearchResultSchema = {
   type: "object",
@@ -2142,6 +2164,7 @@ export const profileSearchResultSchema = {
   properties: {
     locali: { type: "array", items: profileViewSchema },
     remoti: { type: "array", items: remoteProfileHitSchema },
+    rete: esitoRicercaInReteSchema,
   },
 } as const;
 
