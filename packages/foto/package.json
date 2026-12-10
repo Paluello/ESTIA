@@ -1,0 +1,21 @@
+{
+  "name": "@estia/foto",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "estia-foto.node"
+  ],
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "types": "./index.d.ts",
+  "scripts": {
+    "build:nativo": "node costruisci.mjs"
+  }
+}

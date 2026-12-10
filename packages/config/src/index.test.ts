@@ -33,6 +33,7 @@ describe("loadConfig", () => {
       logLevel: "info",
       media: {
         maxBytes: 5 * 1024 * 1024,
+        engine: "auto",
         maxPixels: 12_000_000,
         quotaBytesPerUser: 256 * 1024 * 1024,
       },
@@ -97,7 +98,18 @@ describe("loadConfig", () => {
         ESTIA_MEDIA_MAX_PIXELS: "4000000",
         ESTIA_MEDIA_QUOTA_BYTES: "10485760",
       }).media,
-    ).toEqual({ maxBytes: 1_048_576, maxPixels: 4_000_000, quotaBytesPerUser: 10_485_760 });
+    ).toEqual({
+      engine: "auto",
+      maxBytes: 1_048_576,
+      maxPixels: 4_000_000,
+      quotaBytesPerUser: 10_485_760,
+    });
+  });
+
+  it("chooses who makes the thumbnails, and refuses an engine it does not know", () => {
+    expect(loadConfig({ ESTIA_MEDIA_ENGINE: "wasm" }).media.engine).toBe("wasm");
+    expect(loadConfig({ ESTIA_MEDIA_ENGINE: "rust" }).media.engine).toBe("rust");
+    expect(() => loadConfig({ ESTIA_MEDIA_ENGINE: "sharp" })).toThrow(/ESTIA_MEDIA_ENGINE/);
   });
 
   it("refuses media limits that are not positive integers", () => {
