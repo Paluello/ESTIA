@@ -21,6 +21,7 @@ services:
       ESTIA_MEDIA_MAX_BYTES: "${ESTIA_MEDIA_MAX_BYTES:-5242880}"
       ESTIA_MEDIA_MAX_PIXELS: "${ESTIA_MEDIA_MAX_PIXELS:-12000000}"
       ESTIA_MEDIA_QUOTA_BYTES: "${ESTIA_MEDIA_QUOTA_BYTES:-268435456}"
+      ESTIA_MEDIA_ENGINE: "${ESTIA_MEDIA_ENGINE:-auto}"
       # Backup automatici. Vuote: nessun backup, e l'istanza lo dice nei log.
       # Qui va SOLO la chiave pubblica: e' cio' che impedisce all'istanza di
       # rileggere i propri archivi (ADR 0013).

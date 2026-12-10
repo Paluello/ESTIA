@@ -26,4 +26,16 @@ jobs:
 
       - run: corepack pnpm install --frozen-lockfile
 
+      # Il modulo Rust delle miniature (ADR 0057): costruito qui, le prove
+      # delle miniature girano su tutti e due i motori, e se manca è un errore.
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/foto
+
+      - run: corepack pnpm --filter @estia/foto build:nativo
+
       - run: corepack pnpm verify
+        env:
+          ESTIA_FOTO_RICHIESTO: "1"

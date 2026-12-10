@@ -7,6 +7,8 @@ import {
   stripMetadata,
   thumbnailSize,
 } from "./image.js";
+import { decodeWebp, type RgbaImage } from "./codecs.js";
+import { resolveThumbnailEngine, type ThumbnailEngine } from "./motore.js";
 import {
   encodeJpegForTests,
   encodePngForTests,
@@ -135,6 +137,22 @@ describe("stripping what is not needed to draw the image", () => {
   });
 });
 
+const WASM = resolveThumbnailEngine("wasm");
+const AUTO = resolveThumbnailEngine("auto");
+/**
+ * Where the Rust module is built, every thumbnail test runs on both engines.
+ * CI builds it and sets ESTIA_FOTO_RICHIESTO, so there a missing module is a
+ * failure, not a silent skip (ADR 0057).
+ */
+const RUST = AUTO.kind === "rust" ? AUTO : undefined;
+const ENGINES: ThumbnailEngine[] = RUST === undefined ? [WASM] : [WASM, RUST];
+
+describe("the Rust module is there when it must be", () => {
+  it.runIf(process.env.ESTIA_FOTO_RICHIESTO === "1")("loads", () => {
+    expect(AUTO).toMatchObject({ kind: "rust" });
+  });
+});
+
 describe("thumbnails", () => {
   it("fits the long side and keeps the proportions", () => {
     expect(thumbnailSize({ height: 1200, width: 1600 }, 640)).toEqual({ height: 480, width: 640 });
@@ -145,13 +163,13 @@ describe("thumbnails", () => {
     expect(thumbnailSize({ height: 100, width: 120 }, 640)).toEqual({ height: 100, width: 120 });
   });
 
-  it("is a WebP whatever went in", async () => {
+  it.each(ENGINES)("is a WebP whatever went in ($kind)", async (engine) => {
     for (const [format, bytes] of [
       ["jpeg", await encodeJpegForTests(samplePixels(800, 600))],
       ["png", await encodePngForTests(samplePixels(800, 600))],
       ["webp", await encodeWebpForTests(samplePixels(800, 600))],
     ] as const) {
-      const thumbnail = await makeThumbnail(bytes, format, 320);
+      const thumbnail = await makeThumbnail(bytes, format, 320, { engine });
 
       expect({ format, sniffed: sniffFormat(thumbnail.bytes) }).toEqual({
         format,
@@ -163,11 +181,17 @@ describe("thumbnails", () => {
     }
   });
 
-  it("refuses bytes that pass the signature but do not decode", async () => {
-    const broken = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 0x41)]);
+  it.each(ENGINES)(
+    "refuses bytes that pass the signature but do not decode ($kind)",
+    async (engine) => {
+      const broken = Buffer.concat([
+        Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+        Buffer.alloc(200, 0x41),
+      ]);
 
-    await expect(makeThumbnail(broken, "jpeg", 320)).rejects.toThrow();
-  });
+      await expect(makeThumbnail(broken, "jpeg", 320, { engine })).rejects.toThrow();
+    },
+  );
 
   /**
    * The decoder reads `ff 00` as padding and keeps scanning, so a frame hidden
@@ -195,3 +219,109 @@ describe("thumbnails", () => {
     expect(readDimensions(bomb, "jpeg")).toBeUndefined();
   });
 });
+
+/** A sample with real transparency, so that premultiplying has something to do. */
+function translucentPixels(width: number, height: number): RgbaImage {
+  const image = samplePixels(width, height);
+
+  for (let index = 3; index < image.data.length; index += 4) {
+    image.data[index] = (index >> 4) & 0xff;
+  }
+
+  return image;
+}
+
+/** Mean absolute difference per channel, over two images of the same size. */
+function meanDifference(a: RgbaImage, b: RgbaImage): number {
+  let total = 0;
+
+  for (let index = 0; index < a.data.length; index++) {
+    total += Math.abs((a.data[index] ?? 0) - (b.data[index] ?? 0));
+  }
+
+  return total / a.data.length;
+}
+
+function toBuffer(bytes: Uint8Array): ArrayBuffer {
+  return bytes.slice().buffer;
+}
+
+describe.runIf(RUST !== undefined)(
+  "the Rust module against the WebAssembly codecs (ADR 0057)",
+  () => {
+    const rust = RUST as ThumbnailEngine;
+
+    /**
+     * Not byte for byte: two WebP encoders never give the same bytes. What must
+     * hold is the same size and an image a person cannot tell apart.
+     */
+    it("makes the same thumbnail, within what a person could see", async () => {
+      for (const [format, bytes] of [
+        ["jpeg", await encodeJpegForTests(samplePixels(1600, 1200))],
+        ["png", await encodePngForTests(translucentPixels(900, 700))],
+        ["webp", await encodeWebpForTests(samplePixels(1000, 1000))],
+      ] as const) {
+        const fromWasm = await makeThumbnail(bytes, format, 640, { engine: WASM });
+        const fromRust = await makeThumbnail(bytes, format, 640, { engine: rust });
+
+        expect({ format, height: fromRust.height, width: fromRust.width }).toEqual({
+          format,
+          height: fromWasm.height,
+          width: fromWasm.width,
+        });
+
+        const difference = meanDifference(
+          await decodeWebp(toBuffer(fromWasm.bytes)),
+          await decodeWebp(toBuffer(fromRust.bytes)),
+        );
+
+        expect({ format, close: difference < 4 }).toEqual({ format, close: true });
+        // Within a third of each other: the same quality, not a bigger file.
+        expect(fromRust.bytes.byteLength).toBeLessThan(fromWasm.bytes.byteLength * 1.34);
+      }
+    });
+
+    it("never enlarges a small image", async () => {
+      const small = await encodeJpegForTests(samplePixels(120, 100));
+
+      expect(await makeThumbnail(small, "jpeg", 640, { engine: rust })).toMatchObject({
+        height: 100,
+        width: 120,
+      });
+    });
+
+    /**
+     * The pixel limit is checked in TypeScript on the declared dimensions first;
+     * the module checks it again on the ones the decoder finds, before it
+     * allocates, so a bomb that slipped past the header walk still stops.
+     */
+    it("refuses an image over the pixel limit on its real dimensions", async () => {
+      for (const [format, bytes] of [
+        ["jpeg", await encodeJpegForTests(samplePixels(200, 100))],
+        ["png", await encodePngForTests(samplePixels(200, 100))],
+        ["webp", await encodeWebpForTests(samplePixels(200, 100))],
+      ] as const) {
+        await expect(
+          makeThumbnail(bytes, format, 640, { engine: rust, maxPixels: 19_999 }),
+        ).rejects.toThrow(/troppo-grande/);
+        await expect(
+          makeThumbnail(bytes, format, 640, { engine: rust, maxPixels: 20_000 }),
+        ).resolves.toMatchObject({ height: 100, width: 200 });
+      }
+    });
+
+    it("does not stop the instance while it works", async () => {
+      const photo = await encodeJpegForTests(samplePixels(1600, 1200));
+      let ticks = 0;
+      const timer = setInterval(() => (ticks += 1), 1);
+
+      await Promise.all(
+        Array.from({ length: 4 }, () => makeThumbnail(photo, "jpeg", 640, { engine: rust })),
+      );
+      clearInterval(timer);
+
+      // With WebAssembly on the main thread this is zero: no timer can fire.
+      expect(ticks).toBeGreaterThan(0);
+    });
+  },
+);

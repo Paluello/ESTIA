@@ -369,6 +369,20 @@ export async function buildApp(
     storage: new FilesystemMediaStorage(path.join(config.dataDir, "media")),
   });
 
+  // Said once at startup, so that an administrator who reads the log knows
+  // whether a photo can still freeze the instance (ADR 0057).
+  if (mediaService.thumbnailEngine.kind === "rust") {
+    app.log.info(
+      { engine: "rust" },
+      "Thumbnails are made by the Rust module, off the main thread.",
+    );
+  } else if (mediaService.thumbnailEngine.reason === "missing") {
+    app.log.warn(
+      { detail: mediaService.thumbnailEngine.detail, engine: "wasm" },
+      "The Rust thumbnail module is missing: thumbnails use WebAssembly on the main thread.",
+    );
+  }
+
   // Una sola istanza del repository dei post: la serve il feed di casa, e la
   // servono le bacheche che escono verso le altre istanze (ADR 0023).
   const postRepository = new SqlitePostRepository(database);

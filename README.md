@@ -234,6 +234,7 @@ errore esplicito se uno è invalido.
 | `ESTIA_MEDIA_MAX_BYTES`    | `5242880`   | 5 MiB; dimensione massima di un'immagine caricata                 |
 | `ESTIA_MEDIA_MAX_PIXELS`   | `12000000`  | 12 Mpixel; limite separato, contro le bombe di decompressione     |
 | `ESTIA_MEDIA_QUOTA_BYTES`  | `268435456` | 256 MiB per membro, originali e miniature insieme                 |
+| `ESTIA_MEDIA_ENGINE`       | `auto`      | `auto`, `rust` o `wasm`: chi fa le miniature (ADR 0057)           |
 | `ESTIA_AT_REST_ENCRYPTION` | vuota       | `passphrase`, `automatic` o `none`: cosa dichiari sul volume      |
 | `ESTIA_NETWORK_PROBE`      | `off`       | `local` o `internet`: accende la prova di rete di ADR 0018        |
 | `ESTIA_UDP_PORT`           | vuota       | 1024-65535: porta UDP fissa, per aprirla nel router (ADR 0045 §6) |
