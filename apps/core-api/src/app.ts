@@ -88,7 +88,12 @@ import { SqliteStretteRepository, StretteService } from "./profile/strette.js";
 import { SqliteProfileRepository } from "./profile/repository.js";
 import { registerProfileRoutes } from "./profile/routes.js";
 import { ProfileService } from "./profile/service.js";
-import { effectiveProbe, readStoredProbe, writeStoredProbe } from "./network/settings.js";
+import {
+  effectiveProbe,
+  readStoredProbe,
+  writeStoredProbe,
+  type ProbeMode,
+} from "./network/settings.js";
 import { inspectDataDurability } from "./instance/persistence.js";
 import { detectInstallation } from "./update/installazione.js";
 import {
@@ -830,7 +835,16 @@ export async function buildApp(
     },
     { maxBytes: config.media.maxBytes },
   );
-  registerInstanceRoutes(app, instanceService);
+  const cambiaRete = async (mode: ProbeMode): Promise<void> => {
+    if (config.network.probe !== "off") {
+      throw new DomainError("network_probe_from_environment", 409);
+    }
+
+    await networkProbe.apply(mode);
+    writeStoredProbe(settingsRepository, mode, new Date().toISOString());
+  };
+
+  registerInstanceRoutes(app, instanceService, () => cambiaRete("internet"));
   registerIdentityRoutes(app, identityService);
   registerDispositiviRoutes(app, {
     accesso: accessoDispositivi,
@@ -858,12 +872,7 @@ export async function buildApp(
       probe: async (ticket) => networkProbe.probe(ticket),
       report: () => networkProbe.report(),
       update: async (mode) => {
-        if (config.network.probe !== "off") {
-          throw new DomainError("network_probe_from_environment", 409);
-        }
-
-        await networkProbe.apply(mode);
-        writeStoredProbe(settingsRepository, mode, new Date().toISOString());
+        await cambiaRete(mode);
 
         return networkProbe.report();
       },
@@ -915,6 +924,7 @@ export async function buildApp(
     battito.stop();
     svegliatore.chiudi();
     relayWatch.stop();
+    federation.close();
     backupSchedule.stop();
     await networkProbe.close();
     database.close();

@@ -2,6 +2,7 @@
 // collegamento con cui le parla. Tutto il resto lo chiedono le schermate.
 
 import Foundation
+import Network
 import UIKit
 
 struct Utente: Decodable, Equatable {
@@ -51,6 +52,34 @@ final class Casa: ObservableObject {
     /// dalla fotocamera di sistema), che la schermata d'ingresso usa subito.
     @Published var collegamentoArrivato: String?
 
+    /// Cresce a ogni cambio: chi stava aspettando per riprovare riprova subito.
+    private(set) var cambiDiRete = 0
+    private let guardaLaRete = NWPathMonitor()
+
+    /// Il telefono è passato da una rete a un'altra, o l'app è tornata in primo
+    /// piano: il collegamento di prima può essere morto, e si rimette in piedi
+    /// adesso invece che alla prima domanda.
+    func reteCambiata() async {
+        cambiDiRete += 1
+        await collegamento?.reteCambiata()
+    }
+
+    /// Com'è adesso il collegamento con la Casa, per la Diagnostica.
+    var statoCollegamento: StatoCollegamento? { collegamento?.statoCollegamento() }
+
+    /// La chiave di questo telefono e quella della Casa, per la Diagnostica.
+    var chiavi: (telefono: String?, casa: String?) {
+        (collegamento?.chiavePubblica(), collegamento?.casa())
+    }
+
+    private func tieniDOcchioLaRete() {
+        guardaLaRete.pathUpdateHandler = { [weak self] strada in
+            guard strada.status == .satisfied else { return }
+            Task { @MainActor [weak self] in await self?.reteCambiata() }
+        }
+        guardaLaRete.start(queue: .global(qos: .utility))
+    }
+
     func avvia() async {
         guard collegamento == nil else { return }
         do {
@@ -58,6 +87,7 @@ final class Casa: ObservableObject {
             let collegamento = try await Collegamento.apri(deposito: cassaforte)
             self.cassaforte = cassaforte
             self.collegamento = collegamento
+            tieniDOcchioLaRete()
             if collegamento.casa() != nil {
                 fase = .dentro
                 await aggiornaUtente()

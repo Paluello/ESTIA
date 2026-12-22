@@ -5,7 +5,7 @@
 //
 // Gira prima di ogni build e di ogni avvio di sviluppo. Non basta da solo se
 // anche la cartella `target/` di cargo sta su quel disco: lì i `._` nascono
-// durante la build. Per questo `ios-simulatore.sh` e il README dicono di
+// durante la build. Per questo il README dice di
 // tenere la build sul disco interno.
 
 import { readdirSync, rmSync } from "node:fs";

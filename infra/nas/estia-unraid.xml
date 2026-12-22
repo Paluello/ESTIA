@@ -15,6 +15,8 @@
   <WebUI>http://[IP]:[PORT:3000]/</WebUI>
   <ExtraParams>--user 10001:10001 --init --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true --pids-limit 256 --restart unless-stopped</ExtraParams>
   <Config Name="Web port" Target="3000" Default="3000" Mode="tcp" Description="Web panel and local access" Type="Port" Display="always" Required="true">3000</Config>
+  <Config Name="Direct connection port" Target="3000" Default="3000" Mode="udp" Description="Lets apps and other homes reach this one directly instead of through a relay" Type="Port" Display="advanced" Required="false">3000</Config>
+  <Config Name="Direct connection port (inside)" Target="ESTIA_UDP_PORT" Default="3000" Type="Variable" Display="advanced-hide" Required="false">3000</Config>
   <Config Name="Data" Target="/data" Default="/mnt/user/appdata/estia" Mode="rw" Description="Database, photos and the home's private key. Do not delete. The folder must belong to user 10001: chown -R 10001:10001 /mnt/user/appdata/estia" Type="Path" Display="always" Required="true">/mnt/user/appdata/estia</Config>
   <Config Name="Language" Target="ESTIA_LINGUA" Default="en|it" Description="Language of the home: en or it. Each member can choose their own." Type="Variable" Display="always" Required="true">en</Config>
   <Config Name="Data directory" Target="ESTIA_DATA_DIR" Default="/data" Type="Variable" Display="advanced-hide" Required="true">/data</Config>

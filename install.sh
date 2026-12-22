@@ -136,8 +136,8 @@ without this password the command goes into your home folder." ;;
 	*:docker.installo) printf '%s' "Installing Docker… (a few minutes; it is normal for it to sit still for a while)" ;;
 	it:docker.installato) printf '%s' "Docker e' installato." ;;
 	*:docker.installato) printf '%s' "Docker is installed." ;;
-	it:docker.fallito) printf '%s' "L'installazione di Docker non e' riuscita. Il messaggio qui sopra dice perche'; la strada a mano e' il passo 1 della guida: https://github.com/Paluello/ESTIA/blob/main/docs/INSTALLAZIONE.md" ;;
-	*:docker.fallito) printf '%s' "Installing Docker did not work. The message above says why; the manual way is step 1 of the guide: https://github.com/Paluello/ESTIA/blob/main/docs/en/INSTALL.md" ;;
+	it:docker.fallito) printf '%s' "L'installazione di Docker non e' riuscita. Il messaggio qui sopra dice perche'; la strada a mano e' il passo 1 della guida: https://github.com/Paluello/ESTIA/blob/main/docs/INSTALLAZIONE_DETTAGLI.md" ;;
+	*:docker.fallito) printf '%s' "Installing Docker did not work. The message above says why; the manual way is step 1 of the guide: https://github.com/Paluello/ESTIA/blob/main/docs/en/INSTALL_DETAILS.md" ;;
 	it:docker.rifiutato) printf '%s' "Va bene, non tocco niente. Quando Docker c'e', rilancia questo stesso comando." ;;
 	*:docker.rifiutato) printf '%s' "Fine, I am not touching anything. Once Docker is here, run this same command again." ;;
 	it:docker.con_sudo) printf '%s' "Il tuo utente non e' ancora nel gruppo docker (vale dal prossimo accesso): per questa volta uso sudo." ;;
@@ -662,6 +662,8 @@ avvia_estia() {
 	done
 
 	porte_messe=0
+	porta_tcp="$porta"
+	solo_qui=0
 	for riga in $CONSERVA_PORTE; do
 		IFS='|' read -r ip host interna <<FINE
 $riga
@@ -672,7 +674,14 @@ FINE
 		else
 			set -- "$@" --publish "${host}:${interna}"
 		fi
-		porte_messe=1
+		case "$interna" in
+		*/udp) ;;
+		*)
+			porte_messe=1
+			porta_tcp="$host"
+			case "$ip" in "" | 0.0.0.0 | ::) ;; *) solo_qui=1 ;; esac
+			;;
+		esac
 	done
 
 	for riga in $CONSERVA_MOUNT; do
@@ -692,6 +701,26 @@ FINE
 		set -- "$@" --publish "${porta}:3000"
 	fi
 
+	# La porta UDP del collegamento diretto (ADR 0045 §6): lo stesso numero del
+	# pannello, cosi' da ricordare ce n'e' una. Una gia' scelta non si tocca, e
+	# dove il pannello e' legato a un indirizzo solo non se ne apre una nuova.
+	udp_messa=0
+	udp_scelta="$(printf '%s\n' "$CONSERVA_ENV" | sed -n 's/^ESTIA_UDP_PORT=//p' | head -n 1)"
+	case "$CONSERVA_PORTE" in
+	*/udp*) ;;
+	*)
+		if [ "${SENZA_UDP:-0}" = "1" ]; then
+			:
+		elif [ -n "$udp_scelta" ]; then
+			set -- "$@" --publish "${udp_scelta}:${udp_scelta}/udp"
+			udp_messa=1
+		elif [ "$solo_qui" = "0" ] && [ "$porta_tcp" -ge 1024 ] 2>/dev/null; then
+			set -- "$@" --env "ESTIA_UDP_PORT=${porta_tcp}" --publish "${porta_tcp}:${porta_tcp}/udp"
+			udp_messa=1
+		fi
+		;;
+	esac
+
 	case "$CONSERVA_MEMORIA" in
 	"" | 0) ;;
 	*) set -- "$@" --memory "$CONSERVA_MEMORIA" ;;
@@ -702,12 +731,33 @@ FINE
 	*) set -- "$@" --cpus "$(awk "BEGIN { print $CONSERVA_CPU / 1000000000 }")" ;;
 	esac
 
-	docker "$@" "$IMAGE"
+	if [ "$udp_messa" = "0" ]; then
+		docker "$@" "$IMAGE"
+		return
+	fi
+
+	# Se la UDP e' occupata, la Casa parte lo stesso: senza, passa dal relay.
+	if errore_udp="$(docker "$@" "$IMAGE" 2>&1 >/dev/null)"; then
+		return
+	fi
+	case "$errore_udp" in
+	*udp*) ;;
+	*)
+		printf '%s\n' "$errore_udp" >&2
+		return 1
+		;;
+	esac
+	docker rm -f "$NAME" >/dev/null 2>&1 || true
+	SENZA_UDP=1
+	esito=0
+	avvia_estia "$dati" "$porta" "$lingua" || esito=$?
+	SENZA_UDP=0
+	return "$esito"
 }
 
 if docker container inspect "$NAME" >/dev/null 2>&1; then
 	MOUNTED="$(docker container inspect "$NAME" --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{if .Name}}{{.Name}}{{else}}{{.Source}}{{end}}{{end}}{{end}}')"
-	EXISTING_PORT="$(docker inspect -f '{{range $p, $conf := .NetworkSettings.Ports}}{{if $conf}}{{(index $conf 0).HostPort}}{{end}}{{end}}' "$NAME" 2>/dev/null || true)"
+	EXISTING_PORT="$(docker inspect -f '{{range $p, $conf := .NetworkSettings.Ports}}{{if and $conf (eq (index (split (print $p) "/") 1) "tcp")}}{{(index $conf 0).HostPort}}{{end}}{{end}}' "$NAME" 2>/dev/null || true)"
 
 	if [ -n "$EXISTING_PORT" ] && [ "${PORT}" = "3000" ]; then
 		PORT="$EXISTING_PORT"

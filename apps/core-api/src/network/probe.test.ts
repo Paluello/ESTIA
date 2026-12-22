@@ -207,13 +207,13 @@ describe("the network probe", () => {
  * and a connection that never opened a stream stayed open with no end.
  */
 describe("the probe's limits", () => {
-  function silent(): IrohConnection & { closed: boolean } {
-    const state = { closed: false };
+  function silent(): IrohConnection & { chiusa: boolean } {
+    const state = { chiusa: false };
 
     return Object.assign(state, {
       acceptBi: () => new Promise<never>(() => undefined),
       close: () => {
-        state.closed = true;
+        state.chiusa = true;
       },
       openBi: () => new Promise<never>(() => undefined),
       paths: () => [],
@@ -227,7 +227,7 @@ describe("the probe's limits", () => {
 
     await probe.serve(connection);
 
-    expect(connection.closed).toBe(true);
+    expect(connection.chiusa).toBe(true);
   });
 
   it("closes at once what goes beyond the probes it serves together", async () => {
@@ -241,8 +241,8 @@ describe("the probe's limits", () => {
 
     await probe.serve(third);
 
-    expect(third.closed).toBe(true);
-    expect(first.every((connection) => !connection.closed)).toBe(true);
+    expect(third.chiusa).toBe(true);
+    expect(first.every((connection) => !connection.chiusa)).toBe(true);
     await Promise.all(served);
   });
 });

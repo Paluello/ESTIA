@@ -144,3 +144,15 @@ Ne discende una conseguenza che va scritta perché finirà in un'interfaccia: **
 - Se i limiti del §2 si rivelano **troppo stretti per un uso legittimo**, va cambiata la taratura e non il principio.
 - Se la scoperta cambia forma (DNS di n0 contro DHT Mainline, domanda ancora aperta in ADR 0018), il §5 va rimisurato: le due espongono cose simili ma non identiche.
 - **Se il collegamento diretto comincia a passare**, il §5 migliora da solo e va riscritto con i numeri nuovi: oggi dice che il metadato del relay è la norma perché su quelle due linee lo è, non perché debba esserlo.
+
+## Aggiornamento del 2026-12-22: i budget della chat
+
+La taratura sbagliata che le conseguenze negative temevano c'era: letture, spinte e depositi della chat stavano in **sessanta domande al minuto per casa intera**. Una conversazione fra due sole persone, con un messaggio al secondo, ne fa più di duecento: 82 messaggi su 120 non arrivavano al primo giro, e l'app riceveva «vietato». Restano le tre regole del §2; cambiano i numeri di una casa collegata, o che partecipa a una conversazione, in [`limits.ts`](../../apps/core-api/src/federation/limits.ts):
+
+- **letture di chat**: 1200 al minuto, e dell'archivio al massimo 16 MB al minuto, perché ciò che pesa sulla linea di chi ospita sono i byte;
+- **spinte di segnaposto**: 300 al minuto;
+- **depositi** (handshake, stato dei gruppi, KeyPackage, cambi di composizione): restano 60, perché occupano disco;
+- **tutto il resto**: restano 120, e la chat non li consuma più;
+- **domande lette in tutto**: 2400 al minuto.
+
+I budget nuovi **si ricaricano di continuo** invece che a finestre, così chi li esaurisce ha di nuovo posto dopo un secondo. Chi chiede riprova una lettura una volta; se non basta, l'app riceve `troppe_richieste` e non un divieto. **Una sconosciuta resta a cinque al minuto**, letture di chat comprese.

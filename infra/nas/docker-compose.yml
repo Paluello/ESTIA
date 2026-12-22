@@ -23,9 +23,13 @@ services:
       ESTIA_DATA_DIR: /data
       ESTIA_HOST: 0.0.0.0
       ESTIA_LOG_LEVEL: info
+      ESTIA_UDP_PORT: "3000"
       ESTIA_LINGUA: en
     ports:
       - "3000:3000"
+      # La stessa porta in UDP, per il collegamento diretto con app e altre Case.
+      # Se cambi la 3000 qui sopra non serve toccarla.
+      - "3000:3000/udp"
     volumes:
       # Un volume con un nome: sopravvive al pulsante «aggiorna» del pannello
       # (ADR 0019). Dentro ci sono database, foto e la chiave della Casa.

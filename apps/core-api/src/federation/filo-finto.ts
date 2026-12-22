@@ -148,7 +148,16 @@ class EndpointFinto extends InstanceEndpoint {
     const percorsi = (): ReturnType<IrohConnection["paths"]> => [
       { isRelay: false, isSelected: true, rttMs: 0 },
     ];
-    const chiudi = (): void => chiusa?.();
+    let finita = false;
+    const chiudi = (): void => {
+      finita = true;
+      chiusa?.();
+    };
+    const mia = this.#chiave;
+    const morta = (): string | null => {
+      if (finita) return "chiusa";
+      return filo.spenta(mia) || filo.trova(chiave) !== lei ? "Nessuno risponde." : null;
+    };
 
     const diLa: IrohConnection = {
       acceptBi: () => {
@@ -177,7 +186,16 @@ class EndpointFinto extends InstanceEndpoint {
     const diQua: IrohConnection = {
       acceptBi: () => Promise.reject(new Error("Il filo finto apre i flussi da una parte sola.")),
       close: chiudi,
+      closeReason: morta,
+      closed: () => fine.catch(() => "chiusa"),
       openBi: () => {
+        // La connessione si riusa: chi si spegne dopo averla aperta non deve
+        // continuare a rispondere.
+        const perche = morta();
+        if (perche !== null) {
+          return Promise.reject(new Error(perche));
+        }
+
         const domanda = tubo();
         const risposta = tubo();
 

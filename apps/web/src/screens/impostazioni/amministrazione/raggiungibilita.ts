@@ -127,18 +127,28 @@ export function etichettaDi(segnale: Segnale): string {
 export function fraseDi(istanza: FederatedInstanceView, adesso: Date = new Date()): string {
   const segnale = segnaleDi(istanza);
 
+  // Quello di adesso, quando c'è: il collegamento può essere passato dal relay
+  // alla strada diretta dopo l'ultimo battito.
+  const strada = istanza.collegamento?.via ?? istanza.lastReachedVia;
   const via =
-    istanza.lastReachedVia === "relay"
+    strada === "relay"
       ? t("battito.via_relay")
-      : istanza.lastReachedVia === "diretto"
+      : strada === "diretto"
         ? t("battito.via_diretto")
         : "";
+  const ritardo =
+    istanza.collegamento === undefined
+      ? ""
+      : t("battito.ritardo", { ms: istanza.collegamento.ritardoMs });
 
   switch (segnale) {
     case "raggiungibile":
       return istanza.lastSeenAt === null
         ? ""
-        : t("battito.ha_risposto", { quando: daQuando(istanza.lastSeenAt, adesso), via });
+        : t("battito.ha_risposto", {
+            quando: daQuando(istanza.lastSeenAt, adesso),
+            via: via + ritardo,
+          });
 
     case "non-risponde": {
       const riprova =

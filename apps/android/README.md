@@ -34,4 +34,4 @@ cd apps/android
 gradle installDebug   # con un telefono collegato, o l'emulatore arm64
 ```
 
-In CI il flusso `android` costruisce l'APK firmato. Su main lo aggiunge alla pre-release `app-anteprima` come `estia-android-nativa.apk`.
+In CI il flusso `android` costruisce l'APK firmato. Su main lo pubblica nella release `android`.

@@ -21,7 +21,7 @@ Cinque parole tenute insieme: **proprietario, condiviso, comunitario, protetto e
 
 **Il primo contatto avviene sulla rete locale.** Un'istanza si installa e si usa senza dominio, senza certificati, senza port forwarding e senza aprire porte: chi entra lo fa dalla rete di casa, e da quel momento riconosce l'istanza dalla sua chiave. È la decisione che ha sciolto il nodo più difficile del progetto — vedi [ADR 0003](docs/adr/0003-primo-contatto-in-rete-locale.md).
 
-L'accesso da fuori dalla rete locale è una milestone additiva (M4): il prodotto è utilizzabile senza di essa. Per il pilot esiste un percorso dichiarato e documentato — [`docs/ACCESSO_DA_FUORI.md`](docs/ACCESSO_DA_FUORI.md) — che non tocca l'installazione e dice per intero che cosa vede il terzo su cui poggia.
+Da fuori casa si entra con l'app, per chiave e senza aprire porte: [`docs/ACCESSO_DA_FUORI.md`](docs/ACCESSO_DA_FUORI.md).
 
 ## Scarica le app
 
@@ -50,7 +50,7 @@ Da leggere in quest'ordine.
 | Documento                                                    | Risponde a                                                              |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------- |
 | [`docs/INSTALLAZIONE.md`](docs/INSTALLAZIONE.md)             | Come si installa su NAS, mini-PC o portatile, e cosa fare quando non va |
-| [`docs/ACCESSO_DA_FUORI.md`](docs/ACCESSO_DA_FUORI.md)       | Come si legge la bacheca da fuori casa nel pilot, e che cosa costa      |
+| [`docs/ACCESSO_DA_FUORI.md`](docs/ACCESSO_DA_FUORI.md)       | Come si entra da fuori casa con l'app, e chi vede che cosa              |
 | [`docs/PRODUCT_VISION.md`](docs/PRODUCT_VISION.md)           | Perché ESTIA esiste, per chi, come deve sentirsi                        |
 | [`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md)               | Che cosa deve fare e quali proprietà conservare                         |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)               | Come è costruito, e cosa non è ancora deciso                            |
@@ -224,22 +224,22 @@ Nessun segreto va passato dall'ambiente: l'istanza genera da sé la propria iden
 codice di configurazione. Il processo valida tutti i valori che usa all'avvio e termina con un
 errore esplicito se uno è invalido.
 
-| Variabile                  | Default     | Vincolo                                                           |
-| -------------------------- | ----------- | ----------------------------------------------------------------- |
-| `ESTIA_HOST`               | `0.0.0.0`   | non vuota                                                         |
-| `ESTIA_PORT`               | `3000`      | intero tra 1 e 65535                                              |
-| `ESTIA_LOG_LEVEL`          | `info`      | `fatal`, `error`, `warn`, `info`, `debug`, `trace` o `silent`     |
-| `ESTIA_LINGUA`             | `en`        | `en` o `it`: la lingua della Casa, ognuno la cambia per sé        |
-| `ESTIA_DATA_DIR`           | `./.data`   | non vuota; contiene database, identità e media dell'istanza       |
-| `ESTIA_MEDIA_MAX_BYTES`    | `5242880`   | 5 MiB; dimensione massima di un'immagine caricata                 |
-| `ESTIA_MEDIA_MAX_PIXELS`   | `12000000`  | 12 Mpixel; limite separato, contro le bombe di decompressione     |
-| `ESTIA_MEDIA_QUOTA_BYTES`  | `268435456` | 256 MiB per membro, originali e miniature insieme                 |
-| `ESTIA_MEDIA_ENGINE`       | `auto`      | `auto`, `rust` o `wasm`: chi fa le miniature (ADR 0057)           |
-| `ESTIA_AT_REST_ENCRYPTION` | vuota       | `passphrase`, `automatic` o `none`: cosa dichiari sul volume      |
-| `ESTIA_NETWORK_PROBE`      | `off`       | `local` o `internet`: accende la prova di rete di ADR 0018        |
-| `ESTIA_UDP_PORT`           | vuota       | 1024-65535: porta UDP fissa, per aprirla nel router (ADR 0045 §6) |
+| Variabile                  | Default     | Vincolo                                                               |
+| -------------------------- | ----------- | --------------------------------------------------------------------- |
+| `ESTIA_HOST`               | `0.0.0.0`   | non vuota                                                             |
+| `ESTIA_PORT`               | `3000`      | intero tra 1 e 65535                                                  |
+| `ESTIA_LOG_LEVEL`          | `info`      | `fatal`, `error`, `warn`, `info`, `debug`, `trace` o `silent`         |
+| `ESTIA_LINGUA`             | `en`        | `en` o `it`: la lingua della Casa, ognuno la cambia per sé            |
+| `ESTIA_DATA_DIR`           | `./.data`   | non vuota; contiene database, identità e media dell'istanza           |
+| `ESTIA_MEDIA_MAX_BYTES`    | `5242880`   | 5 MiB; dimensione massima di un'immagine caricata                     |
+| `ESTIA_MEDIA_MAX_PIXELS`   | `12000000`  | 12 Mpixel; limite separato, contro le bombe di decompressione         |
+| `ESTIA_MEDIA_QUOTA_BYTES`  | `268435456` | 256 MiB per membro, originali e miniature insieme                     |
+| `ESTIA_MEDIA_ENGINE`       | `auto`      | `auto`, `rust` o `wasm`: chi fa le miniature (ADR 0057)               |
+| `ESTIA_AT_REST_ENCRYPTION` | vuota       | `passphrase`, `automatic` o `none`: cosa dichiari sul volume          |
+| `ESTIA_NETWORK_PROBE`      | `off`       | `local` o `internet`: accende EstiaNet (ADR 0018)                     |
+| `ESTIA_UDP_PORT`           | vuota       | 1024-65535: porta UDP del collegamento diretto; la mette `install.sh` |
 
-L'ultima merita una riga in più, perché è l'unica che cambia la postura di rete della macchina. Accesa, l'istanza diventa **raggiungibile per chiave pubblica** da un'altra istanza, e serve a misurare la prima verifica di [ADR 0018](docs/adr/0018-federazione-fra-istanze-estia.md) — se due case dietro due router si trovano davvero. Non trasporta contenuti: manda un numero casuale e si aspetta indietro lo stesso. `local` non usa infrastruttura di terzi e richiede due istanze sulla stessa rete; `internet` usa i server pubblici di iroh per farsi trovare, e l'istanza lo dichiara nel pannello. Spenta — cioè sempre, salvo richiesta esplicita — non apre niente. **Si accende anche dal pannello**, senza toccare file né riavviare; dove questa variabile è impostata, il pannello mostra il valore e rifiuta la modifica, perché il riavvio la annullerebbe (stessa regola dei backup, [ADR 0016](docs/adr/0016-backup-dal-pannello.md)).
+`ESTIA_NETWORK_PROBE` merita una riga in più, perché è l'unica che cambia la postura di rete della macchina. Accesa, la Casa diventa **raggiungibile per chiave pubblica** dalle app e dalle altre Case. `internet` usa i server pubblici di iroh per farsi trovare; `local` no, e vale solo sulla stessa rete. Di solito non serve toccarla: EstiaNet **si accende alla prima configurazione o dal pannello**, senza file né riavvii; dove questa variabile è impostata, il pannello mostra il valore e rifiuta la modifica, perché il riavvio la annullerebbe (stessa regola dei backup, [ADR 0016](docs/adr/0016-backup-dal-pannello.md)).
 
 `.env.example` è un punto di partenza locale e non contiene credenziali.
 
@@ -383,7 +383,6 @@ packages/config/        parsing e validazione della configurazione
 packages/contracts/     schemi e tipi condivisi delle API
 packages/testing/       helper per test su risorse e directory temporanee
 infra/compose/          Docker Compose dell'istanza di riferimento
-infra/network-lab/      materiale dello spike M0.2, chiuso: da rimuovere col lavoro sul trasporto
 docs/                   visione, requisiti, architettura, piano e decisioni
 ```
 

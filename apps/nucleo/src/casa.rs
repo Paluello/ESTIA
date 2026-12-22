@@ -12,7 +12,7 @@ use iroh::SecretKey;
 
 use crate::deposito::Deposito;
 use crate::filo::{CollegamentoIngresso, IntestazioneRichiesta};
-use crate::rete::{Casa, EsitoRichiesta, Rete};
+use crate::rete::{Casa, EsitoRichiesta, Rete, StatoCollegamento};
 use crate::ErroreNucleo;
 
 const NOME_CHIAVE: &str = "nucleo/chiave-di-rete";
@@ -309,6 +309,19 @@ impl Collegamento {
         *self.casa.lock().unwrap() = None;
         self.rete.chiudi().await;
         Ok(())
+    }
+
+    /// Da chiamare quando il telefono cambia rete e quando l'app torna in
+    /// primo piano: il collegamento si rimette in piedi subito, invece di
+    /// scoprire alla prima domanda che quello di prima è morto.
+    pub async fn rete_cambiata(&self) {
+        self.rete.rete_cambiata().await;
+    }
+
+    /// Com'è adesso il collegamento con la Casa: diretto o da un relay, e
+    /// quanto ci mette. `None` se non ce n'è uno aperto.
+    pub fn stato_collegamento(&self) -> Option<StatoCollegamento> {
+        self.rete.stato()
     }
 
     /// Una richiesta dell'API dei membri. Niente cookie né `Authorization`:

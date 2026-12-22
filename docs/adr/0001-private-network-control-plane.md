@@ -104,7 +104,7 @@ Questa è una topologia possibile da combinare con A o B, non un protocollo clie
 
 ## Evidenze raccolte finora
 
-Aggiornato al 2026-08-13. Dettaglio e metodo in [`infra/network-lab/results/`](../../infra/network-lab/results/).
+Aggiornato al 2026-08-13. Dettaglio e metodo in [`infra/network-lab/results/`](https://github.com/Paluello/ESTIA/tree/aaa69ed5e638c216ab15091a7a0082d5709f10e5/infra/network-lab/results/).
 
 **Da E0 — inventario e pinning.**
 

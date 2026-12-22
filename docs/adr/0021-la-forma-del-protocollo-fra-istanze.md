@@ -93,3 +93,14 @@ Non è una precisazione, sono invarianti che il codice deve rendere impossibili 
 - **Quando passeranno i contenuti**, in particolare le immagini: il §4 va rimisurato con dimensioni vere, e un formato binario diventa un candidato serio.
 - Se servisse una **notifica spinta** — l'avviso vuoto di ADR 0018 — perché il §3 la rende scomoda di proposito, e va decisa invece che improvvisata sopra una richiesta esistente.
 - Se una versione maggiore dovesse essere **ritirata**, il §2 chiede una data e un annuncio, non una rimozione silenziosa.
+
+## Aggiornamento del 2026-12-22: una connessione per casa, riusata
+
+Il §3 dice che gli stream costano quasi niente, ed è vero. Il codice però apriva una **connessione** per ogni domanda e la chiudeva subito dopo: ogni domanda pagava una stretta di mano, e la connessione moriva prima che iroh potesse passare dal relay alla strada diretta. Misurato con ritardi simulati (150 ms fra due case, iroh vero): 330 ms a domanda invece di 154.
+
+Ora ogni istanza tiene **una connessione aperta per casa** ([`connessioni.ts`](../../apps/core-api/src/federation/connessioni.ts)) e ci fa passare tutte le sue domande. La forma sul filo non cambia, quindi una versione vecchia e una nuova si parlano. Quattro regole:
+
+- **il rapporto si ricalcola a ogni domanda**, dalla chiave della connessione, come prima (§1). Un blocco chiude le connessioni nei due versi, ma non è la chiusura a renderlo vero;
+- **una casa che tace** oltre il tetto di [ADR 0041](0041-le-istanze-si-tengono-d-occhio.md) §6 perde la connessione: le domande già in volo possono finire, quelle dopo ne aprono una nuova;
+- **si riprova una volta** su una connessione nuova se quella riusata era morta, e solo se la domanda non era partita o è una lettura;
+- **dopo quattro minuti senza domande si chiude.** È meno dei cinque del battito, che altrimenti terrebbe aperta per sempre una connessione fra due case che non si dicono niente.

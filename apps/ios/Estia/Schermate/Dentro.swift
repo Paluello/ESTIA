@@ -109,6 +109,7 @@ struct Dentro: View {
         // fase il `.task` si cancella, e riparte al ritorno.
         .task(id: faseDellaScena == .active) {
             guard faseDellaScena == .active else { return }
+            await casa.reteCambiata()
             await ascolto.ascolta(casa)
         }
         .task(id: faseDellaScena == .active) {

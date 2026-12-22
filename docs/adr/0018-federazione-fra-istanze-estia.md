@@ -58,7 +58,7 @@ Serve anche un modo di sapere che c'è qualcosa di nuovo senza ricevere copie. L
 
 ### Che cosa costa
 
-- **Se la macchina dell'autore è spenta, i suoi contenuti non sono leggibili.** Con le copie restavano disponibili; qui no. È il prezzo principale, ed è sostenibile solo perché il prodotto presuppone già «una macchina che resti accesa» ([`INSTALLAZIONE.md`](../INSTALLAZIONE.md)).
+- **Se la macchina dell'autore è spenta, i suoi contenuti non sono leggibili.** Con le copie restavano disponibili; qui no. È il prezzo principale, ed è sostenibile solo perché il prodotto presuppone già «una macchina che resti accesa» ([`INSTALLAZIONE_DETTAGLI.md`](../INSTALLAZIONE_DETTAGLI.md)).
 - **Niente lettura offline** del feed remoto.
 - **Aprire il feed costa una richiesta a ogni istanza** delle persone seguite, e si attende la più lenta.
 - **Un profilo molto seguito fa lavorare la propria macchina**: con le copie il costo era una spedizione sola, qui è una richiesta per lettore. Da misurare prima di scrivere il protocollo, perché decide se serve una forma di cache condivisa e a quali condizioni.
@@ -313,3 +313,12 @@ Verificate il 2026-08-19.
 - https://registry.npmjs.org/@number0/iroh/latest
 - https://github.com/rayfish/rayfish
 - https://www.w3.org/TR/activitypub/
+
+## Aggiornamento del 2026-12-22: un interruttore, chiesto alla prima configurazione
+
+EstiaNet aveva tre stati (spento, rete di casa, anche da fuori) e nasceva spento senza dirlo. Chi installava scopriva dopo che l'app da fuori non trovava la Casa. Il proprietario ha chiesto un'infrastruttura «effettivamente e concretamente semplice».
+
+- **Nel pannello è acceso o spento.** Acceso vuol dire raggiungibile anche da fuori, con i server pubblici di n0.
+- **Si chiede alla prima configurazione**, nel browser e in `estia configura`. La risposta proposta è sì, e la frase accanto dice che cosa vedono quei server. Senza risposta la rete resta spenta: il campo `estiaNet` della richiesta è facoltativo e assente vale no.
+- **`local` resta nel codice**, per i test, per `ESTIA_NETWORK_PROBE` e per chi l'aveva scelto: nessuna Casa passa da sola a «anche da fuori». Il pannello le propone il passaggio.
+- **I relay della comunità** stanno sotto «Opzioni avanzate».

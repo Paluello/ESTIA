@@ -156,6 +156,9 @@ struct SchermataImpostazioni: View {
                     RigaImpostazione(titolo: Frasi.t("app_ui.icona"), simbolo: "app.fill", colore: Tema.rete,
                                      valore: IconaApp.attuale.nome)
                 }
+                NavigationLink(destination: SchermataDiagnostica()) {
+                    RigaImpostazione(titolo: Frasi.t("app_ui.diagnostica"), simbolo: "stethoscope", colore: Tema.testoTenue)
+                }
             }
             .listRowBackground(Tema.superficie)
 
