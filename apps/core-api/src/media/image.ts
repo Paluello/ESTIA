@@ -1,4 +1,8 @@
 import { decodeJpeg, decodePng, decodeWebp, encodeWebp, resizeImage } from "./codecs.js";
+import { resolveThumbnailEngine, type ThumbnailEngine } from "./motore.js";
+
+/** The highest pixel limit the configuration accepts (ESTIA_MEDIA_MAX_PIXELS). */
+const HARD_PIXEL_CEILING = 100_000_000;
 
 /**
  * What the instance accepts. Everything else is refused, whatever the upload
@@ -417,7 +421,24 @@ export async function makeThumbnail(
   bytes: Uint8Array,
   format: ImageFormat,
   maxSide: number,
+  options: { engine?: ThumbnailEngine; maxPixels?: number } = {},
 ): Promise<Thumbnail> {
+  const engine = options.engine ?? resolveThumbnailEngine();
+
+  if (engine.kind === "rust") {
+    // The same pipeline in Rust, off the main thread (ADR 0057). The pixel
+    // limit has already been checked on the declared dimensions; the module
+    // checks it again on the ones the decoder actually finds.
+    const made = await engine.module.miniatura(
+      bytes,
+      format,
+      maxSide,
+      options.maxPixels ?? HARD_PIXEL_CEILING,
+    );
+
+    return { bytes: new Uint8Array(made.bytes), height: made.height, width: made.width };
+  }
+
   const buffer = toArrayBuffer(bytes);
   const decoded =
     format === "jpeg"

@@ -94,7 +94,7 @@ export function startBackupSchedule(options: {
     // when they are not is worse off than one who knows they are not.
     logger.warn(
       { event: "backup_not_configured" },
-      "Nessun backup automatico configurato: imposta una chiave pubblica in Impostazioni → Backup",
+      "Nessun backup automatico configurato: imposta una chiave pubblica nel pannello, in Copie",
     );
 
     return () => undefined;

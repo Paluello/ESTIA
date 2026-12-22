@@ -1,36 +1,25 @@
 import type { SessionView } from "@estia/contracts";
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 
 import { api } from "../../api.js";
-import { allineaOvunque } from "../../mls/ovunque.js";
+import { useAvvisi } from "../../avvisi.js";
 import { AggiungiDispositivo } from "../../components/AggiungiDispositivo.js";
 import { QrDellaCasa } from "../../components/QrDellaCasa.js";
-import { useAvvisi } from "../../avvisi.js";
 import { t, useT } from "../../lingua.js";
+import { allineaOvunque } from "../../mls/ovunque.js";
 import { useSignedIn } from "../../state.js";
-import { Badge, Button, Sheet } from "../../ui/index.js";
-import { Sezione } from "./Sezione.js";
-import { avvisoDiUscita } from "./chiavi-stato.js";
-import { useChiavi } from "./useChiavi.js";
 import { quandoMedio as quando } from "../../tempo.js";
+import { Badge, Button } from "../../ui/index.js";
+import { Parte } from "./Sezione.js";
+import { useUscita } from "./uscita.js";
 
-/**
- * Da dove sei entrato, e come si esce.
- *
- * Un lavoro solo (euristica 8): le chiavi delle chat stanno in **Chat**, che è
- * dove si governano. Qui restano perché uscire le porta via, e un pulsante che
- * cancella deve poterlo dire — ma la copia si fa di là, e il link ci porta.
- */
-export function Dispositivi(): React.ReactElement {
+/** Aggiungere un dispositivo, vedere da dove si è entrati, disconnetterne uno. */
+export function Sessioni(): React.ReactElement {
   useT();
-  const { signOut, token, user } = useSignedIn();
+  const { token, user } = useSignedIn();
   const { errore: mostraErrore } = useAvvisi();
   const [sessioni, setSessioni] = useState<SessionView[]>([]);
-  const [confermaUscita, setConfermaUscita] = useState(false);
-  const { stato } = useChiavi(token);
-
-  const avviso = avvisoDiUscita(stato);
+  const { chiedi, foglio } = useUscita();
 
   const carica = useCallback(async () => {
     try {
@@ -44,29 +33,10 @@ export function Dispositivi(): React.ReactElement {
     void carica();
   }, [carica]);
 
-  const esci = async (): Promise<void> => {
-    setConfermaUscita(false);
-    try {
-      await api.logout(token);
-    } catch {
-      // La sessione può essere già finita: lo stato locale si pulisce comunque.
-    }
-
-    signOut();
-  };
-
-  const chiediDiUscire = (): void => {
-    if (avviso === undefined) {
-      void esci();
-      return;
-    }
-    setConfermaUscita(true);
-  };
-
   const revoca = async (sessione: SessionView): Promise<void> => {
     // Uscire da qui porta via le chiavi: si passa dalla stessa domanda.
     if (sessione.current) {
-      chiediDiUscire();
+      chiedi();
       return;
     }
 
@@ -77,7 +47,7 @@ export function Dispositivi(): React.ReactElement {
   };
 
   return (
-    <Sezione chiave="dispositivi" scopo={t("dispositivi.scopo")}>
+    <Parte>
       <AggiungiDispositivo />
       <QrDellaCasa />
 
@@ -110,30 +80,7 @@ export function Dispositivi(): React.ReactElement {
         </p>
       </div>
 
-      <div className="card">
-        <h2 className="gruppo">{t("dispositivi.uscire")}</h2>
-        <p className="muted chiavi__testo">{avviso ?? t("dispositivi.uscire.con_copia")}</p>
-        <Button block onClick={chiediDiUscire} variant="secondary">
-          {t("dispositivi.esci_da_questo")}
-        </Button>
-      </div>
-
-      <Sheet
-        onClose={() => setConfermaUscita(false)}
-        open={confermaUscita}
-        title={t("dispositivi.senza_copia.titolo")}
-        variant="centrato"
-      >
-        <div className="feed-pad stack" style={{ paddingBlock: "var(--s-4)" }}>
-          <p className="chiavi__testo">{avviso}</p>
-          <Link className="btn btn--block" to="/impostazioni/chat">
-            {t("dispositivi.senza_copia.crea")}
-          </Link>
-          <Button block onClick={() => void esci()} variant="danger">
-            {t("dispositivi.senza_copia.esci")}
-          </Button>
-        </div>
-      </Sheet>
-    </Sezione>
+      {foglio}
+    </Parte>
   );
 }

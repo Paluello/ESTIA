@@ -1,7 +1,7 @@
 import type { FederatedInstanceView } from "@estia/contracts";
 
-import type { IconName } from "../../../ui/index.js";
-import { t } from "../../../lingua.js";
+import type { IconName } from "../../ui/index.js";
+import { t } from "../../lingua.js";
 
 /**
  * In che punto della sua storia sta una casa, e come si riconosce a colpo

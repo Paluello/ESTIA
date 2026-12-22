@@ -18,7 +18,7 @@ describe("spiega", () => {
     const detto = spiega(new TypeError("Failed to fetch"), "ripiego");
 
     expect(detto).not.toContain("Failed to fetch");
-    expect(detto).toContain("Non riesco a raggiungere l'istanza");
+    expect(detto).toContain("Non riesco a raggiungere la Casa");
   });
 
   it("dice anche la prossima mossa, non solo la causa", () => {

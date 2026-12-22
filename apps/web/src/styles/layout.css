@@ -139,10 +139,11 @@
   text-align: center;
 }
 
-.split-layout__panel /* La frase sotto il titolo di una sezione: che cosa ci si fa.
+/* La frase sotto il titolo di una sezione: che cosa ci si fa.
    La misura serve: una riga lunga il doppio della colonna non si legge. */
-.screen-head__scopo {
+.split-layout__panel .screen-head__scopo {
   margin: 0;
+  padding: var(--s-4) var(--s-4) 0;
   max-inline-size: 62ch;
 }
 
@@ -388,6 +389,32 @@
   }
 }
 
+/* Impostazioni e La Casa: una colonna sola anche su computer, quindi la freccia
+   indietro resta. */
+.colonna .split-layout__back {
+  display: inline-flex;
+}
+
+/* La prosa in una scheda di righe non deve toccare il bordo. */
+.colonna .card--flush > p.muted {
+  padding-inline: var(--s-4);
+}
+
+.colonna .card--da-fare {
+  margin: var(--s-4);
+  background: var(--accent-bg);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+}
+
+.colonna .dettagli > summary {
+  min-block-size: 44px;
+  display: list-item;
+  align-content: center;
+  cursor: pointer;
+  font-weight: 700;
+}
+
 .column--narrow {
   max-inline-size: 26rem;
   padding-block-start: var(--s-10);
@@ -531,15 +558,10 @@
   margin: 0;
 }
 
-.menu-altro__sezione {
-  margin-block-start: var(--s-5);
-}
-
-.menu-altro__sezione .gruppo {
-  padding: 0 var(--s-3) var(--s-2);
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: var(--t-sm);
+/* Il numero si aggancia al pulsante. */
+.pulsante-menu {
+  position: relative;
+  display: inline-flex;
 }
 
 /* ---------------------------- Barra in basso ---------------------------- */
@@ -704,14 +726,6 @@
 
 .sidebar__item[aria-current="page"] {
   background: var(--surface-2);
-}
-
-.sidebar__spacer {
-  flex: 1;
-}
-
-.sidebar__altro {
-  margin-block-end: var(--s-2);
 }
 
 @media (min-width: 600px) {

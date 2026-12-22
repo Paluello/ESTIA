@@ -1,6 +1,6 @@
 # ADR 0011 — Elaborazione delle immagini in WebAssembly
 
-- Stato: **Accepted**
+- Stato: **Accepted**, con un ripiego: dal 2026-12-10 le miniature le fa di norma un modulo Rust, e il WebAssembly resta la strada quando il modulo manca ([ADR 0057](0057-le-foto-in-rust.md))
 - Data: 2026-08-14
 - Proprietario: progetto ESTIA
 - Vincolante per: M2.3

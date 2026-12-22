@@ -199,7 +199,7 @@ export function ModificaProfilo(): React.ReactElement {
             icon="globe"
             note={t("modifica.presenza.nota")}
             title={t("sezioni.presenza")}
-            to="/impostazioni/presenza"
+            to="/impostazioni/profilo"
           />
         </div>
 

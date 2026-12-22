@@ -3277,11 +3277,6 @@ a.post__author:hover {
   font-weight: 600;
 }
 
-.list-block--in-evidenza .list-row,
-.list-block--in-evidenza a {
-  background: var(--accent-bg);
-}
-
 /* ============================ Chat, come sul telefono ============================
    Gli schemi d'uso delle chat che tutti conoscono (le stesse delle app native):
    elenco con avatar, ora e non letti; nuvolette raggruppate per persona, con la

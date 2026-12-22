@@ -1,13 +1,14 @@
 import type { AccountView, NomeFermoView } from "@estia/contracts";
 import { useCallback, useEffect, useState } from "react";
 
-import { api } from "../../../api.js";
-import { useAvvisi } from "../../../avvisi.js";
-import { t, useT } from "../../../lingua.js";
-import { useSignedIn } from "../../../state.js";
-import { Badge, Button, Sheet, TextField } from "../../../ui/index.js";
-import { quandoMedio as quando } from "../../../tempo.js";
-import { Sezione } from "../Sezione.js";
+import { api } from "../../api.js";
+import { useAvvisi } from "../../avvisi.js";
+import { t, useT } from "../../lingua.js";
+import { useSignedIn } from "../../state.js";
+import { Badge, Button, Sheet, TextField } from "../../ui/index.js";
+import { quandoMedio as quando } from "../../tempo.js";
+import { Parte } from "../impostazioni/Sezione.js";
+import { useDaFare } from "./da-fare.js";
 
 const RUOLI = {
   instance_admin: "persone.ruolo.admin",
@@ -20,10 +21,11 @@ const RUOLI = {
  * `estia account` dal terminale. Si riscrive il nome per confermare, perché
  * non si torna indietro.
  */
-export function Persone(): React.ReactElement {
+export function Abitanti(): React.ReactElement {
   useT();
-  const { token, user } = useSignedIn();
+  const { refreshInstance, token, user } = useSignedIn();
   const { errore: mostraErrore, successo } = useAvvisi();
+  const { aggiorna } = useDaFare();
   const [accounts, setAccounts] = useState<AccountView[]>([]);
   const [fermi, setFermi] = useState<NomeFermoView[]>([]);
   const [chi, setChi] = useState<AccountView | undefined>();
@@ -68,6 +70,7 @@ export function Persone(): React.ReactElement {
           : t("persone.eliminato", { nome: esito.username }),
       );
       await carica();
+      await Promise.all([refreshInstance(), aggiorna()]);
     } catch (err: unknown) {
       mostraErrore(err, t("persone.errore_elimina"));
     } finally {
@@ -105,8 +108,9 @@ export function Persone(): React.ReactElement {
   };
 
   return (
-    <Sezione chiave="persone" scopo={t("persone.scopo")}>
+    <Parte>
       <div className="card card--flush">
+        <h2 className="gruppo">{t("persone.nella_casa")}</h2>
         {accounts.map((account) => (
           <div className="row" key={account.id}>
             <span className="row__body">
@@ -216,6 +220,6 @@ export function Persone(): React.ReactElement {
           </Button>
         </div>
       </Sheet>
-    </Sezione>
+    </Parte>
   );
 }

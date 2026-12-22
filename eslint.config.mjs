@@ -62,6 +62,8 @@ export default tseslint.config(
       "infra/spike-mls/**/*.mjs",
       "infra/prova-archivio/**/*.mjs",
       "infra/prova-sessione/**/*.mjs",
+      "infra/banco-carico/**/*.mjs",
+      "packages/foto/**/*.mjs",
     ],
     languageOptions: {
       globals: globals.node,

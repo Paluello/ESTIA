@@ -10,7 +10,7 @@ import { FRASE_MINIMA } from "../../mls/dispositivo.js";
 import { ripristina, salvaCopia as salvaCopiaMls } from "../../mls/motore.js";
 import { useSignedIn } from "../../state.js";
 import { Alert, Button, TextField } from "../../ui/index.js";
-import { Sezione } from "./Sezione.js";
+import { Parte } from "./Sezione.js";
 import { codiceDi } from "./codice-dispositivo.js";
 import { comeFunzionano, piuDispositivi, raccontoDi } from "./chiavi-stato.js";
 import { useChiavi } from "./useChiavi.js";
@@ -18,10 +18,6 @@ import { quandoMedio as quando } from "../../tempo.js";
 
 /**
  * Le chat: le chiavi, la copia che le riporta altrove, e chi può leggerle.
- *
- * Sta separata da «Accesso e dispositivi» perché sono due lavori diversi — là
- * si guarda da dove si è entrati e si esce, qui si governa che cosa può leggere
- * i propri messaggi (euristica 8: una sezione, un lavoro).
  *
  * **Qui arrivano le richieste di autorizzazione di un dispositivo nuovo**
  * ([ADR 0040](../../../../docs/adr/0040-un-membro-ha-piu-di-un-dispositivo.md),
@@ -104,7 +100,7 @@ export function Chat(): React.ReactElement {
   };
 
   return (
-    <Sezione chiave="chat" scopo={t("chat_chiavi.scopo")}>
+    <Parte>
       <Alert tone="neutral">
         <p className="chiavi__testo">{piuDispositivi()}</p>
       </Alert>
@@ -156,7 +152,7 @@ export function Chat(): React.ReactElement {
         </>
       )}
 
-      <div className="card stack">
+      <div className="card stack" id="chiavi">
         <h2 className="gruppo">{t("chat_chiavi.le_chiavi")}</h2>
         {inLettura ? (
           <p className="empty-inline">{t("comune.un_momento")}</p>
@@ -218,6 +214,6 @@ export function Chat(): React.ReactElement {
           </div>
         </form>
       </div>
-    </Sezione>
+    </Parte>
   );
 }

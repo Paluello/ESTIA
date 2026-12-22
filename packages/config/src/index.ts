@@ -107,7 +107,17 @@ export interface MediaConfig {
   maxPixels: number;
   /** How much one member may hold, originals and thumbnails together. */
   quotaBytesPerUser: number;
+  /**
+   * Who makes the thumbnails (ADR 0057). `auto` uses the Rust module when the
+   * image carries it and the WebAssembly codecs otherwise; `rust` refuses to
+   * start without it; `wasm` keeps the codecs of ADR 0011.
+   */
+  engine: MediaEngine;
 }
+
+export type MediaEngine = "auto" | "rust" | "wasm";
+
+const MEDIA_ENGINES: readonly MediaEngine[] = ["auto", "rust", "wasm"];
 
 export interface ConfigEnvironment {
   ESTIA_HOST?: string;
@@ -117,6 +127,7 @@ export interface ConfigEnvironment {
   ESTIA_MEDIA_MAX_BYTES?: string;
   ESTIA_MEDIA_MAX_PIXELS?: string;
   ESTIA_MEDIA_QUOTA_BYTES?: string;
+  ESTIA_MEDIA_ENGINE?: string;
   ESTIA_BACKUP_DIR?: string;
   ESTIA_BACKUP_PUBLIC_KEY?: string;
   ESTIA_BACKUP_INTERVAL_HOURS?: string;
@@ -261,7 +272,20 @@ function parseMedia(environment: ConfigEnvironment): MediaConfig {
       "ESTIA_MEDIA_QUOTA_BYTES",
       64 * 1024 * 1024 * 1024,
     ),
+    engine: parseMediaEngine(environment.ESTIA_MEDIA_ENGINE),
   };
+}
+
+function parseMediaEngine(value: string | undefined): MediaEngine {
+  const engine = value === undefined || value.trim() === "" ? "auto" : value.trim();
+
+  if (!(MEDIA_ENGINES as readonly string[]).includes(engine)) {
+    throw new ConfigurationError(
+      `ESTIA_MEDIA_ENGINE must be one of: ${MEDIA_ENGINES.join(", ")}. It is «${engine}».`,
+    );
+  }
+
+  return engine as MediaEngine;
 }
 
 /**
