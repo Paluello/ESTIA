@@ -146,7 +146,7 @@ struct Bacheca: View {
 
     var body: some View {
         NavigationStack {
-            // Le due bacheche stanno una accanto all'altra: cambiando titolo
+            // Le due bacheche stanno una accanto all'altra: cambiando lente
             // quella nuova entra dal suo lato.
             ZStack {
                 ColonnaBacheca(lente: lente, bacheca: lente == .istanza ? inCasa : inRete)
@@ -182,41 +182,30 @@ struct Bacheca: View {
                         }
                     }
             )
-            .sensoryFeedback(.selection, trigger: lente)
         }
     }
 
-    /// La piastrella apre la Casa; i due titoli dicono dove sei; a destra si cerca.
+    /// L'interruttore sta al centro e dice quale bacheca si guarda; a destra
+    /// si cerca. Il nome della Casa è nella prima riga sotto (`RigaCasa`).
     private var testata: some View {
-        HStack(spacing: 10) {
-            NavigationLink(value: PaginaEstia.casa) {
-                Group {
-                    if let chiave = casa.istanza?.publicKey {
-                        Piastrella(chiave: chiave, lato: 32)
-                    } else {
-                        Image(systemName: "house")
-                    }
+        ZStack {
+            InterruttoreLente(lente: $lente, pieno: false)
+                .padding(.horizontal, 60)
+            HStack {
+                Spacer(minLength: 0)
+                NavigationLink(value: PaginaEstia.cerca) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 18, weight: .semibold))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
                 }
-                .opacity(lente == .istanza ? 1 : 0.45)
-                .frame(width: 36, height: 44)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .foregroundStyle(Tema.testo)
+                .modifier(Vetro(forma: Circle()))
+                .accessibilityLabel(Frasi.t("nav.cerca"))
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Frasi.t("app_ui.casa.apri", ["casa": casa.nomeIstanza]))
-            TitoliLente(lente: $lente)
-            Spacer(minLength: 0)
-            NavigationLink(value: PaginaEstia.cerca) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 21, weight: .semibold))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Tema.testo)
-            .accessibilityLabel(Frasi.t("nav.cerca"))
         }
-        .padding(.leading, 14)
-        .padding(.trailing, 6)
+        .padding(.horizontal, 16)
         .padding(.vertical, 4)
         .colonna()
         .background(Tema.sfondo)
@@ -235,6 +224,7 @@ private struct ColonnaBacheca: View {
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 0) {
+                RigaCasa(lente: lente)
                 if bacheca.post.isEmpty {
                     senzaPost
                 } else {
@@ -365,6 +355,63 @@ private struct ColonnaBacheca: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// La prima riga della bacheca: di chi è, e dove si va toccandola. In Casa il
+/// suo nome e quante persone ci abitano, in Rete le Case vicine.
+private struct RigaCasa: View {
+    @EnvironmentObject private var casa: Casa
+    let lente: Lente
+    @Environment(\.dynamicTypeSize) private var caratteri
+
+    var body: some View {
+        VStack(spacing: 0) {
+            NavigationLink(value: lente == .istanza ? PaginaEstia.casa : PaginaEstia.caseVicine) {
+                HStack(spacing: 8) {
+                    if lente == .rete {
+                        Image(systemName: "globe")
+                            .font(.system(size: 18, weight: .medium))
+                            .frame(width: 24)
+                            .accessibilityHidden(true)
+                        Text(Frasi.t("app_ui.rete.persone"))
+                            .font(Tema.corpo(.subheadline, peso: .semibold))
+                    } else {
+                        if let chiave = casa.istanza?.publicKey {
+                            Piastrella(chiave: chiave, lato: 24)
+                        } else {
+                            Image(systemName: "house").accessibilityHidden(true)
+                        }
+                        // Con i caratteri molto grandi una riga non basta:
+                        // le persone vanno sotto il nome.
+                        let insieme = caratteri.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                            : AnyLayout(HStackLayout(spacing: 8))
+                        insieme {
+                            Text(casa.nomeIstanza)
+                                .font(Tema.corpo(.subheadline, peso: .bold))
+                                .foregroundStyle(Tema.testo)
+                            if let quanti = casa.istanza?.memberCount {
+                                Text(Frasi.n("app_ui.persone", quanti))
+                                    .font(Tema.corpo(.subheadline, peso: .semibold))
+                                    .layoutPriority(1)
+                            }
+                        }
+                    }
+                    Freccetta()
+                    Spacer(minLength: 0)
+                }
+                .lineLimit(caratteri.isAccessibilitySize ? 3 : 1)
+                .multilineTextAlignment(.leading)
+                .foregroundStyle(Tema.testoTenue)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .padding(.horizontal, 16)
+            Divider().overlay(Tema.bordo)
+        }
     }
 }
 

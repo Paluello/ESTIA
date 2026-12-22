@@ -78,9 +78,42 @@ private struct SenzaBarraSotto: ViewModifier {
 
 private struct PavimentoFinoInCima: ViewModifier {
     @Environment(\.horizontalSizeClass) private var larghezza
+    @Environment(\.colorScheme) private var tema
 
     func body(content: Content) -> some View {
-        content.ignoresSafeArea(edges: larghezza == .regular ? [] : .top)
+        content
+            // L'ora segue il tema, non i colori del pavimento.
+            .toolbarColorScheme(tema, for: .navigationBar)
+            .ignoresSafeArea(edges: larghezza == .regular ? [] : .top)
+            .overlay(alignment: .top) {
+                if larghezza != .regular { VeloSottoLOra() }
+            }
+    }
+}
+
+/// Sul pavimento l'ora e la batteria cadono sui disegni e si leggono male:
+/// un velo del colore della pagina, che sfuma appena sotto di loro. Copre solo
+/// la riga dell'ora: il pulsante per tornare ha già il suo vetro.
+struct VeloSottoLOra: View {
+    private static let riga: CGFloat = 62
+
+    var body: some View {
+        GeometryReader { spazio in
+            let sopra = spazio.safeAreaInsets.top
+            LinearGradient(
+                stops: [
+                    .init(color: Tema.sfondo.opacity(0.88), location: 0),
+                    .init(color: Tema.sfondo.opacity(0.8), location: 0.55),
+                    .init(color: Tema.sfondo.opacity(0.35), location: 0.8),
+                    .init(color: Tema.sfondo.opacity(0), location: 1),
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            .frame(height: min(sopra, Self.riga) * 1.35)
+            .offset(y: -sopra)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -95,8 +128,7 @@ private struct ColonnaDiElenco: ViewModifier {
     }
 }
 
-/// La barra del telefono messa in piedi: le quattro icone in un vetro solo, e
-/// sotto, staccato, il pulsante tondo.
+/// La barra del telefono messa in piedi: le stesse voci, col + al centro.
 struct BarraLaterale: View {
     @Binding var scheda: Dentro.Scheda
     let messaggi: Int
@@ -109,12 +141,12 @@ struct BarraLaterale: View {
             VStack(spacing: 4) {
                 voce(.home, "house", Frasi.t("nav.home"), tasto: "1")
                 voce(.messaggi, "paperplane", Frasi.t("nav.messaggi"), segno: messaggi, tasto: "2")
+                azione
                 voce(.notifiche, "bell", Frasi.t("nav.notifiche"), segno: notifiche, tasto: "3")
                 voce(.profilo, "person", Frasi.t("nav.profilo"), tasto: "4")
             }
             .padding(5)
             .modifier(Vetro(forma: Capsule()))
-            azione
             Spacer(minLength: 0)
         }
         .frame(width: Largo.barra)
@@ -127,7 +159,7 @@ struct BarraLaterale: View {
     ) -> some View {
         let accesa = scheda == quale
         return Button { scheda = quale } label: {
-            Image(systemName: simbolo)
+            Image(systemName: accesa ? "\(simbolo).fill" : simbolo)
                 .font(.system(size: 21, weight: .medium))
                 .foregroundStyle(Tema.testo)
                 .frame(width: 54, height: 54)
@@ -155,18 +187,16 @@ struct BarraLaterale: View {
     }
 
     private var azione: some View {
-        let chat = scheda == .messaggi
-        return Button { scheda = .azione } label: {
-            Image(systemName: chat ? "square.and.pencil" : "plus")
-                .font(.system(size: 20, weight: .bold))
-                .foregroundStyle(chat ? Tema.sfondo : Tema.sopraPieno(lente))
+        Button { scheda = .azione } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(Tema.segno(lente))
                 .frame(width: 54, height: 54)
-                .background(chat ? Tema.testo : Tema.pieno(lente), in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .hoverEffect(.lift)
+        .hoverEffect(.highlight)
         .keyboardShortcut("n", modifiers: .command)
-        .accessibilityLabel(chat ? Frasi.t("app_messaggi.nuova") : Frasi.t("nav.crea"))
+        .accessibilityLabel(Frasi.t("nav.crea"))
     }
 }

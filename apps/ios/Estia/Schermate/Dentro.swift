@@ -1,12 +1,11 @@
 // Dentro la Casa. Le schede sono quelle di sistema: su iOS 26 la barra è
 // Liquid Glass da sé, e si riduce scorrendo (ADR 0051 §1).
 //
-// Quattro icone senza testo, dal design del 22/12/2026: Home, Messaggi (l'aereo
-// di carta), Notifiche, Profilo. Il nome di ogni scheda lo legge VoiceOver.
-// Staccato a destra sta il pulsante tondo: scrive un post, nel colore della
-// Casa o della Rete, e in Messaggi comincia una conversazione. È la scheda che
-// iOS 26 tiene separata dalle altre (`role: .search`), così resta di vetro e
-// si comporta come il resto della barra.
+// Icone senza testo: Home, Messaggi (l'aereo di carta), +, Notifiche, Profilo.
+// Il nome di ogni voce lo legge VoiceOver. Il + sta al centro e fa una cosa
+// sola, da ogni scheda: scrive un post. È un segno senza cerchio, giallo in
+// Casa e ardesia in Rete (scelto da Mattia il 22/12/2026). Una conversazione
+// nuova si comincia dalla matita in cima ai Messaggi.
 //
 // Qui vivono anche l'ascolto delle novità e l'elenco delle conversazioni:
 // stanno sopra le schede perché i messaggi arrivano anche mentre si guarda
@@ -45,11 +44,7 @@ struct Dentro: View {
                     scheda = nuova
                     return
                 }
-                if scheda == .messaggi {
-                    sociale.cominciaChat()
-                } else {
-                    sociale.scrivi()
-                }
+                sociale.scrivi()
             }
         )
     }
@@ -85,7 +80,14 @@ struct Dentro: View {
         #if DEBUG
         .onAppear { mostraDemo() }
         #endif
-        .task { elenco.collega(casa: casa, ascolto: ascolto) }
+        .task {
+            elenco.collega(casa: casa, ascolto: ascolto)
+            #if DEBUG
+            // Di solito il primo giro dell'ascolto rilegge tutto; nelle foto
+            // l'ascolto è fermo e il numero sulla barra mancherebbe.
+            if Demo.attiva { await elenco.carica() }
+            #endif
+        }
         .task { await sociale.caricaRelazioni(casa) }
         .task { await persone.carica(casa) }
         // L'attesa lunga gira solo in primo piano: quando la scena cambia
@@ -109,15 +111,21 @@ struct Dentro: View {
                 Bacheca()
                     .toolbar(largo || barraSotto.nascosta ? .hidden : .automatic, for: .tabBar)
             } label: {
-                icona("house", Frasi.t("nav.home"))
+                icona("house", .home, Frasi.t("nav.home"))
             }
             Tab(value: Scheda.messaggi) {
                 Messaggi()
                     .toolbar(largo || barraSotto.nascosta ? .hidden : .automatic, for: .tabBar)
             } label: {
-                icona("paperplane", Frasi.t("nav.messaggi"))
+                icona("paperplane", .messaggi, Frasi.t("nav.messaggi"))
             }
             .badge(elenco.nonLettiTotali)
+            Tab(value: Scheda.azione) {
+                Color.clear
+            } label: {
+                Image(uiImage: SegnoPiu.immagine(Tema.segno(lente), tema: tema))
+                    .accessibilityLabel(Frasi.t("nav.crea"))
+            }
             Tab(value: Scheda.notifiche) {
                 NavigationStack {
                     SchermataNotifiche()
@@ -125,25 +133,14 @@ struct Dentro: View {
                 }
                 .toolbar(largo || barraSotto.nascosta ? .hidden : .automatic, for: .tabBar)
             } label: {
-                icona("bell", Frasi.t("nav.notifiche"))
+                icona("bell", .notifiche, Frasi.t("nav.notifiche"))
             }
             .badge(attivita.nuove)
             Tab(value: Scheda.profilo) {
                 Profilo()
                     .toolbar(largo || barraSotto.nascosta ? .hidden : .automatic, for: .tabBar)
             } label: {
-                icona("person", Frasi.t("nav.profilo"))
-            }
-            Tab(value: Scheda.azione, role: .search) {
-                Color.clear
-            } label: {
-                Image(uiImage: DischettoAzione.immagine(
-                    simbolo: scheda == .messaggi ? "square.and.pencil" : "plus",
-                    fondo: scheda == .messaggi ? Tema.testo : Tema.pieno(lente),
-                    segno: scheda == .messaggi ? Tema.sfondo : Tema.sopraPieno(lente),
-                    tema: tema
-                ))
-                .accessibilityLabel(scheda == .messaggi ? Frasi.t("app_messaggi.nuova") : Frasi.t("nav.crea"))
+                icona("person", .profilo, Frasi.t("nav.profilo"))
             }
         }
         .modifier(BarraCheSiRiduce())
@@ -165,30 +162,24 @@ struct Dentro: View {
     }
     #endif
 
-    /// Solo l'icona: il nome è per VoiceOver.
-    private func icona(_ simbolo: String, _ nome: String) -> some View {
-        Image(systemName: simbolo)
+    /// Solo l'icona: il nome è per VoiceOver. Piena nella scheda in cui si è,
+    /// come nelle app dell'iPhone; le altre restano a contorno.
+    private func icona(_ simbolo: String, _ quale: Scheda, _ nome: String) -> some View {
+        Image(systemName: scheda == quale ? "\(simbolo).fill" : simbolo)
             .environment(\.symbolVariants, .none)
             .accessibilityLabel(nome)
     }
 }
 
-/// Il disco colorato del pulsante tondo. La barra di sistema ricolora i
-/// simboli; un'immagine già dipinta la lascia com'è.
-enum DischettoAzione {
-    static func immagine(simbolo: String, fondo: Color, segno: Color, tema: ColorScheme) -> UIImage {
+/// Il + colorato al centro della barra. La barra di sistema ricolora i simboli;
+/// un'immagine già dipinta la lascia com'è.
+enum SegnoPiu {
+    static func immagine(_ colore: Color, tema: ColorScheme) -> UIImage {
         let tratti = UITraitCollection(userInterfaceStyle: tema == .dark ? .dark : .light)
-        let lato: CGFloat = 38
-        let disegno = UIGraphicsImageRenderer(size: CGSize(width: lato, height: lato)).image { _ in
-            UIColor(fondo).resolvedColor(with: tratti).setFill()
-            UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: lato, height: lato)).fill()
-            let forma = UIImage.SymbolConfiguration(pointSize: 18, weight: .bold)
-            guard let icona = UIImage(systemName: simbolo, withConfiguration: forma)?
-                .withTintColor(UIColor(segno).resolvedColor(with: tratti), renderingMode: .alwaysOriginal)
-            else { return }
-            icona.draw(at: CGPoint(x: (lato - icona.size.width) / 2, y: (lato - icona.size.height) / 2))
-        }
-        return disegno.withRenderingMode(.alwaysOriginal)
+        let forma = UIImage.SymbolConfiguration(pointSize: 24, weight: .semibold)
+        return UIImage(systemName: "plus", withConfiguration: forma)?
+            .withTintColor(UIColor(colore).resolvedColor(with: tratti), renderingMode: .alwaysOriginal)
+            ?? UIImage()
     }
 }
 

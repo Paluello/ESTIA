@@ -173,6 +173,31 @@ enum Demo {
     ]
     static var ePagina: Bool { schermata.map { !schede.contains($0) } ?? false }
 
+    /// Le pagine prima di entrare (`-schermata ingresso-…`).
+    static var fase: Casa.Fase {
+        switch schermata {
+        case "ingresso-attesa", "ingresso-numero", "ingresso-senza": return .inAttesa
+        default: return schermata?.hasPrefix("ingresso") == true ? .ingresso : .dentro
+        }
+    }
+
+    static var accesso: EsitoAccesso? {
+        guard schermata == "ingresso-numero" || schermata == "ingresso-senza" else { return nil }
+        return EsitoAccesso(ammesso: false, numero: 47, dispositivi: ["iPad di Sara"], recupero: true)
+    }
+
+    static var passi: [PassoIngresso] {
+        switch schermata {
+        case "ingresso-invito": return [.invito]
+        case "ingresso-nome": return [.invito, .nome]
+        case "ingresso-password": return [.invito, .nome, .password]
+        case "ingresso-presentati": return [.invito, .nome, .password, .presentati]
+        case "ingresso-rientra": return [.rientra]
+        case "ingresso-credenziali": return [.rientra, .credenziali]
+        default: return []
+        }
+    }
+
     static func apri(_ percorso: inout NavigationPath) {
         switch schermata {
         case "casa": percorso.append(PaginaEstia.casa)

@@ -22,7 +22,13 @@ function swift(cartella) {
 const mancanti = [];
 let usate = 0;
 for (const file of swift(join(qui, "Estia"))) {
-  for (const [, chiave] of readFileSync(file, "utf8").matchAll(/Frasi\.t\("([^"]+)"/g)) {
+  const testo = readFileSync(file, "utf8");
+  const chiavi = [
+    ...testo.matchAll(/Frasi\.t\("([^"]+)"/g),
+    // Le pagine d'ingresso passano la chiave ai loro pezzi, non a Frasi.t.
+    ...testo.matchAll(/(?<!Frasi\.t\()"(ingresso_(?:passi|app)\.[a-z_.]+)"/g),
+  ];
+  for (const [, chiave] of chiavi) {
     usate += 1;
     if (!Object.hasOwn(tabella, chiave)) mancanti.push(`${file}: ${chiave}`);
   }

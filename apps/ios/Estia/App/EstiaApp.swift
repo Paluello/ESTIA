@@ -34,9 +34,17 @@ struct Radice: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Tema.sfondo)
         case .ingresso:
+            #if DEBUG
+            SchermataIngresso(percorso: Demo.passi)
+            #else
             SchermataIngresso()
+            #endif
         case .inAttesa:
+            #if DEBUG
+            SchermataInAttesa(senzaDispositivo: Demo.schermata == "ingresso-senza")
+            #else
             SchermataInAttesa()
+            #endif
         case .dentro:
             #if DEBUG
             Group {

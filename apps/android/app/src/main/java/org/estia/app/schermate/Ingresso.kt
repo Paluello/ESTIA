@@ -4,7 +4,7 @@
 // alternativa il collegamento si incolla qui.
 //
 // Prima di tutto, due porte (ADR 0054): «Ho già un account», con la Casa, nome
-// e password, e «Entro per la prima volta», con un invito o un QR d'ingresso.
+// e password, e «Ho un invito», con un invito o un QR d'ingresso.
 
 package org.estia.app.schermate
 
@@ -254,7 +254,7 @@ private fun RiquadroErrore(testo: String) {
     }
 }
 
-/** «Entro per la prima volta»: un invito, o il QR di un dispositivo già dentro. */
+/** «Ho un invito»: un invito, o il QR di un dispositivo già dentro. */
 @Composable
 private fun SchermataPrimaVolta(casa: Casa, indietro: () -> Unit) {
     var collegamento by rememberSaveable { mutableStateOf("") }

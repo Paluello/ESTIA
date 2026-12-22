@@ -26,10 +26,6 @@ struct SchermataCerca: View {
     var body: some View {
             List {
                 Section {
-                    InterruttoreLente(lente: $lente)
-                        .frame(maxWidth: .infinity)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
                     Text(lente == .istanza ? Frasi.t("cerca.aiuto.istanza") : Frasi.t("cerca.aiuto.rete"))
                         .font(Tema.corpo(.footnote))
                         .foregroundStyle(Tema.testoTenue)
@@ -61,6 +57,13 @@ struct SchermataCerca: View {
                 }
             }
             .listStyle(.insetGrouped)
+            // Sopra l'elenco e non in una riga, che taglierebbe l'ombra del vetro.
+            .safeAreaInset(edge: .top) {
+                InterruttoreLente(lente: $lente)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .colonna()
+            }
             .colonnaDiElenco()
             .scrollContentBackground(.hidden)
             .background(Tema.sfondo)

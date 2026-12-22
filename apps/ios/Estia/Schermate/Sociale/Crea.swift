@@ -60,7 +60,8 @@ struct SchermataCrea: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    TitoliLente(lente: $destinazione, colore: sopra)
+                    InterruttoreLente(lente: $destinazione, sopra: sopra, fondo: fondo)
+                        .padding(.bottom, 12)
                     Text(destinazione == .istanza
                         ? Frasi.n("app_ui.leggono.casa", casa.istanza?.memberCount ?? 0, ["casa": casa.nomeIstanza])
                         : Frasi.t("app_ui.leggono.rete"))
@@ -84,7 +85,7 @@ struct SchermataCrea: View {
             .scrollDismissesKeyboard(.interactively)
             .background(fondo.ignoresSafeArea())
             .safeAreaInset(edge: .bottom) { barra }
-            .navigationTitle(Frasi.t("nav.crea"))
+            .navigationTitle(Frasi.t("composer.titolo"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
@@ -97,8 +98,15 @@ struct SchermataCrea: View {
                     .tint(sopra)
                     .accessibilityLabel(Frasi.t("comune.chiudi"))
                 }
-                // Il titolo della pagina sono i due nomi qui sotto.
-                ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }
+                .senzaVetro()
+                ToolbarItem(placement: .principal) {
+                    Text(Frasi.t("composer.titolo"))
+                        .font(Tema.corpo(.headline, peso: .bold))
+                        .foregroundStyle(sopra)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                ToolbarItem(placement: .confirmationAction) { pulsantePubblica }
+                    .senzaVetro()
             }
             .animation(.easeOut(duration: 0.3), value: destinazione)
             .confirmationDialog(Frasi.t("app_ios.crea.scarta.titolo"), isPresented: $chiediScarta, titleVisibility: .visible) {
@@ -240,7 +248,24 @@ struct SchermataCrea: View {
         return min(300, max(120, 220 * CGFloat(a.altezza) / CGFloat(max(a.larghezza, 1))))
     }
 
-    /// In fondo, sopra la tastiera: le foto, quanto testo resta, e Pubblica.
+    /// In alto a destra, dove iOS mette l'azione che conclude. In Rete lo dice:
+    /// è l'ultima cosa che si legge prima che il post esca dalla Casa.
+    private var pulsantePubblica: some View {
+        Button {
+            Task { await pubblica() }
+        } label: {
+            if pubblico {
+                ProgressView().tint(sopra)
+            } else {
+                Text(destinazione == .istanza ? Frasi.t("composer.pubblica") : Frasi.t("composer.pubblica_in_rete"))
+                    .font(Tema.corpo(.body, peso: .bold))
+            }
+        }
+        .modifier(AzioneSulFoglio(acceso: puoPubblicare, sopra: sopra, fondo: fondo))
+        .disabled(!puoPubblicare)
+    }
+
+    /// In fondo, sopra la tastiera: le foto e quanto testo resta.
     private var barra: some View {
         HStack(spacing: 12) {
             PhotosPicker(
@@ -267,27 +292,6 @@ struct SchermataCrea: View {
                     .font(Tema.corpo(.subheadline, peso: .bold))
                     .monospacedDigit()
             }
-            let acceso = puoPubblicare || pubblico
-            Button {
-                Task { await pubblica() }
-            } label: {
-                Group {
-                    if pubblico {
-                        ProgressView().tint(fondo)
-                    } else {
-                        Text(Frasi.t("composer.pubblica"))
-                    }
-                }
-                .font(Tema.corpo(.body, peso: .bold))
-                // Spento resta leggibile: scritta piena su un velo.
-                .foregroundStyle(acceso ? fondo : sopra)
-                .padding(.horizontal, 22)
-                .frame(minHeight: 48)
-                .background(acceso ? sopra : sopra.opacity(0.14), in: Capsule())
-                .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .disabled(!puoPubblicare)
         }
         .foregroundStyle(sopra)
         .padding(.horizontal, 16)
@@ -358,6 +362,49 @@ struct SchermataCrea: View {
             chiudi()
         } catch {
             errore = Frasi.errore(error, ripiego: Frasi.t("composer.errore_pubblica"))
+        }
+    }
+}
+
+/// L'azione piena sul foglio colorato: scura quando si può pubblicare, solo
+/// scritta quando manca qualcosa. Su iOS 26 il vetro lo mette la barra.
+private struct AzioneSulFoglio: ViewModifier {
+    let acceso: Bool
+    let sopra: Color
+    let fondo: Color
+
+    func body(content: Content) -> some View {
+        if acceso, #available(iOS 26, *) {
+            content.buttonStyle(.glassProminent).tint(sopra).foregroundStyle(fondo)
+        } else if acceso {
+            content.buttonStyle(.borderedProminent).tint(sopra).foregroundStyle(fondo)
+        } else {
+            content.buttonStyle(SpentoSulFoglio(sopra: sopra))
+        }
+    }
+}
+
+/// «Pubblica» quando non c'è ancora niente da pubblicare: il grigio di sistema
+/// sul foglio colorato non si legge.
+private struct SpentoSulFoglio: ButtonStyle {
+    let sopra: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(sopra.opacity(0.9))
+            .padding(.horizontal, 8)
+    }
+}
+
+private extension ToolbarContent {
+    /// Sul foglio ardesia il vetro diventa azzurro chiaro, e le scritte
+    /// bianche non si leggono: qui i pulsanti stanno direttamente sul foglio.
+    @ToolbarContentBuilder
+    func senzaVetro() -> some ToolbarContent {
+        if #available(iOS 26, *) {
+            sharedBackgroundVisibility(.hidden)
+        } else {
+            self
         }
     }
 }
