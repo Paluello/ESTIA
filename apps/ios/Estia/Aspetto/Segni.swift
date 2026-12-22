@@ -24,6 +24,7 @@ struct Bollino: View {
 struct Pavimento: View {
     let chiave: String
     var lato: CGFloat = 65
+    @Environment(\.displayScale) private var scala
 
     var body: some View {
         let d = Piastrella.disegno(chiave)
@@ -31,7 +32,10 @@ struct Pavimento: View {
             // Un numero intero di piastrelle in larghezza, così ai bordi non
             // resta mezza.
             let colonne = max(1, (size.width / lato).rounded())
-            let passo = size.width / colonne
+            // Lati e metà cadono su pixel interi, o fra una piastrella e
+            // l'altra si vede un filo; l'ultima a destra sborda di poco.
+            let passo = (size.width / colonne * scala / 2).rounded(.up) * 2 / scala
+            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Piastrella.fondo(d)))
             for riga in 0..<Int((size.height / passo).rounded(.up)) {
                 for colonna in 0..<Int(colonne) {
                     var qui = ctx

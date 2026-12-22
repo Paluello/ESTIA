@@ -184,6 +184,14 @@ enum Demo {
     }
 }
 
+extension Demo {
+    /// Bruno, che ha già teso la mano.
+    static var bruno: PersonaVista? {
+        guard let r = try? risposta("GET", "/api/v1/remote/officina-stadera/bruno") else { return nil }
+        return try? JSONDecoder().decode(PersonaVista.self, from: r.corpo)
+    }
+}
+
 /// Una pagina sola, aperta come da una scheda.
 struct DemoPagina: View {
     @State private var percorso = NavigationPath()
@@ -192,8 +200,14 @@ struct DemoPagina: View {
     @StateObject private var attivita = ContoNotifiche()
 
     var body: some View {
-        NavigationStack(path: $percorso) {
-            Tema.sfondo.destinazioniEstia()
+        Group {
+            if Demo.schermata == "stretta", let bruno = Demo.bruno {
+                SchermataStretta(chi: RiferimentoPersona(username: "bruno", instanceKey: "officina-stadera"), persona: bruno)
+            } else {
+                NavigationStack(path: $percorso) {
+                    Tema.sfondo.destinazioniEstia()
+                }
+            }
         }
         .environmentObject(sociale)
         .environmentObject(persone)

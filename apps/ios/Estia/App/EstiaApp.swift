@@ -5,6 +5,8 @@ struct EstiaApp: App {
     @StateObject private var casa = Casa()
     @AppStorage(Aspetto.chiave) private var aspetto: Aspetto = .automatico
 
+    init() { Tema.vestiLeBarre() }
+
     var body: some Scene {
         WindowGroup {
             Radice()

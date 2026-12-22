@@ -56,6 +56,22 @@ enum Tema {
         .custom("Atkinson Hyperlegible Next", size: dimensione, relativeTo: relativo).weight(peso)
     }
 
+    /// I titoli delle barre di sistema, nel carattere dell'app. Si tocca solo
+    /// il testo: il fondo resta quello di iOS, col suo vetro.
+    @MainActor
+    static func vestiLeBarre() {
+        func carattere(_ dimensione: CGFloat, _ peso: UIFont.Weight, _ stile: UIFont.TextStyle) -> UIFont {
+            let descrizione = UIFontDescriptor(fontAttributes: [
+                .family: "Atkinson Hyperlegible Next",
+                .traits: [UIFontDescriptor.TraitKey.weight: peso.rawValue],
+            ])
+            return UIFontMetrics(forTextStyle: stile).scaledFont(for: UIFont(descriptor: descrizione, size: dimensione))
+        }
+        let barra = UINavigationBar.appearance()
+        barra.largeTitleTextAttributes = [.font: carattere(31, .heavy, .largeTitle)]
+        barra.titleTextAttributes = [.font: carattere(17, .bold, .headline)]
+    }
+
     /// Atkinson Hyperlegible Next per tutto ciò che si legge.
     static func corpo(_ stile: Font.TextStyle = .body, peso: Font.Weight = .regular) -> Font {
         .custom("Atkinson Hyperlegible Next", size: dimensione(stile), relativeTo: stile).weight(peso)

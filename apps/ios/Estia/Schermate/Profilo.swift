@@ -67,7 +67,11 @@ struct SchermataImpostazioni: View {
                 } label: {
                     HStack {
                         RigaImpostazione(titolo: Frasi.t("app_ui.profilo_e_foto"))
-                        Freccetta()
+                        // Come quella che l'elenco mette alle altre righe.
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
                     }
                 }
                 .buttonStyle(.plain)

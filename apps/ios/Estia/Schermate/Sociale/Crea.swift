@@ -267,6 +267,7 @@ struct SchermataCrea: View {
                     .font(Tema.corpo(.subheadline, peso: .bold))
                     .monospacedDigit()
             }
+            let acceso = puoPubblicare || pubblico
             Button {
                 Task { await pubblica() }
             } label: {
@@ -278,14 +279,14 @@ struct SchermataCrea: View {
                     }
                 }
                 .font(Tema.corpo(.body, peso: .bold))
-                .foregroundStyle(fondo)
+                // Spento resta leggibile: scritta piena su un velo.
+                .foregroundStyle(acceso ? fondo : sopra.opacity(0.75))
                 .padding(.horizontal, 22)
                 .frame(minHeight: 48)
-                .background(sopra, in: Capsule())
+                .background(acceso ? sopra : sopra.opacity(0.14), in: Capsule())
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .opacity(puoPubblicare || pubblico ? 1 : 0.55)
             .disabled(!puoPubblicare)
         }
         .foregroundStyle(sopra)
