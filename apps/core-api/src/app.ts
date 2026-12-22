@@ -125,6 +125,7 @@ declare module "fastify" {
     dispositiviService: DispositiviService;
     /** «Ho già un account» (ADR 0054): le prove lo chiamano senza la rete. */
     accessiConPassword: AccessiConPassword;
+    accessoDispositivi: AccessoDispositivi;
     battito: BattitoDelleIstanze;
     relayWatch: RelayWatch;
     svegliatore: Svegliatore;
@@ -774,6 +775,7 @@ export async function buildApp(
   app.decorate("messaggiService", messaggiService);
   app.decorate("dispositiviService", dispositiviService);
   app.decorate("accessiConPassword", accessiConPassword);
+  app.decorate("accessoDispositivi", accessoDispositivi);
   app.decorate("battito", battito);
 
   registerFederationRoutes(app, { battito, endpoint, federation, identity: identityService });
