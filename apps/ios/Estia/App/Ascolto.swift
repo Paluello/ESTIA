@@ -46,6 +46,9 @@ final class Ascolto: ObservableObject {
     /// cancellato: la domanda in corso finisce da sé entro 25 secondi, e la
     /// sua risposta si butta.
     func ascolta(_ casa: Casa) async {
+        #if DEBUG
+        if Demo.attiva { return }
+        #endif
         var cursore: String?
         var pausa: Double = 1
         var ultimoTutto = ContinuousClock.now

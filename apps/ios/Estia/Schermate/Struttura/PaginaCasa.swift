@@ -33,9 +33,10 @@ struct SchermataCasa: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 22)
                 .padding(.bottom, 40)
+                .colonna()
             }
         }
-        .ignoresSafeArea(edges: .top)
+        .pavimentoFinoInCima()
         .background(Tema.sfondo)
         .navigationTitle(casa.nomeIstanza)
         .navigationBarTitleDisplayMode(.inline)
@@ -228,9 +229,10 @@ struct SchermataInvito: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 26)
                 .padding(.bottom, 40)
+                .colonna()
             }
         }
-        .ignoresSafeArea(edges: .top)
+        .pavimentoFinoInCima()
         .background(Tema.sfondo)
         .navigationTitle(Frasi.t("app_ui.invita"))
         .navigationBarTitleDisplayMode(.inline)
@@ -395,6 +397,7 @@ struct SchermataRichieste: View {
             RichiesteDiIngresso()
         }
         .listStyle(.plain)
+        .colonnaDiElenco()
         .scrollContentBackground(.hidden)
         .background(Tema.sfondo)
         .navigationTitle(Frasi.t("inviti.chi_ha_chiesto"))

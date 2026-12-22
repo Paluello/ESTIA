@@ -294,7 +294,7 @@ struct BozzaConversazione: View {
         }
         .navigationTitle(destinatario.nome)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
+        .senzaBarraSotto()
         .onAppear { scrivendo = true }
     }
 

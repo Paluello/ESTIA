@@ -283,6 +283,7 @@ struct ElencoDispositivi: View {
                 .listRowBackground(Tema.rigaGruppo)
             }
         }
+        .colonnaDiElenco()
         .scrollContentBackground(.hidden)
         .background(Tema.fondoGruppi)
         .disabled(lavoro != nil)

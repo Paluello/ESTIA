@@ -79,6 +79,7 @@ struct SchermataPersona: View {
                     .padding(.top, 80)
                 }
             }
+            .colonna()
         }
         .background(Tema.sfondo)
         // Il nome sta già grande nella pagina: in alto resta per il pulsante

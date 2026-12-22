@@ -218,6 +218,7 @@ struct Bacheca: View {
         .padding(.leading, 14)
         .padding(.trailing, 6)
         .padding(.vertical, 4)
+        .colonna()
         .background(Tema.sfondo)
     }
 }
@@ -258,6 +259,7 @@ private struct ColonnaBacheca: View {
                     }
                 }
             }
+            .colonna()
         }
         .refreshable { await bacheca.carica(lente, casa: casa) }
     }

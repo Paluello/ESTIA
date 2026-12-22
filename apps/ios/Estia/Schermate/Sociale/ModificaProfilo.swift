@@ -133,6 +133,7 @@ struct SchermataModificaProfilo: View {
                         .listRowBackground(Color.clear)
                 }
             }
+            .colonnaDiElenco()
             .scrollContentBackground(.hidden)
             .background(Tema.fondoGruppi)
             .navigationTitle(Frasi.t("modifica.titolo"))
@@ -333,6 +334,7 @@ struct SchermataPresenza: View {
                     .listRowBackground(Color.clear)
             }
         }
+        .colonnaDiElenco()
         .scrollContentBackground(.hidden)
         .background(Tema.fondoGruppi)
         .navigationTitle(Frasi.t("sezioni.presenza"))

@@ -48,6 +48,7 @@ struct SchermataEliminaAccount: View {
             }
             .listRowBackground(Tema.rigaGruppo)
         }
+        .colonnaDiElenco()
         .scrollContentBackground(.hidden)
         .background(Tema.fondoGruppi)
         .navigationTitle(Frasi.t("account.elimina.titolo"))

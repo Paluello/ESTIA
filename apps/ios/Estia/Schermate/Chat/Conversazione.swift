@@ -116,6 +116,15 @@ final class StatoConversazione: ObservableObject {
     func avvia(casa: Casa, nonLetti: UInt32) async {
         guard !pronta else { return }
         self.casa = casa
+        #if DEBUG
+        if Demo.attiva {
+            messaggi = Demo.messaggi(id)
+            apertura = .pronta
+            nonLettiDa = primoNonLetto(nonLetti)
+            pronta = true
+            return
+        }
+        #endif
         // Una Casa che non risponde non lascia la chat ferma su «Apro la
         // conversazione…»: dopo un po' lo si dice. Se poi la risposta arriva,
         // la chat si apre lo stesso.
@@ -545,6 +554,7 @@ struct SchermataConversazione: View {
                 .padding(.horizontal, 10)
                 .padding(.top, 8)
                 .padding(.bottom, 4)
+                .colonna()
             }
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .defaultScrollAnchor((inFondo || tieniIlFondo) ? UnitPoint.bottom : UnitPoint.top, for: .sizeChanges)
@@ -578,10 +588,10 @@ struct SchermataConversazione: View {
             .task { await avvio(lettore) }
         }
         .background(Tema.sfondo)
-        .safeAreaInset(edge: .bottom, spacing: 0) { campo }
+        .safeAreaInset(edge: .bottom, spacing: 0) { campo.colonna() }
         .navigationTitle(nome)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
+        .senzaBarraSotto()
         .toolbar { testataDellaBarra }
         .sheet(isPresented: $info) {
             InfoGruppo(

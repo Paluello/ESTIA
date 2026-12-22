@@ -45,6 +45,7 @@ struct Profilo: View {
 /// Le impostazioni, fatte come quelle dell'iPhone: in cima chi sei, poi gruppi
 /// di righe con l'icona colorata, il valore di adesso e la freccetta.
 struct SchermataImpostazioni: View {
+    @Environment(\.horizontalSizeClass) private var larghezza
     @EnvironmentObject private var casa: Casa
     @EnvironmentObject private var persone: PersoneDellaCasa
     @AppStorage(Aspetto.chiave) private var aspetto: Aspetto = .automatico
@@ -196,10 +197,12 @@ struct SchermataImpostazioni: View {
             .listRowBackground(Tema.rigaGruppo)
         }
         .listStyle(.insetGrouped)
+        .colonnaDiElenco()
         .scrollContentBackground(.hidden)
         .background(Tema.fondoGruppi)
         .navigationTitle(Frasi.t("nav.impostazioni"))
-        .navigationBarTitleDisplayMode(.large)
+        // Il titolo grande sta contro il bordo, lontano dai riquadri in mezzo.
+        .navigationBarTitleDisplayMode(larghezza == .regular ? .inline : .large)
         .refreshable { await leggi() }
         .task { await leggi() }
         .sheet(isPresented: $modifica) {
@@ -360,6 +363,7 @@ struct SchermataIcona: View {
         }
         .font(Tema.corpo())
         .listStyle(.insetGrouped)
+        .colonnaDiElenco()
         .scrollContentBackground(.hidden)
         .background(Tema.fondoGruppi)
         .navigationTitle(Frasi.t("app_ui.icona"))

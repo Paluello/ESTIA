@@ -42,7 +42,7 @@ struct SchermataPassword: View {
                     .font(Tema.corpo(.callout))
                     .foregroundStyle(Tema.testoTenue)
             }
-            .listRowBackground(Tema.superficie)
+            .listRowBackground(Tema.rigaGruppo)
 
             Section {
                 if serve {
@@ -60,13 +60,13 @@ struct SchermataPassword: View {
                     Text(Frasi.t("comune.password_minimo", ["n": "\(Self.minimo)"]))
                 }
             }
-            .listRowBackground(Tema.superficie)
+            .listRowBackground(Tema.rigaGruppo)
 
             if let errore {
                 Section {
                     Text(errore).foregroundStyle(Tema.pericolo)
                 }
-                .listRowBackground(Tema.superficie)
+                .listRowBackground(Tema.rigaGruppo)
             }
 
             Section {
@@ -81,10 +81,11 @@ struct SchermataPassword: View {
                 }
                 .disabled(!pronta)
             }
-            .listRowBackground(Tema.superficie)
+            .listRowBackground(Tema.rigaGruppo)
         }
+        .colonnaDiElenco()
         .scrollContentBackground(.hidden)
-        .background(Tema.sfondo)
+        .background(Tema.fondoGruppi)
         .navigationTitle(Frasi.t(
             stato?.provvisoria == true ? "account.password.provvisoria.titolo" : "account.password.titolo"))
         .navigationBarTitleDisplayMode(.inline)
