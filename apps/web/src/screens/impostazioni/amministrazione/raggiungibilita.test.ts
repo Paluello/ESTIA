@@ -74,6 +74,10 @@ describe("che cosa si dice di una casa collegata", () => {
 
     expect(segnaleDi(viva)).toBe("raggiungibile");
     expect(fraseDi(viva, ADESSO)).toBe("Ha risposto 2 minuti fa, per collegamento diretto.");
+    // Con il collegamento di adesso, vince lui e si dice anche quanto ci mette.
+    expect(fraseDi({ ...viva, collegamento: { ritardoMs: 148, via: "relay" } }, ADESSO)).toBe(
+      "Ha risposto 2 minuti fa, attraverso un relay (148 ms).",
+    );
   });
 });
 

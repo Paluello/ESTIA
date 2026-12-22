@@ -46,6 +46,7 @@ export interface BattitoConsultabile {
 function toView(
   record: RemoteInstanceRecord,
   battito?: BattitoConsultabile,
+  collegamento?: FederatedInstanceView["collegamento"],
 ): FederatedInstanceView {
   // Solo per le collegate: il battito non guarda le altre, e mostrare «non
   // risponde» per una casa che nessuno ha mai interrogato sarebbe una diagnosi
@@ -53,6 +54,7 @@ function toView(
   const stato = record.state === "collegata" ? battito?.statoDi(record.publicKey) : undefined;
 
   return {
+    ...(collegamento === undefined ? {} : { collegamento }),
     createdAt: record.createdAt,
     declaredName: record.declaredName,
     lastReachedVia: record.lastReachedVia,
@@ -81,7 +83,11 @@ export function registerFederationRoutes(
   },
 ): void {
   const view = (): FederationView => ({
-    instances: services.federation.list().map((record) => toView(record, services.battito)),
+    instances: services.federation
+      .list()
+      .map((record) =>
+        toView(record, services.battito, services.federation.collegamentoCon(record.publicKey)),
+      ),
     networkOn: services.endpoint.isOpen,
     reachableByKey: services.endpoint.reachableByKey,
     ...(services.endpoint.endpointId === undefined

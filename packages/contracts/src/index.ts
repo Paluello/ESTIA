@@ -1790,6 +1790,11 @@ export interface FederatedInstanceView {
     /** Quando l'istanza tornerà a chiedere: è l'arretramento, reso visibile. */
     prossimoTentativo: string;
   };
+  /**
+   * La strada dell'ultima risposta e quanto ci mette un'andata e ritorno.
+   * Assente finché, da quando l'istanza è accesa, quella casa non ha risposto.
+   */
+  collegamento?: { via: "diretto" | "relay"; ritardoMs: number };
 }
 
 export const federatedInstanceSchema = {
@@ -1804,6 +1809,15 @@ export const federatedInstanceSchema = {
       properties: {
         raggiungibile: { type: "boolean" },
         prossimoTentativo: { type: "string" },
+      },
+    },
+    collegamento: {
+      type: "object",
+      additionalProperties: false,
+      required: ["via", "ritardoMs"],
+      properties: {
+        via: { type: "string", enum: ["diretto", "relay"] },
+        ritardoMs: { type: "integer", minimum: 0 },
       },
     },
     publicKey: { type: "string" },
