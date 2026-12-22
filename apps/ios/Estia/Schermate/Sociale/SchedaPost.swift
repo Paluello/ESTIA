@@ -351,6 +351,15 @@ struct IndiceVisore: Identifiable {
 
 /// Le foto di un post: una sola alle sue proporzioni, più d'una in un
 /// carosello che si sfoglia, con il segno di quale si sta guardando.
+/// Il dito sta sfogliando le foto di un post. La Home lo guarda per non
+/// scambiare quel gesto col passaggio dalla Casa alla Rete.
+@MainActor
+enum Sfoglio {
+    private static var ultimo = Date.distantPast
+    static func segna() { ultimo = .now }
+    static var appenaFatto: Bool { Date.now.timeIntervalSince(ultimo) < 0.5 }
+}
+
 struct GalleriaPost: View {
     let post: Post
     var apri: (Int) -> Void
@@ -376,6 +385,7 @@ struct GalleriaPost: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
+                .simultaneousGesture(DragGesture(minimumDistance: 10).onChanged { _ in Sfoglio.segna() })
                 .overlay(alignment: .topTrailing) {
                     Text("\(pagina + 1)/\(post.images.count)")
                         .font(Tema.corpo(.caption, peso: .semibold))

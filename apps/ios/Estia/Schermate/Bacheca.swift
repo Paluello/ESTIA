@@ -174,6 +174,7 @@ struct Bacheca: View {
             .simultaneousGesture(
                 DragGesture(minimumDistance: 30)
                     .onEnded { gesto in
+                        guard !Sfoglio.appenaFatto else { return }
                         let dx = gesto.translation.width
                         guard abs(dx) > 90, abs(dx) > abs(gesto.translation.height) * 2 else { return }
                         withAnimation(.snappy(duration: 0.25)) {
