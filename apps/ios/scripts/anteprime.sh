@@ -54,7 +54,9 @@ if [ "$famiglia" = iPad ]; then
   # Come se fosse girato: la disposizione larga, rimpicciolita (Demo.swift).
   for s in home conversazione impostazioni; do scatta "$s-orizzontale" "ipad-$s-orizzontale"; done
 else
-  for s in home rete messaggi conversazione notifiche profilo profilo-rete persona vicino nuovo-messaggio bozza casa vicina spenta vicine post scrivi scrivi-rete impostazioni impostazioni-giu trovarti invito cerca stretta; do
+  for s in home rete messaggi conversazione notifiche profilo profilo-rete persona vicino nuovo-messaggio bozza casa vicina spenta vicine post scrivi scrivi-rete impostazioni impostazioni-giu trovarti invito cerca stretta \
+    ingresso ingresso-invito ingresso-nome ingresso-password ingresso-presentati ingresso-attesa \
+    ingresso-rientra ingresso-credenziali ingresso-numero ingresso-senza; do
     scatta "$s" "$s"
   done
   xcrun simctl ui "$simulatore" appearance dark

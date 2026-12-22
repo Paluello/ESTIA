@@ -85,7 +85,8 @@ final class Casa: ObservableObject {
         if Demo.attiva {
             utente = Demo.utente
             istanza = Demo.istanza
-            fase = .dentro
+            accesso = Demo.accesso
+            fase = Demo.fase
             return
         }
         #endif
