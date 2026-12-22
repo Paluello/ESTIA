@@ -392,4 +392,145 @@ describe("Ho già un account (ADR 0054)", () => {
       expect((await app.messaggiService.getGroupInfo(bruno.id, prima)).epoch).toBe(1);
     });
   });
+
+  /** Il codice di un QR «Aggiungi un dispositivo» emesso per Anna. */
+  const codiceDelQr = (app: FastifyInstance, token: string): string =>
+    app.accessoDispositivi.emetti(app.identityService.authenticate(token)!.user.id, {
+      chiave: "casa",
+    }).codice;
+
+  const registra = async (
+    app: FastifyInstance,
+    token: string,
+  ): Promise<{ id: string; approvatoIl: string | null }> =>
+    (
+      await app.inject({
+        headers: bearer(token),
+        method: "POST",
+        payload: { algorithm: ALGORITMO, publicKey: chiaveDiFirma() },
+        url: "/api/v1/dispositivi/chiave",
+      })
+    ).json().device;
+
+  const accessiVisti = async (
+    app: FastifyInstance,
+    token: string,
+  ): Promise<{ id: string; scelte: number[] }[]> =>
+    (
+      await app.inject({
+        headers: bearer(token),
+        method: "GET",
+        url: "/api/v1/dispositivi/accessi",
+      })
+    ).json().accessi;
+
+  const conferma = (app: FastifyInstance, token: string, id: string, numero: number) =>
+    app.inject({
+      headers: bearer(token),
+      method: "POST",
+      payload: { numero },
+      url: `/api/v1/dispositivi/accessi/${id}/conferma`,
+    });
+
+  const chiediIlSi = (app: FastifyInstance, token: string) =>
+    app.inject({ headers: bearer(token), method: "POST", url: "/api/v1/dispositivi/accessi" });
+
+  it("dopo il QR si resta fuori finché non si tocca il numero, poi si entra con le chat", async () => {
+    await conLaCasa(async ({ app, approvato }) => {
+      const vecchio = await approvato();
+      const chiave = chiaveDiRete();
+      const codice = codiceDelQr(app, vecchio);
+      const esito = app.accessiConPassword.conCodice(chiave, codice, "iPhone nuovo");
+      if (esito?.esito !== "in_attesa") throw new Error(String(esito?.esito));
+      expect(apre(app, chiave)).toBe(false);
+      // Il codice vale una volta sola, anche se si aspetta ancora.
+      expect(app.accessiConPassword.conCodice(chiaveDiRete(), codice, "x")).toBeUndefined();
+
+      const [accesso] = await accessiVisti(app, vecchio);
+      expect((await conferma(app, vecchio, accesso!.id, esito.numero)).statusCode).toBe(200);
+
+      const { sessionId, userId } = app.accessiConPassword.sessioneDi(chiave)!;
+      const device = app.dispositiviService.registerKey(userId, sessionId, {
+        algorithm: ALGORITMO,
+        publicKey: chiaveDiFirma(),
+      });
+      expect(device.approvatoIl).not.toBeNull();
+    });
+  });
+
+  it("il QR del primo dispositivo di un account fa entrare subito, già approvato", async () => {
+    await conLaCasa(async ({ app }) => {
+      const { token } = await app.identityService.login({ password: PASSWORD, username: "anna" });
+      const chiave = chiaveDiRete();
+      const esito = app.accessiConPassword.conCodice(chiave, codiceDelQr(app, token), "iPhone");
+      expect(esito?.esito).toBe("ammesso");
+      expect(apre(app, chiave)).toBe(true);
+    });
+  });
+
+  it("un browser già dentro chiede il numero, e quando lo si tocca legge le chat", async () => {
+    await conLaCasa(async ({ app, approvato }) => {
+      const vecchio = await approvato();
+      const { token } = await app.identityService.login({ password: PASSWORD, username: "anna" });
+      expect((await registra(app, token)).approvatoIl).toBeNull();
+
+      const attesa = await chiediIlSi(app, token);
+      expect(attesa.statusCode).toBe(200);
+      expect(attesa.json()).toMatchObject({ recupero: false });
+      // Chi aspetta non può vedere, né toccare, il proprio numero.
+      expect((await accessiVisti(app, token)) ?? []).toHaveLength(0);
+
+      const [accesso] = await accessiVisti(app, vecchio);
+      expect((await conferma(app, token, accesso!.id, attesa.json().numero)).statusCode).toBe(403);
+      expect((await conferma(app, vecchio, accesso!.id, attesa.json().numero)).statusCode).toBe(
+        200,
+      );
+      const mio = await app.inject({
+        headers: bearer(token),
+        method: "GET",
+        url: "/api/v1/dispositivi/chiave/me",
+      });
+      expect(mio.json().device.approvatoIl).not.toBeNull();
+      // Chi è approvato non ha niente da chiedere.
+      expect((await chiediIlSi(app, token)).statusCode).toBe(404);
+    });
+  });
+
+  it("un numero sbagliato non apre le chat al browser che lo ha chiesto", async () => {
+    await conLaCasa(async ({ app, approvato }) => {
+      const vecchio = await approvato();
+      const { token } = await app.identityService.login({ password: PASSWORD, username: "anna" });
+      await registra(app, token);
+      const { numero } = (await chiediIlSi(app, token)).json();
+      const [accesso] = await accessiVisti(app, vecchio);
+      const altro = accesso!.scelte.find((n) => n !== numero)!;
+      expect((await conferma(app, vecchio, accesso!.id, altro)).statusCode).toBe(409);
+      expect((await conferma(app, vecchio, accesso!.id, numero)).statusCode).toBe(404);
+      expect((await chiediIlSi(app, token)).statusCode).toBe(200);
+    });
+  });
+
+  it("chi amministra riapre l'account anche a un browser che ha chiesto il numero", async () => {
+    await conLaCasa(async ({ app, admin, approvato }) => {
+      const vecchio = await approvato();
+      const { token } = await app.identityService.login({ password: PASSWORD, username: "anna" });
+      await registra(app, token);
+      await chiediIlSi(app, token);
+
+      const { accessi } = (
+        await app.inject({ headers: bearer(admin), method: "GET", url: "/api/v1/admin/accessi" })
+      ).json() as { accessi: { id: string }[] };
+      expect(accessi).toHaveLength(1);
+      const riaperto = await app.inject({
+        headers: bearer(admin),
+        method: "POST",
+        url: `/api/v1/admin/accessi/${accessi[0]!.id}/riapri`,
+      });
+      expect(riaperto.statusCode).toBe(200);
+      // Il browser resta dentro, approvato; il dispositivo di prima esce.
+      expect(app.identityService.authenticate(vecchio)).toBeUndefined();
+      expect((await chiediIlSi(app, token)).statusCode).toBe(404);
+      expect(await accessiVisti(app, token)).toEqual([]);
+    });
+  });
 });

@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
 
 import { loadConfig, type AppConfig } from "@estia/config";
 import {
@@ -198,6 +198,41 @@ async function dispositivoDi(rig: Rig, token: string, etichetta: string) {
 }
 
 describe("l'accesso del Dispositivo (ADR 0044)", () => {
+  it("un'app che sa aspettare riceve il numero, e intanto la sua chiave non apre l'API", async () => {
+    await conLaCasa(async (rig) => {
+      // Il browser di Alice è il suo primo dispositivo approvato.
+      const { publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+      const jwk = publicKey.export({ format: "jwk" });
+      await rig.app.inject({
+        headers: bearer(rig.alice),
+        method: "POST",
+        payload: {
+          algorithm: "MLS-P256-v1",
+          publicKey: Buffer.concat([
+            Buffer.from([4]),
+            Buffer.from(jwk.x ?? "", "base64url"),
+            Buffer.from(jwk.y ?? "", "base64url"),
+          ]).toString("base64"),
+        },
+        url: "/api/v1/dispositivi/chiave",
+      });
+      const dispositivo = await rig.dispositivo();
+      const ingresso = await emetti(rig.app, rig.alice);
+      const esito = (await entra(dispositivo, ingresso.ticket ?? "", {
+        attesa: true,
+        codice: ingresso.codice,
+        etichetta: "iPhone di Alice",
+      })) as unknown as { esito: string; numero: number } | undefined;
+      expect(esito?.esito).toBe("in_attesa");
+      expect(esito?.numero).toBeGreaterThanOrEqual(10);
+      await expect(
+        dispositivo
+          .connect(ingresso.ticket ?? "", ALPN_DISPOSITIVO)
+          .then((c) => chiedi(c, "GET", "/api/v1/auth/me")),
+      ).rejects.toThrow();
+    });
+  });
+
   it("dal QR all'API dei membri, sullo stream", async () => {
     await conLaCasa(async (rig) => {
       const ingresso = await emetti(rig.app, rig.alice);

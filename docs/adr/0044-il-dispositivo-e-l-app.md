@@ -105,7 +105,7 @@ Mai con un'altra Casa, mai con un altro dispositivo. Quando Anna legge un post d
 
 1. L'app **inquadra un QR** che porta la chiave della Casa — mostrato dal pannello in casa, o contenuto in un invito.
 2. Manda alla Casa la propria chiave, sul collegamento appena aperto verso quella chiave.
-3. Qualcuno dice di sì: l'amministratore o l'invito per il primo dispositivo, un dispositivo già posseduto per i successivi ([ADR 0040](0040-un-membro-ha-piu-di-un-dispositivo.md)).
+3. Qualcuno dice di sì: l'amministratore o l'invito per il primo dispositivo, un dispositivo già posseduto per i successivi ([ADR 0040](0040-un-membro-ha-piu-di-un-dispositivo.md)), toccando il numero che il nuovo mostra ([ADR 0054](0054-ho-gia-un-account.md) §7).
 4. Da lì la Casa riconosce il dispositivo da ovunque.
 
 La chiave della Casa passa dalla fotocamera, non dalla rete: chi vuole sostituirsi alla Casa deve sostituire il foglio.

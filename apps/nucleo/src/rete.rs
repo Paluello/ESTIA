@@ -205,7 +205,13 @@ impl Rete {
         };
         let connessione = self.collega(&casa, ALPN_INGRESSO).await?;
         let (mut invio, mut ricezione) = connessione.open_bi().await.context("stream rifiutato")?;
-        let domanda = serde_json::json!({ "codice": collegamento.codice, "etichetta": etichetta });
+        let domanda = serde_json::json!({
+            "codice": collegamento.codice,
+            "etichetta": etichetta,
+            // Questa app sa mostrare il numero e aspettare (ADR 0054). Una
+            // Casa di prima ignora il campo e fa entrare subito.
+            "attesa": true,
+        });
         invio.write_all(&serde_json::to_vec(&domanda)?).await?;
         invio.finish()?;
         let grezzo =
@@ -216,14 +222,10 @@ impl Rete {
         connessione.close(0u32.into(), b"");
         let risposta: serde_json::Value =
             serde_json::from_slice(&grezzo).map_err(|_| anyhow!("codice non accettato"))?;
-        if risposta.get("esito").and_then(|e| e.as_str()) != Some("ammesso") {
-            bail!("codice non accettato");
+        match risposta.get("esito").and_then(|e| e.as_str()) {
+            Some("ammesso" | "in_attesa") => Ok((casa, risposta)),
+            _ => bail!("codice non accettato"),
         }
-        let utente = risposta
-            .get("utente")
-            .cloned()
-            .unwrap_or(serde_json::Value::Null);
-        Ok((casa, utente))
     }
 
     /// La domanda con invito di chi non è ancora membro, sullo stesso ALPN

@@ -249,6 +249,7 @@ fun Messaggi(
         if (id == null) {
             custodia.SaveableStateProvider("elenco") {
                 ElencoConversazioni(
+                    casa = casa,
                     // Le conversazioni a due senza nemmeno un messaggio non si
                     // mostrano, come in ogni chat: si ritrovano scegliendo la persona.
                     conversazioni = conversazioni.filter { it.gruppo || it.ultimoMessaggioIl != null || it.nonLetti > 0u },

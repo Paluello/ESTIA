@@ -2,6 +2,8 @@ import { useState } from "react";
 
 import { api } from "../../api.js";
 import { allineaOvunque } from "../../mls/ovunque.js";
+import { SbloccaLeChat } from "../../components/SbloccaLeChat.js";
+import { StatoDelRecupero } from "../../components/StatoDelRecupero.js";
 import { useAvvisi } from "../../avvisi.js";
 import { t, tc, tn, useT } from "../../lingua.js";
 import { FRASE_MINIMA } from "../../mls/dispositivo.js";
@@ -139,11 +141,15 @@ export function Chat(): React.ReactElement {
       )}
 
       {ilMioCodice !== undefined && (
-        <div className="card stack">
-          <h2 className="gruppo">{t("chat_chiavi.il_mio_codice")}</h2>
-          <p className="richiesta__codice">{ilMioCodice}</p>
-          <p className="muted chiavi__testo">{t("chat_chiavi.confronta")}</p>
-        </div>
+        <>
+          <SbloccaLeChat ricontrolla={ricarica} token={token} />
+          {/* La strada di prima, per un dispositivo che i numeri non li mostra. */}
+          <details className="card">
+            <summary>{t("chat_chiavi.il_mio_codice")}</summary>
+            <p className="richiesta__codice">{ilMioCodice}</p>
+            <p className="muted chiavi__testo">{t("chat_chiavi.confronta")}</p>
+          </details>
+        </>
       )}
 
       <div className="card stack" id="chiavi">
@@ -163,6 +169,8 @@ export function Chat(): React.ReactElement {
         )}
         <p className="muted chiavi__testo">{comeFunzionano()}</p>
       </div>
+
+      <StatoDelRecupero />
 
       <div className="card">
         <h2 className="gruppo">{t("chat_chiavi.copia.titolo")}</h2>

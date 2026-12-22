@@ -3,6 +3,8 @@ import { Outlet, useLocation } from "react-router-dom";
 
 import { applicaPreferenze } from "../aspetto.js";
 import { Connection } from "../components/Connection.js";
+import { RichiesteDiAccesso } from "../components/RichiesteDiAccesso.js";
+import { PasswordProvvisoria } from "../components/PasswordProvvisoria.js";
 import { NotificheProvider } from "../notifiche.js";
 import { useApp } from "../state.js";
 import { DaFareProvider } from "../screens/casa/da-fare.js";
@@ -75,11 +77,13 @@ export function AppShell(): React.ReactElement {
               <TopBar />
               <div className="app__main" id="contenuto" tabIndex={-1}>
                 <Connection />
+                <PasswordProvvisoria />
                 <Outlet />
               </div>
             </div>
 
             <TabBar />
+            <RichiesteDiAccesso />
           </div>
         </DaFareProvider>
       </NotificheProvider>

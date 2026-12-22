@@ -99,7 +99,7 @@ private fun daQuantoTempo(iso: String?): String? {
 }
 
 /** «28 nov 2026, 10:00», nella lingua dell'app. */
-private fun dataMedia(iso: String): String = runCatching {
+internal fun dataMedia(iso: String): String = runCatching {
     val formato = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         .withLocale(Locale.forLanguageTag(Frasi.lingua))
     Instant.parse(iso).atZone(ZoneId.systemDefault()).format(formato)
@@ -137,8 +137,9 @@ internal fun CodiceDaConfrontare(codice: String, modifier: Modifier = Modifier) 
  * Con `onRicontrolla` c'è un pulsante per ricontrollare subito.
  */
 @Composable
-internal fun AttesaDelSi(codice: String, onRicontrolla: (suspend () -> Unit)?, modifier: Modifier = Modifier) {
+internal fun AttesaDelSi(casa: Casa, codice: String, onRicontrolla: (suspend () -> Unit)?, modifier: Modifier = Modifier) {
     var controllo by remember { mutableStateOf(false) }
+    var confronto by remember { mutableStateOf(false) }
     val ambito = rememberCoroutineScope()
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -146,20 +147,13 @@ internal fun AttesaDelSi(codice: String, onRicontrolla: (suspend () -> Unit)?, m
             Icon(Icons.Filled.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Text(Frasi.t("chiavi.in_attesa.titolo"), style = MaterialTheme.typography.titleLarge)
         }
-        Text(
-            Frasi.t("chiavi.in_attesa.testo"),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                Frasi.t("chat_chiavi.il_mio_codice"),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        SbloccaLeChat(casa, onRicontrolla)
+        // La strada di prima, per un dispositivo che i numeri non li mostra.
+        TextButton(onClick = { confronto = !confronto }) { Text(Frasi.t("chat_chiavi.il_mio_codice")) }
+        if (confronto) {
             CodiceDaConfrontare(codice)
+            Text(Frasi.t("app_dispositivi.in_attesa.cosa_fare"), style = MaterialTheme.typography.bodyMedium)
         }
-        Text(Frasi.t("app_dispositivi.in_attesa.cosa_fare"), style = MaterialTheme.typography.bodyMedium)
         if (onRicontrolla != null) {
             OutlinedButton(
                 onClick = {
@@ -345,7 +339,7 @@ fun ElencoDispositivi(
                             shape = RoundedCornerShape(20.dp),
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         ) {
-                            AttesaDelSi(chi.codice, onRicontrolla = { carica() }, modifier = Modifier.padding(20.dp))
+                            AttesaDelSi(casa, chi.codice, onRicontrolla = { carica() }, modifier = Modifier.padding(20.dp))
                         }
                     }
                 }

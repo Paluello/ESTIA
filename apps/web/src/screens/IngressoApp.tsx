@@ -1,8 +1,9 @@
 import type { AuthenticatedUser } from "@estia/contracts";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useT } from "../lingua.js";
-import { entraConCollegamento } from "../piattaforma/app.js";
+import { AttesaDelNumero } from "../components/AttesaDelNumero.js";
+import { controllaIngresso, entraConCollegamento, type EsitoDelQr } from "../piattaforma/app.js";
 import { Alert, Button, TextField } from "../ui/index.js";
 
 /**
@@ -22,19 +23,54 @@ export function IngressoApp({
   const [collegamento, setCollegamento] = useState("");
   const [errore, setErrore] = useState<string | undefined>();
   const [occupato, setOccupato] = useState(false);
+  const [attesa, setAttesa] = useState<Extract<EsitoDelQr, { esito: "in_attesa" }> | undefined>();
+
+  // Il sì arriva alla Casa, non qui: si chiede finché la chiave non apre.
+  useEffect(() => {
+    if (attesa === undefined) {
+      return;
+    }
+    let vivo = true;
+    let inCorso = false;
+    const timer = window.setInterval(() => {
+      if (inCorso) {
+        return;
+      }
+      inCorso = true;
+      void controllaIngresso()
+        .then((utente) => {
+          if (vivo && utente !== null) {
+            onEntrato(utente);
+          }
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          inCorso = false;
+        });
+    }, 4000);
+    return () => {
+      vivo = false;
+      window.clearInterval(timer);
+    };
+  }, [attesa, onEntrato]);
 
   const collega = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault();
     setOccupato(true);
     setErrore(undefined);
     try {
-      const utente = await entraConCollegamento(
+      const esito = await entraConCollegamento(
         collegamento,
         navigator.userAgent.includes("Mobile")
           ? t("comune.dispositivo.telefono")
           : t("comune.dispositivo.computer"),
       );
-      onEntrato(utente as AuthenticatedUser);
+      if (esito.esito === "in_attesa") {
+        setAttesa(esito);
+      } else {
+        // La forma ridotta dell'ingresso: il resto lo rilegge `App`.
+        onEntrato(esito.utente as AuthenticatedUser);
+      }
     } catch (causa) {
       const testo = String(causa);
       setErrore(
@@ -46,6 +82,23 @@ export function IngressoApp({
       setOccupato(false);
     }
   };
+
+  if (attesa !== undefined) {
+    return (
+      <main className="porta">
+        <header className="porta__testa">
+          <h1 className="porta__nome">{t("ingresso_app.conferma.titolo")}</h1>
+        </header>
+        <div className="porta__corpo stack">
+          <AttesaDelNumero dispositivi={attesa.dispositivi} numero={attesa.numero} />
+          <p className="muted">{t("ingresso_app.conferma.amministratore")}</p>
+          <Button block onClick={() => setAttesa(undefined)} variant="quiet">
+            {t("ingresso_app.attesa.annulla")}
+          </Button>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="porta">

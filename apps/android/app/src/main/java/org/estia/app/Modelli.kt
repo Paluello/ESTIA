@@ -281,6 +281,19 @@ data class AccessoInAttesa(
 @Serializable
 data class ElencoAccessi(val accessi: List<AccessoInAttesa>)
 
+/** Il numero di un dispositivo già dentro che aspetta il sì. */
+@Serializable
+data class AttesaDelNumero(
+    val numero: Int,
+    val scadeIl: String,
+    val dispositivi: List<String>,
+    val recupero: Boolean,
+)
+
+/** Se la password è provvisoria, e se per cambiarla serve quella attuale (ADR 0058). */
+@Serializable
+data class StatoPassword(val provvisoria: Boolean, val serveAttuale: Boolean)
+
 /** Se l'account ha un codice di recupero. */
 @Serializable
 data class StatoRecupero(val impostata: Boolean, val creataIl: String? = null)

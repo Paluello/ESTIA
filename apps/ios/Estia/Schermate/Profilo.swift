@@ -171,6 +171,9 @@ struct SchermataImpostazioni: View {
                 NavigationLink(destination: SchermataDiagnostica()) {
                     RigaImpostazione(titolo: Frasi.t("app_ui.diagnostica"), simbolo: "stethoscope", colore: .grigio)
                 }
+                NavigationLink(destination: SchermataPassword()) {
+                    RigaImpostazione(titolo: Frasi.t("account.password.titolo"), simbolo: "key.fill", colore: .grigio)
+                }
                 NavigationLink(destination: SchermataEliminaAccount()) {
                     RigaImpostazione(titolo: Frasi.t("account.elimina.titolo"), simbolo: "trash.fill", colore: .rosso)
                 }

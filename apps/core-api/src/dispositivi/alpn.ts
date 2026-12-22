@@ -134,8 +134,18 @@ export class ServizioIngresso implements AlpnService {
         return;
       }
 
-      const { codice, etichetta } = domanda as { codice: string; etichetta: string };
-      const esito = this.#accesso.ammetti(chiave, codice, etichetta);
+      const { attesa, codice, etichetta } = domanda as {
+        attesa?: unknown;
+        codice: string;
+        etichetta: string;
+      };
+      // Un'app che sa aspettare resta fuori finché non si tocca il numero, e
+      // poi entra con le chat. Quelle di prima non saprebbero leggere «in
+      // attesa»: entrano come sempre, e chiedono il sì da dentro.
+      const esito =
+        attesa === true && this.#accessi !== undefined
+          ? this.#accessi.conCodice(chiave, codice, etichetta)
+          : this.#accesso.ammetti(chiave, codice, etichetta);
 
       if (esito === undefined) {
         chiudi(connection);

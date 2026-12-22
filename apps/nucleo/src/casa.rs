@@ -41,6 +41,16 @@ pub struct Ingresso {
     pub utente: String,
 }
 
+/// Com'è andato il QR «Aggiungi un dispositivo»: uno dei due c'è sempre.
+#[derive(uniffi::Record)]
+pub struct EsitoIngresso {
+    /// Dentro: è il primo dispositivo dell'account, o la Casa è di prima.
+    pub ingresso: Option<Ingresso>,
+    /// Fuori, finché un dispositivo già approvato non tocca il numero
+    /// (ADR 0054): lo dice [`Collegamento::controlla_richiesta`].
+    pub attesa: Option<EsitoAccesso>,
+}
+
 /// Chi chiede di entrare con un invito: è la richiesta del modulo web.
 #[derive(uniffi::Record)]
 pub struct DomandaDiEntrare {
@@ -71,6 +81,30 @@ pub struct Collegamento {
     deposito: Arc<dyn Deposito>,
     casa: Mutex<Option<Casa>>,
     in_attesa: Mutex<Option<Casa>>,
+}
+
+/// L'attesa del numero, come la Casa la racconta.
+fn in_attesa_da(risposta: &serde_json::Value) -> EsitoAccesso {
+    EsitoAccesso {
+        ammesso: false,
+        numero: risposta
+            .get("numero")
+            .and_then(|v| v.as_u64())
+            .and_then(|n| u8::try_from(n).ok()),
+        dispositivi: risposta
+            .get("dispositivi")
+            .and_then(|v| v.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|d| d.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default(),
+        recupero: risposta
+            .get("recupero")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false),
+    }
 }
 
 fn leggi_casa(deposito: &Arc<dyn Deposito>, nome: &str) -> Result<Option<Casa>, ErroreNucleo> {
@@ -126,17 +160,18 @@ impl Collegamento {
         self.casa.lock().unwrap().as_ref().map(|c| c.chiave.clone())
     }
 
-    /// L'ingresso con il collegamento del QR (`estia://ingresso?...`). Se la
-    /// Casa accetta, la si ricorda. Un rifiuto non dice il motivo, perché la
+    /// L'ingresso con il collegamento del QR (`estia://ingresso?...`). Se
+    /// l'account ha già un dispositivo si aspetta che tocchi il numero, come
+    /// dopo nome e password. Se la Casa accetta, la si ricorda. Un rifiuto non dice il motivo, perché la
     /// Casa non lo dice.
     pub async fn entra(
         &self,
         collegamento: String,
         etichetta: String,
-    ) -> Result<Ingresso, ErroreNucleo> {
+    ) -> Result<EsitoIngresso, ErroreNucleo> {
         let collegamento = CollegamentoIngresso::leggi(&collegamento)
             .map_err(|e| ErroreNucleo::Formato(e.to_string()))?;
-        let (casa, utente) = self
+        let (casa, risposta) = self
             .rete
             .entra(&collegamento, etichetta.trim())
             .await
@@ -150,14 +185,26 @@ impl Collegamento {
                     rete(testo)
                 }
             })?;
+        if risposta.get("esito").and_then(|e| e.as_str()) == Some("in_attesa") {
+            let attesa = in_attesa_da(&risposta);
+            self.aspetta(casa)?;
+            return Ok(EsitoIngresso {
+                ingresso: None,
+                attesa: Some(attesa),
+            });
+        }
         let byte = serde_json::to_vec(&casa).map_err(rete)?;
         self.deposito.scrivi(NOME_CASA.into(), byte)?;
         self.rete.chiudi().await;
         let chiave = casa.chiave.clone();
         *self.casa.lock().unwrap() = Some(casa);
-        Ok(Ingresso {
-            casa: chiave,
-            utente: utente.to_string(),
+        let utente = risposta.get("utente").cloned().unwrap_or_default();
+        Ok(EsitoIngresso {
+            ingresso: Some(Ingresso {
+                casa: chiave,
+                utente: utente.to_string(),
+            }),
+            attesa: None,
         })
     }
 
@@ -199,9 +246,7 @@ impl Collegamento {
             })?;
         match esito {
             EsitoRichiesta::Inviata(id) => {
-                let byte = serde_json::to_vec(&casa).map_err(rete)?;
-                self.deposito.scrivi(NOME_IN_ATTESA.into(), byte)?;
-                *self.in_attesa.lock().unwrap() = Some(casa);
+                self.aspetta(casa)?;
                 Ok(id)
             }
             EsitoRichiesta::Rifiutata(codice) => Err(ErroreNucleo::Casa { stato: 409, codice }),
@@ -378,26 +423,7 @@ impl Collegamento {
                 dispositivi: Vec::new(),
                 recupero: false,
             },
-            Some("in_attesa") => EsitoAccesso {
-                ammesso: false,
-                numero: risposta
-                    .get("numero")
-                    .and_then(|v| v.as_u64())
-                    .and_then(|n| u8::try_from(n).ok()),
-                dispositivi: risposta
-                    .get("dispositivi")
-                    .and_then(|v| v.as_array())
-                    .map(|a| {
-                        a.iter()
-                            .filter_map(|d| d.as_str().map(str::to_string))
-                            .collect()
-                    })
-                    .unwrap_or_default(),
-                recupero: risposta
-                    .get("recupero")
-                    .and_then(|v| v.as_bool())
-                    .unwrap_or(false),
-            },
+            Some("in_attesa") => in_attesa_da(&risposta),
             Some("rifiutata") => {
                 return Err(ErroreNucleo::Casa {
                     stato: 401,
@@ -406,9 +432,15 @@ impl Collegamento {
             }
             _ => return Err(rete("risposta della Casa illeggibile")),
         };
+        self.aspetta(casa)?;
+        Ok(esito)
+    }
+
+    /// Ricorda la Casa a cui si è bussato, finché non apre.
+    fn aspetta(&self, casa: Casa) -> Result<(), ErroreNucleo> {
         let byte = serde_json::to_vec(&casa).map_err(rete)?;
         self.deposito.scrivi(NOME_IN_ATTESA.into(), byte)?;
         *self.in_attesa.lock().unwrap() = Some(casa);
-        Ok(esito)
+        Ok(())
     }
 }

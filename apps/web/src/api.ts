@@ -1,8 +1,15 @@
 import type {
   AccessoDaRiaprireView,
+  AccessoInAttesaView,
+  AttesaDelSiView,
   AccountDeletionResult,
   AccountView,
+  CambiaPasswordRequest,
+  ChiaveDiRecuperoView,
   DeleteOwnAccountRequest,
+  PasswordProvvisoriaView,
+  QrDellaCasaView,
+  StatoPasswordView,
   NomeFermoView,
   AdminDiagnostics,
   AdoptCommunityRelay,
@@ -203,6 +210,52 @@ export const api = {
   /** Un codice d'ingresso e il QR per collegare un'app nuova a questo account (ADR 0044 §5). */
   emettiIngresso: (token: string): Promise<IngressoEmessoView> =>
     request("/api/v1/dispositivi/ingressi", { method: "POST", token }),
+
+  /** Chi sta entrando nel proprio account: solo da un dispositivo approvato (ADR 0054). */
+  accessiInAttesa: (token: string): Promise<{ accessi: AccessoInAttesaView[] }> =>
+    request("/api/v1/dispositivi/accessi", { token }),
+
+  confermaAccesso: (token: string, id: string, numero: number): Promise<{ ok: true }> =>
+    request(`/api/v1/dispositivi/accessi/${encodeURIComponent(id)}/conferma`, {
+      body: { numero },
+      method: "POST",
+      token,
+    }),
+
+  rifiutaAccesso: (token: string, id: string): Promise<{ ok: true }> =>
+    request(`/api/v1/dispositivi/accessi/${encodeURIComponent(id)}/rifiuta`, {
+      method: "POST",
+      token,
+    }),
+
+  /** Il numero per questo dispositivo, che è dentro e aspetta il sì per le chat. */
+  chiediIlSi: (token: string): Promise<AttesaDelSiView> =>
+    request("/api/v1/dispositivi/accessi", { method: "POST", token }),
+
+  /** Il QR della Casa, per chi ha già un account e un telefono nuovo (ADR 0054 §6). */
+  qrDellaCasa: (token: string): Promise<QrDellaCasaView> =>
+    request("/api/v1/dispositivi/casa", { token }),
+
+  /** Se l'account ha un codice di recupero delle chat, e da quando. */
+  statoRecupero: (token: string): Promise<ChiaveDiRecuperoView> =>
+    request("/api/v1/dispositivi/recupero", { token }),
+
+  /** La propria password (ADR 0058). */
+  statoPassword: (token: string): Promise<StatoPasswordView> =>
+    request("/api/v1/account/password", { token }),
+
+  cambiaPassword: (
+    token: string,
+    body: CambiaPasswordRequest,
+  ): Promise<{ sessioniChiuse: number }> =>
+    request("/api/v1/account/password", { body, method: "POST", token }),
+
+  /** Chi amministra ne dà una provvisoria a un membro. Si vede una volta. */
+  passwordProvvisoria: (token: string, id: string): Promise<PasswordProvvisoriaView> =>
+    request(`/api/v1/admin/accounts/${encodeURIComponent(id)}/password`, {
+      method: "POST",
+      token,
+    }),
 
   /** Eliminare il proprio account, con la password (ADR 0056). */
   eliminaMioAccount: (

@@ -37,6 +37,8 @@ ESTIA — amministrare la Casa dal terminale
   richieste          Mostra chi ha chiesto di entrare e ti fa approvare o rifiutare.
   accessi            Mostra chi sta provando a rientrare nel proprio account, e ti
                      fa riaprire quello di chi non ha più dispositivi né codice.
+  accessi password <nome>
+                     Dà una password provvisoria a chi ha dimenticato la sua.
   collega [chiave]   Senza chiave: mostra la chiave di questa Casa, le Case collegate
                      e ti fa accettare chi ha chiesto di collegarsi. Con la chiave
                      di un'altra Casa: le chiede di collegarsi.
@@ -346,7 +348,7 @@ async function configura(): Promise<void> {
       "",
       "La Casa è configurata.",
       "",
-      "Il tuo codice di recupero. Compare una volta sola: trascrivilo e tienilo",
+      "Il codice del proprietario della Casa. Compare una volta sola: trascrivilo e tienilo",
       "fuori da questa macchina. Con questo e la password non perdi la Casa.",
       "",
       `    ${recoveryCode}`,
@@ -628,12 +630,73 @@ async function casa(): Promise<void> {
   );
 }
 
+/** La password di un membro che l'ha dimenticata (ADR 0058). */
+async function passwordProvvisoria(nome: string | undefined): Promise<void> {
+  const cercato = nome?.trim().replace(/^@/, "").toLowerCase() ?? "";
+  if (cercato === "") {
+    throw new ErroreCli("Manca il nome: estia accessi password <nome>");
+  }
+
+  const token = await accedi();
+  const { accounts } = await chiama<{ accounts: Account[] }>(
+    "GET",
+    "/api/v1/admin/accounts",
+    undefined,
+    token,
+  );
+  const chi = accounts.find((a) => a.username === cercato);
+  if (chi === undefined) {
+    throw new ErroreCli(`Su questa Casa non c'è nessun account @${cercato}.`);
+  }
+
+  process.stdout.write(
+    [
+      "",
+      `La password di adesso di @${chi.username} smette di valere. I suoi dispositivi approvati`,
+      "restano dentro, i browser entrati con la sola password escono.",
+      "",
+    ].join("\n"),
+  );
+  const conferma = (await chiedi(`Per continuare scrivi il nome (${chi.username}): `)).trim();
+  if (conferma.replace(/^@/, "").toLowerCase() !== chi.username) {
+    process.stdout.write("Il nome non coincide: non ho cambiato niente.\n");
+    return;
+  }
+
+  const { password } = await chiama<{ password: string }>(
+    "POST",
+    `/api/v1/admin/accounts/${encodeURIComponent(chi.id)}/password`,
+    undefined,
+    token,
+  );
+  process.stdout.write(
+    [
+      "",
+      `Password provvisoria di @${chi.username}, compare solo adesso:`,
+      "",
+      `  ${password}`,
+      "",
+      "Dagliela a voce o di persona, e digli di cambiarla appena entra.",
+      "Se non ha più nessun dispositivo né il codice di recupero: «Ho già un account» nell'app,",
+      "nome e questa password, poi estia accessi per riaprire l'account.",
+      "",
+    ].join("\n"),
+  );
+}
+
 /**
  * Riaprire l'account a chi non ha più niente (ADR 0054 §4). Come per
  * l'eliminazione si riscrive il nome: escono tutti i dispositivi di prima, e
  * non si torna indietro.
  */
-async function accessi(): Promise<void> {
+async function accessi(azione: string | undefined, nome: string | undefined): Promise<void> {
+  if (azione !== undefined) {
+    if (azione !== "password") {
+      throw new ErroreCli(`«${azione}» non lo conosco. Si usa: estia accessi [password <nome>]`);
+    }
+    return passwordProvvisoria(nome);
+  }
+
   const token = await accedi();
   const io = await chiama<{ username: string }>("GET", "/api/v1/auth/me", undefined, token);
   const elenco = await chiama<{ accessi: AccessoDaRiaprireView[] }>(
@@ -655,6 +718,8 @@ async function accessi(): Promise<void> {
         "",
         "Se l'app è già dentro ma nei Messaggi aspetta il sì, non serve uscire: apri i",
         "Messaggi e rilancia estia accessi.",
+        "",
+        "Se qualcuno ha dimenticato la password: estia accessi password <nome>",
         "",
       ].join("\n"),
     );
@@ -894,7 +959,7 @@ async function main(argomenti: string[]): Promise<void> {
     case "casa":
       return casa();
     case "accessi":
-      return accessi();
+      return accessi(resto[0], resto[1]);
     case "richieste":
       return richieste();
     case "collega":

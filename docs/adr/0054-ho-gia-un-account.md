@@ -5,7 +5,8 @@
 - Proprietario: progetto ESTIA
 - Dipende da: [ADR 0040](0040-un-membro-ha-piu-di-un-dispositivo.md), [ADR 0044](0044-il-dispositivo-e-l-app.md) §5, [ADR 0037](0037-la-cronologia-e-un-archivio-non-una-chiave.md), [ADR 0050](0050-il-numero-di-sicurezza.md)
 - Modifica: [ADR 0040](0040-un-membro-ha-piu-di-un-dispositivo.md) nel gesto, non nella regola. Il sì lo dice ancora un dispositivo che si possiede; ora si parte dal dispositivo nuovo. La «frase segreta» della via di riserva diventa il codice di recupero di §3
-- Non tocca: l'ingresso col QR da un dispositivo già dentro («Aggiungi un dispositivo», ADR 0044 §5), il primo ingresso con un invito (PR #55, #56), il codice di recupero dell'amministratore (ADR 0009), che è un'altra cosa
+- Dal 22 dicembre 2026 vale anche per il QR da un dispositivo già dentro («Aggiungi un dispositivo», ADR 0044 §5): vedi §7
+- Non tocca: il primo ingresso con un invito (PR #55, #56), il codice di recupero dell'amministratore (ADR 0009), che è un'altra cosa
 
 ## Contesto
 
@@ -37,7 +38,7 @@ Ha 24 caratteri da un alfabeto di 32, senza I, O, 0 e 1, quindi 120 bit, in sei 
 
 Il codice è lungo apposta. La metà pubblica sta sul NAS, e con un PIN corto chi ospita la Casa troverebbe il codice provando. Signal usa un PIN perché lo protegge con un server sicuro altrove, che ESTIA non ha.
 
-Il codice si propone dopo il primo ingresso e si può rimandare (scelta 3). Il promemoria resta in Impostazioni → Dispositivi, e c'è anche nell'avviso su «Esci» quando quello è l'unico dispositivo. La disinstallazione l'app non la vede, quindi «Esci» è l'ultimo momento in cui si può dire.
+Il codice si propone dopo il primo ingresso e si può rimandare (scelta 3). Il promemoria resta in Impostazioni → Dispositivi, e c'è anche nell'avviso su «Esci» quando quello è l'unico dispositivo. La disinstallazione l'app non la vede, quindi «Esci» è l'ultimo momento in cui si può dire. Quando l'app lo richiede dopo il primo ingresso lo dice [ADR 0058](0058-la-password-si-cambia.md) §6.
 
 ### 4. Senza niente: chi amministra riapre l'account
 
@@ -56,6 +57,18 @@ Un account che non ha mai avuto un dispositivo approvato, per esempio uno creato
 ### 6. La Casa da un QR
 
 La Casa si riconosce dalla sua chiave, che è troppo lunga da scrivere. C'è un QR della Casa senza codice, `estia://casa?casa=…[&ticket=…]`, mostrato in Impostazioni → Dispositivi di ogni membro (`GET /api/v1/dispositivi/casa`) e dal terminale con `estia casa`. Per «Ho già un account» vale anche un QR d'invito o d'ingresso, perché portano la stessa chiave.
+
+### 7. Mai a metà (22 dicembre 2026)
+
+Fino a qui il QR «Aggiungi un dispositivo» faceva entrare subito nella Casa, e le chat aspettavano un secondo sì. Il risultato era un telefono dentro ma muto, che nessuno capiva: «una volta che sono entrato nel dispositivo, che altro dovrei fare?». Il proprietario ha scelto su una scheda «QR più il numero da toccare».
+
+**Dopo il QR si resta fuori.** Il codice dice di chi è il dispositivo, come la password, e come la password non basta: si emette anche da un browser che nessuno ha approvato. L'app mostra il numero di §1, e quando lo si tocca entra con le chat. Il primo dispositivo di un account entra subito, come in §5.
+
+**Il browser è diverso, e resta dentro.** Con la password si apre il pannello, perché è da lì che chi amministra riapre un account, anche il proprio. Le chat no: al loro posto c'è «Sblocca le chat», che mostra il numero da toccare. È lo stesso pulsante di un'app entrata col QR prima di questa regola. Nell'app offre anche il codice di recupero, e a chi non ha più niente dice di chiedere la riapertura.
+
+**Anche il browser conferma.** Un browser approvato mostra la richiesta con i tre numeri sopra qualunque schermata, come l'app.
+
+**Le app di prima** non sanno leggere «in attesa» dopo un QR. Chi sa aspettare lo dichiara nella domanda (`attesa: true`); le altre entrano come prima, e trovano il numero solo aggiornandosi. Un'app vecchia modificata apposta può quindi ancora entrare senza numero, ma ottiene quello che otteneva prima: la bacheca, non le chat.
 
 ## Chi potrebbe farsi un dispositivo a nome tuo
 

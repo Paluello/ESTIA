@@ -1236,4 +1236,16 @@ export const migrations: readonly Migration[] = [
       `CREATE INDEX account_eliminati_username ON account_eliminati (username, libero_dal)`,
     ],
   },
+  {
+    version: 44,
+    name: "password_provvisorie",
+    statements: [
+      // Chi ha una password data da chi amministra (ADR 0058): finché la riga
+      // c'è, l'app ricorda di cambiarla. La password non sta qui.
+      `CREATE TABLE password_provvisorie (
+         user_id TEXT PRIMARY KEY NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+         creata_il TEXT NOT NULL
+       ) STRICT`,
+    ],
+  },
 ];
