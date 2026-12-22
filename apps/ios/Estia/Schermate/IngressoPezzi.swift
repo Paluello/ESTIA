@@ -10,6 +10,10 @@ struct PaginaDiPasso<Contenuto: View, Piede: View>: View {
     let testo: String
     let contenuto: Contenuto
     let piede: Piede
+    /// Con i caratteri molto grandi il pulsante fisso coprirebbe i campi: sta
+    /// in fondo alla pagina, e si scorre.
+    @Environment(\.dynamicTypeSize) private var caratteri
+    private var colPiede: Bool { Piede.self != EmptyView.self }
 
     init(
         titolo: String, testo: String,
@@ -36,7 +40,11 @@ struct PaginaDiPasso<Contenuto: View, Piede: View>: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 contenuto
+                if colPiede, caratteri.isAccessibilitySize {
+                    VStack(spacing: 10) { piede }
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 24)
             .padding(.top, 8)
             .padding(.bottom, 24)
@@ -46,7 +54,7 @@ struct PaginaDiPasso<Contenuto: View, Piede: View>: View {
         .background(Tema.sfondo)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
-            if Piede.self != EmptyView.self { PiedeDiPasso { piede } }
+            if colPiede, !caratteri.isAccessibilitySize { PiedeDiPasso { piede } }
         }
     }
 }

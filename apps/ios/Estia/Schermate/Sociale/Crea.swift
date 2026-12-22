@@ -377,7 +377,19 @@ private struct AzioneSulFoglio: ViewModifier {
         } else if acceso {
             content.buttonStyle(.borderedProminent).tint(sopra).foregroundStyle(fondo)
         } else {
-            content.tint(sopra)
+            content.buttonStyle(SpentoSulFoglio(sopra: sopra))
         }
+    }
+}
+
+/// «Pubblica» quando non c'è ancora niente da pubblicare: il grigio di sistema
+/// sul foglio colorato non si legge.
+private struct SpentoSulFoglio: ButtonStyle {
+    let sopra: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(sopra.opacity(0.75))
+            .padding(.horizontal, 8)
     }
 }

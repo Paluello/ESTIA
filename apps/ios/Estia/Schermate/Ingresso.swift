@@ -139,6 +139,7 @@ struct SchermataIngresso: View {
                         .foregroundStyle(Tema.testoTenue)
                 }
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 24)
                 .padding(.top, 28)
                 .padding(.bottom, 24)
@@ -147,6 +148,7 @@ struct SchermataIngresso: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .ignoresSafeArea(edges: .top)
+        .overlay(alignment: .top) { VeloSottoLOra() }
         .background(Tema.sfondo)
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .bottom) {

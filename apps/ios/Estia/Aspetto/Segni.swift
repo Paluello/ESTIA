@@ -136,10 +136,13 @@ struct PulsanteLargoScuro: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Tema.corpo(.body, peso: .bold))
-            .foregroundStyle(Tema.sfondo)
+            // Spento resta leggibile: cambia fondo, non sbiadisce la scritta.
+            .foregroundStyle(acceso ? Tema.sfondo : Tema.testoTenue)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background(Tema.testo, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .opacity(acceso ? 1 : 0.45)
+            .background(acceso ? Tema.testo : Tema.superficie2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
@@ -153,6 +156,9 @@ struct PulsanteLargoTenue: ButtonStyle {
         configuration.label
             .font(Tema.corpo(.body, peso: .bold))
             .foregroundStyle(Tema.testo)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 52)
             .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .opacity(acceso ? 1 : 0.55)

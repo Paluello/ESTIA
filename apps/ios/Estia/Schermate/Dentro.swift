@@ -80,7 +80,14 @@ struct Dentro: View {
         #if DEBUG
         .onAppear { mostraDemo() }
         #endif
-        .task { elenco.collega(casa: casa, ascolto: ascolto) }
+        .task {
+            elenco.collega(casa: casa, ascolto: ascolto)
+            #if DEBUG
+            // Di solito il primo giro dell'ascolto rilegge tutto; nelle foto
+            // l'ascolto è fermo e il numero sulla barra mancherebbe.
+            if Demo.attiva { await elenco.carica() }
+            #endif
+        }
         .task { await sociale.caricaRelazioni(casa) }
         .task { await persone.carica(casa) }
         // L'attesa lunga gira solo in primo piano: quando la scena cambia

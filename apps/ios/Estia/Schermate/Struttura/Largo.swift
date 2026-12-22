@@ -80,7 +80,34 @@ private struct PavimentoFinoInCima: ViewModifier {
     @Environment(\.horizontalSizeClass) private var larghezza
 
     func body(content: Content) -> some View {
-        content.ignoresSafeArea(edges: larghezza == .regular ? [] : .top)
+        content
+            .ignoresSafeArea(edges: larghezza == .regular ? [] : .top)
+            .overlay(alignment: .top) {
+                if larghezza != .regular { VeloSottoLOra() }
+            }
+    }
+}
+
+/// Sul pavimento l'ora e la batteria cadono sui disegni e si leggono male:
+/// un velo del colore della pagina, che sfuma prima del contenuto.
+struct VeloSottoLOra: View {
+    var body: some View {
+        Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: 1)
+            .background(
+                LinearGradient(
+                    stops: [
+                        .init(color: Tema.sfondo.opacity(0.9), location: 0),
+                        .init(color: Tema.sfondo.opacity(0.75), location: 0.6),
+                        .init(color: Tema.sfondo.opacity(0), location: 1),
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                ),
+                ignoresSafeAreaEdges: .top
+            )
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

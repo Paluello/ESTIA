@@ -363,6 +363,7 @@ private struct ColonnaBacheca: View {
 private struct RigaCasa: View {
     @EnvironmentObject private var casa: Casa
     let lente: Lente
+    @Environment(\.dynamicTypeSize) private var caratteri
 
     var body: some View {
         VStack(spacing: 0) {
@@ -381,19 +382,27 @@ private struct RigaCasa: View {
                         } else {
                             Image(systemName: "house").accessibilityHidden(true)
                         }
-                        Text(casa.nomeIstanza)
-                            .font(Tema.corpo(.subheadline, peso: .bold))
-                            .foregroundStyle(Tema.testo)
-                        if let quanti = casa.istanza?.memberCount {
-                            Text(Frasi.n("app_ui.persone", quanti))
-                                .font(Tema.corpo(.subheadline, peso: .semibold))
-                                .layoutPriority(1)
+                        // Con i caratteri molto grandi una riga non basta:
+                        // le persone vanno sotto il nome.
+                        let insieme = caratteri.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                            : AnyLayout(HStackLayout(spacing: 8))
+                        insieme {
+                            Text(casa.nomeIstanza)
+                                .font(Tema.corpo(.subheadline, peso: .bold))
+                                .foregroundStyle(Tema.testo)
+                            if let quanti = casa.istanza?.memberCount {
+                                Text(Frasi.n("app_ui.persone", quanti))
+                                    .font(Tema.corpo(.subheadline, peso: .semibold))
+                                    .layoutPriority(1)
+                            }
                         }
                     }
                     Freccetta()
                     Spacer(minLength: 0)
                 }
-                .lineLimit(1)
+                .lineLimit(caratteri.isAccessibilitySize ? 3 : 1)
+                .multilineTextAlignment(.leading)
                 .foregroundStyle(Tema.testoTenue)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
