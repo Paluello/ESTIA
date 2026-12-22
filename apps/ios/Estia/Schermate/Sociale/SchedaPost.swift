@@ -349,8 +349,6 @@ struct IndiceVisore: Identifiable {
     var id: Int { indice }
 }
 
-/// Le foto di un post: una sola alle sue proporzioni, più d'una in un
-/// carosello che si sfoglia, con il segno di quale si sta guardando.
 /// Il dito sta sfogliando le foto di un post. La Home lo guarda per non
 /// scambiare quel gesto col passaggio dalla Casa alla Rete.
 @MainActor
@@ -360,6 +358,8 @@ enum Sfoglio {
     static var appenaFatto: Bool { Date.now.timeIntervalSince(ultimo) < 0.5 }
 }
 
+/// Le foto di un post: una sola alle sue proporzioni, più d'una in un
+/// carosello che si sfoglia, con il segno di quale si sta guardando.
 struct GalleriaPost: View {
     let post: Post
     var apri: (Int) -> Void
