@@ -148,3 +148,48 @@ describe("turning the network probe on from the panel", () => {
     });
   });
 });
+
+/**
+ * La domanda sta nella prima configurazione dal 2026-12-22 (ADR 0018): chi
+ * risponde sì ha la rete accesa e salvata, chi non risponde resta spento.
+ */
+describe("accendere EstiaNet alla prima configurazione", () => {
+  const configura = async (extra: { estiaNet?: boolean }): Promise<string> =>
+    withTempDataDir(async (dataDir) => {
+      let modo = "";
+      const app = await buildApp(configFor(dataDir), { setupToken: SETUP_TOKEN });
+
+      await withClosable(app, async (instance) => {
+        const creata = await instance.inject({
+          method: "POST",
+          payload: {
+            adminPassword: ADMIN.password,
+            adminUsername: ADMIN.username,
+            name: "Via Roma",
+            setupToken: SETUP_TOKEN,
+            ...extra,
+          },
+          url: "/api/v1/instance/setup",
+        });
+        expect(creata.statusCode).toBe(201);
+        expect(creata.json().recoveryCode).toBeTruthy();
+
+        const token = (
+          await instance.inject({
+            method: "POST",
+            payload: { password: ADMIN.password, username: ADMIN.username },
+            url: "/api/v1/auth/login",
+          })
+        ).json().token as string;
+        modo = (await network(instance, token)).mode;
+      });
+
+      return modo;
+    });
+
+  it("con un sì è accesa, senza risposta o con un no resta spenta", async () => {
+    expect(await configura({ estiaNet: true })).toBe("internet");
+    expect(await configura({ estiaNet: false })).toBe("off");
+    expect(await configura({})).toBe("off");
+  });
+});

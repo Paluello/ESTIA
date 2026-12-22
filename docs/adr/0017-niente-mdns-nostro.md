@@ -55,7 +55,7 @@ Non viene nemmeno spedito **come opzione**. Un percorso opzionale che non consig
 
 ## Che cosa cambia in pratica
 
-1. [`INSTALLAZIONE.md`](../INSTALLAZIONE.md) insegna a raggiungere l'istanza **prima** con il nome del NAS e poi, come ripiego, con l'indirizzo numerico.
+1. [`INSTALLAZIONE_DETTAGLI.md`](../INSTALLAZIONE_DETTAGLI.md) insegna a raggiungere l'istanza **prima** con il nome del NAS e poi, come ripiego, con l'indirizzo numerico.
 2. La stessa guida consiglia di **riservare l'indirizzo del NAS** nel router, perché è la soluzione che copre anche le reti dove il nome non funziona.
 3. Il link d'invito continua a portare l'indirizzo da cui l'amministratore sta guardando: se lui usa il nome, il link contiene il nome.
 

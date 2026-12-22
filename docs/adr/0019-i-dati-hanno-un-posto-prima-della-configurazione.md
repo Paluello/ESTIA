@@ -34,7 +34,7 @@ Il 2026-08-20 la stessa istanza aveva ancora un volume anonimo (`27dcbea8…`) e
 Due errori distinti, e il secondo pesa più del primo:
 
 1. **una generalizzazione da una misura sola.** Ne erano state fatte due, con esiti opposti; è stata tenuta quella comoda e scartata quella scomoda, invece di riconoscere che rispondevano a domande diverse.
-2. **la generalizzazione è finita nella guida come una promessa.** [`INSTALLAZIONE.md`](../INSTALLAZIONE.md) diceva a chi installa dal pannello che gli aggiornamenti non gli avrebbero fatto rifare niente **anche dimenticando** di mappare la cartella. Chi ha seguito la guida ha fatto la cosa giusta e ha perso i dati lo stesso.
+2. **la generalizzazione è finita nella guida come una promessa.** [`INSTALLAZIONE_DETTAGLI.md`](../INSTALLAZIONE_DETTAGLI.md) diceva a chi installa dal pannello che gli aggiornamenti non gli avrebbero fatto rifare niente **anche dimenticando** di mappare la cartella. Chi ha seguito la guida ha fatto la cosa giusta e ha perso i dati lo stesso.
 
 ## Decisione
 

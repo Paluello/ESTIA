@@ -311,6 +311,13 @@ async function configura(): Promise<void> {
     process.stdout.write("Non coincidono, riprova.\n");
   }
 
+  const risposta = await chiediFinché(
+    "Accendo EstiaNet, così l'app trova la Casa anche da fuori?\n" +
+      "Usa i server pubblici di iroh, che vedono chiavi e indirizzi, mai i contenuti. [S/n] ",
+    (valore) => (/^(s|si|sì|y|yes|n|no)?$/i.test(valore) ? undefined : "Rispondi s oppure n."),
+  );
+  const estiaNet = !/^n/i.test(risposta);
+
   const { recoveryCode } = await chiama<{ recoveryCode: string }>(
     "POST",
     "/api/v1/instance/setup",
@@ -319,6 +326,7 @@ async function configura(): Promise<void> {
       setupToken,
       adminUsername,
       adminPassword,
+      estiaNet,
       ...(adminDisplayName === "" ? {} : { adminDisplayName }),
     },
   );

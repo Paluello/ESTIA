@@ -140,6 +140,11 @@ export interface InstanceSetupRequest {
   adminUsername: string;
   adminPassword: string;
   adminDisplayName?: string;
+  /**
+   * Se accendere EstiaNet subito. Assente vuol dire no: non si apre la rete a
+   * chi non ha risposto alla domanda (ADR 0018, aggiornamento del 2026-12-22).
+   */
+  estiaNet?: boolean;
 }
 
 export const instanceSetupRequestSchema = {
@@ -153,6 +158,7 @@ export const instanceSetupRequestSchema = {
     adminUsername: { type: "string", pattern: USERNAME_PATTERN },
     adminPassword: { type: "string", minLength: PASSWORD_MIN_LENGTH, maxLength: 200 },
     adminDisplayName: { type: "string", maxLength: 100 },
+    estiaNet: { type: "boolean" },
   },
 } as const;
 

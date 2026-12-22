@@ -151,3 +151,14 @@ Verificate il 2026-10-07.
 - https://docs.iroh.computer/iroh-services/relays/self-hosted — requisiti del relay autoospitato
 - https://github.com/n0-computer/iroh/tree/main/iroh-relay — controllo d'accesso (`everyone`, liste, token, richiamo HTTP)
 - `@number0/iroh` 1.1.0, `index.d.ts` — `RelayMode`, `RelayMap`, `insertRelay`; preset di scoperta
+
+## Aggiornamento del 2026-12-22: la porta UDP si apre da sola
+
+Il livello 2 di §6 chiedeva di scegliere `ESTIA_UDP_PORT` e di pubblicarla a mano, quindi non lo faceva nessuno. Adesso `install.sh` e `estia aggiorna` pubblicano in UDP **lo stesso numero della porta del pannello**, e il Compose per i NAS lo ha già scritto.
+
+- Una porta già scelta resta quella.
+- Se la porta UDP è occupata, la Casa parte senza e passa dal relay.
+- Dove il pannello è legato a un indirizzo solo (per esempio `127.0.0.1`), non si apre niente di nuovo.
+- Sul router non cambia niente: inoltrare la porta resta una scelta di chi amministra.
+
+Pubblicare la porta sul container **non garantisce** il collegamento diretto: dipende ancora dai due router. Quanto spesso basti va misurato sulle Case vere.
