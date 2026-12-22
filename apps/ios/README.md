@@ -2,11 +2,11 @@
 
 L'app iPhone in SwiftUI ([ADR 0051](../../docs/adr/0051-le-app-del-telefono-sono-native.md)). Si appoggia al nucleo Rust di [`apps/nucleo`](../nucleo/README.md) per il collegamento con la Casa e per MLS. Barre, schede e fogli sono quelli di sistema, quindi su iOS 26 sono Liquid Glass senza imitazioni.
 
-Collega il telefono alla Casa con il codice del QR, inquadrato dalla fotocamera (`estia://ingresso`) o incollato. Dentro, la barra ha cinque voci: **Home**, **Messaggi**, **Scrivi** (al centro, apre il compositore sopra la scheda che si guarda), **Cerca**, **Profilo** (`Schermate/Dentro.swift`).
+Collega il telefono alla Casa con il codice del QR, inquadrato dalla fotocamera (`estia://ingresso`) o incollato. Dentro, la barra ha quattro icone, **Home**, **Messaggi**, **Notifiche** e **Profilo**, e staccato a destra il pulsante tondo: scrive un post, nel colore della Casa (ocra) o della Rete (ardesia), e in Messaggi comincia una conversazione (`Schermate/Dentro.swift`). La piastrella in alto a sinistra apre la pagina della Casa.
 
 La parte sociale sta in `Schermate/Sociale/` ed è quella del web, rotta per rotta:
 
-- la bacheca con la lente **Casa / Rete** in alto (`feed=locale` o `feed=seguiti`, con le altre case che rispondono ciascuna per conto suo e, se non rispondono, si dicono per nome); post con foto (una alle sue proporzioni, più d'una in carosello; un tocco la apre a tutto schermo con lo zoom, due tocchi mettono il cuore), cuore subito e corretto dopo, commenti in un foglio, pagine successive scorrendo;
+- la bacheca con la lente **Casa / Rete** in alto (`feed=locale` o `feed=seguiti`, con le altre case che rispondono ciascuna per conto suo e, se non rispondono, si dicono per nome); post con foto (una alle sue proporzioni, più d'una in carosello; un tocco la apre a tutto schermo con lo zoom, due tocchi mettono il cuore), cuore subito e corretto dopo, il post che si apre in una pagina sua con le risposte, pagine successive scorrendo;
 - il compositore: testo, fino a quattro foto dalla libreria (rimpicciolite a 1600 e ricodificate in JPEG senza metadati, come fa il web per ADR 0011), descrizione di ogni foto, e a chi va detto per esteso;
 - la ricerca delle persone in Casa o nelle istanze collegate, con il pulsante per seguire;
 - il profilo sociale, il proprio con «Modifica profilo» (nome e biografia) e «Chi ti trova, chi ti segue» (privato o pubblico, dentro o fuori da EstiaNet, richieste e seguiti).
@@ -17,13 +17,13 @@ Dall'ingranaggio del Profilo si aprono le impostazioni e i propri dispositivi ([
 
 I messaggi (`Schermate/Chat/`) arrivano con un'attesa lunga sola per tutta l'app (`App/Ascolto.swift`, `novita` del nucleo), accesa solo in primo piano: la conversazione aperta fa un giro appena la Casa dice che è cambiata, l'elenco si rilegge e fa i giri delle altre in sottofondo, e ogni minuto si rilegge tutto comunque. Ciò che si scrive compare subito con l'orologio, poi una spunta quando è nell'archivio della propria casa, due quando l'ha letto qualcuno della stessa casa (il cursore di lettura non attraversa le case); se non parte resta lì con il punto esclamativo, da riprovare o scartare.
 
-| Cartella           | Che cosa c'è                                                                                                      |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `Estia/App`        | L'avvio e lo stato: se il telefono è entrato in una Casa, e il collegamento con cui le parla                      |
-| `Estia/Cassaforte` | Il `Deposito` del nucleo: una chiave nel Keychain (`ThisDeviceOnly`), file sigillati ed esclusi dal backup        |
-| `Estia/Lingue`     | Le frasi di `packages/lingue`, con le stesse regole del web                                                       |
-| `Estia/Aspetto`    | Colori (ocra, chiaro e scuro) e caratteri: Besley per i titoli, Atkinson Hyperlegible Next per il testo (OFL 1.1) |
-| `Estia/Schermate`  | Ingresso, bacheca, profilo, messaggi (`Chat/`), la parte sociale (`Sociale/`)                                     |
+| Cartella           | Che cosa c'è                                                                                                                                  |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Estia/App`        | L'avvio e lo stato: se il telefono è entrato in una Casa, e il collegamento con cui le parla                                                  |
+| `Estia/Cassaforte` | Il `Deposito` del nucleo: una chiave nel Keychain (`ThisDeviceOnly`), file sigillati ed esclusi dal backup                                    |
+| `Estia/Lingue`     | Le frasi di `packages/lingue`, con le stesse regole del web                                                                                   |
+| `Estia/Aspetto`    | Colori, caratteri (Atkinson Hyperlegible Next ovunque, Besley solo sulla targa della Casa; OFL 1.1) e i segni: bollino, piastrella, pavimento |
+| `Estia/Schermate`  | Ingresso, bacheca, profilo, messaggi (`Chat/`), la parte sociale (`Sociale/`)                                                                 |
 
 ## Come si apre sul Mac
 
@@ -34,6 +34,8 @@ cd apps/ios
 ./scripts/prepara.sh --debug   # nucleo per iPhone e simulatore, frasi, progetto Xcode
 ./scripts/simulatore.sh        # costruisce e apre l'app nel simulatore
 ```
+
+Per guardare le schermate senza una Casa, dopo `simulatore.sh --solo-build` c'è `./scripts/anteprime.sh`: apre l'app con la Casa finta di `Estia/App/Demo.swift` (solo nelle build di prova) e mette una foto per schermata in `build/anteprime`. In CI le stesse foto sono l'allegato `estia-ios-anteprime`.
 
 `prepara.sh` installa XcodeGen con Homebrew se manca. Il progetto `Estia.xcodeproj` si genera da `project.yml` e non sta in git; va rigenerato con `prepara.sh` quando si aggiungono file.
 

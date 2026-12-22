@@ -15,6 +15,12 @@ final class Sociale: ObservableObject {
 
     func scrivi() { compositoreAperto = true }
 
+    /// Cresce quando dalla scheda Messaggi si tocca il pulsante tondo: chi
+    /// tiene l'elenco apre una conversazione nuova.
+    @Published private(set) var nuovaChat = 0
+
+    func cominciaChat() { nuovaChat += 1 }
+
     func caricaRelazioni(_ casa: Casa) async {
         if let lette = try? await casa.chiedi(Relazioni.self, "GET", "/api/v1/profile/follows") {
             relazioni = lette
@@ -62,36 +68,20 @@ enum QuandoPost {
     }
 }
 
-/// Il segmento Casa / Rete: in cima alla bacheca e alla ricerca, come la
-/// lente del web.
-struct SceltaLente: View {
-    @Binding var lente: Lente
-
-    var body: some View {
-        Picker(Frasi.t("modo.etichetta"), selection: $lente) {
-            ForEach(Lente.allCases) { l in
-                Text(l.nome).tag(l)
-            }
-        }
-        .pickerStyle(.segmented)
-        .fixedSize()
-        .accessibilityLabel(Frasi.t("modo.etichetta"))
-    }
-}
-
-/// Il pulsante pieno d'ocra (vetro tinto su iOS 26).
+/// Il pulsante pieno, scuro (vetro tinto su iOS 26). L'ocra e l'ardesia
+/// restano a ciò che dice Casa e Rete.
 struct PulsantePieno: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {
             content
                 .buttonStyle(.glassProminent)
-                .tint(Tema.accento)
-                .foregroundStyle(Tema.sopraAccento)
+                .tint(Tema.testo)
+                .foregroundStyle(Tema.sfondo)
         } else {
             content
                 .buttonStyle(.borderedProminent)
-                .tint(Tema.accento)
-                .foregroundStyle(Tema.sopraAccento)
+                .tint(Tema.testo)
+                .foregroundStyle(Tema.sfondo)
         }
     }
 }

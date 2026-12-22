@@ -46,25 +46,33 @@ struct Piastrella: View {
         let d = Self.disegno(chiave)
         Canvas { ctx, size in
             ctx.scaleBy(x: size.width / 100, y: size.height / 100)
-            ctx.fill(Path(CGRect(x: 0, y: 0, width: 100, height: 100)), with: .color(Self.colore(d.fondo)))
-            let specchi: [CGAffineTransform] = [
-                .identity,
-                CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 100, ty: 0),
-                CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: 100),
-                CGAffineTransform(a: -1, b: 0, c: 0, d: -1, tx: 100, ty: 100),
-            ]
-            for specchio in specchi {
-                ctx.drawLayer { strato in
-                    strato.concatenate(specchio)
-                    strato.clip(to: Path(CGRect(x: 0, y: 0, width: 50, height: 50)))
-                    strato.fill(Self.grande(d.motivoGrande), with: .color(Self.colore(d.grande)))
-                    strato.fill(Self.piccolo(d.motivoPiccolo), with: .color(Self.colore(d.piccolo)))
-                }
-            }
+            ctx.fill(Path(CGRect(x: 0, y: 0, width: 100, height: 100)), with: .color(Self.fondo(d)))
+            Self.dipingi(ctx, d)
         }
         .frame(width: lato, height: lato)
         .clipShape(RoundedRectangle(cornerRadius: lato * 0.24, style: .continuous))
         .accessibilityHidden(true)
+    }
+
+    static func fondo(_ d: Disegno) -> Color { colore(d.fondo) }
+
+    /// Il disegno di una piastrella nel quadrato 100 × 100 del contesto, senza
+    /// il fondo: in un pavimento si stende una volta sola sotto a tutte.
+    static func dipingi(_ ctx: GraphicsContext, _ d: Disegno) {
+        let specchi: [CGAffineTransform] = [
+            .identity,
+            CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 100, ty: 0),
+            CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: 100),
+            CGAffineTransform(a: -1, b: 0, c: 0, d: -1, tx: 100, ty: 100),
+        ]
+        for specchio in specchi {
+            ctx.drawLayer { strato in
+                strato.concatenate(specchio)
+                strato.clip(to: Path(CGRect(x: 0, y: 0, width: 50, height: 50)))
+                strato.fill(grande(d.motivoGrande), with: .color(colore(d.grande)))
+                strato.fill(piccolo(d.motivoPiccolo), with: .color(colore(d.piccolo)))
+            }
+        }
     }
 
     private static func colore(_ esadecimale: UInt32) -> Color {

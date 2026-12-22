@@ -74,6 +74,8 @@ struct PaginaPost: View {
         return risultato
     }
 
+    private var inCasa: Bool { post.remoto == nil && post.scope == "local" }
+
     private var vive: Int { commenti.filter { !$0.deleted }.count }
 
     var body: some View {
@@ -89,21 +91,7 @@ struct PaginaPost: View {
                         campoAttivo = true
                     }
                 )
-                HStack {
-                    Text(Frasi.t("app_ui.risposte"))
-                        .font(Tema.corpo(.subheadline, peso: .semibold))
-                        .foregroundStyle(Tema.testo)
-                    Spacer()
-                    if vive > 0 {
-                        Text("\(vive)")
-                            .font(Tema.corpo(.subheadline))
-                            .foregroundStyle(Tema.testoTenue)
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .overlay(alignment: .top) { Divider().overlay(Tema.bordo) }
-                .overlay(alignment: .bottom) { Divider().overlay(Tema.bordo) }
+                Divider().overlay(Tema.bordo)
 
                 if let errore {
                     Nota(testo: errore, guasto: true).padding(16)
@@ -140,7 +128,7 @@ struct PaginaPost: View {
                                 Image(systemName: "chevron.down")
                             }
                             .font(Tema.corpo(.footnote, peso: .semibold))
-                            .foregroundStyle(Tema.testoAccento)
+                            .foregroundStyle(Tema.testo)
                             .padding(.leading, 104)
                             .padding(.vertical, 6)
                             .frame(minHeight: 44)
@@ -155,6 +143,21 @@ struct PaginaPost: View {
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(Frasi.t("app_ui.post"))
         .navigationBarTitleDisplayMode(.inline)
+        // Al posto di «Post», chi lo può leggere.
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                HStack(spacing: 8) {
+                    Bollino(lente: inCasa ? .istanza : .rete)
+                    Text(inCasa
+                        ? Frasi.t("app_ui.solo_casa", ["casa": casa.nomeIstanza])
+                        : Frasi.t("app_ui.in_rete"))
+                        .font(Tema.corpo(.body, peso: .bold))
+                        .foregroundStyle(Tema.testo)
+                        .lineLimit(1)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
         .toolbar(.hidden, for: .tabBar)
         .safeAreaInset(edge: .bottom) { campo }
         .refreshable { await carica() }

@@ -1,44 +1,50 @@
 // Dentro la Casa. Le schede sono quelle di sistema: su iOS 26 la barra è
 // Liquid Glass da sé, e si riduce scorrendo (ADR 0051 §1).
 //
-// Cinque icone senza testo, dallo studio dell'interfaccia del 28/11/2026:
-// Home, Messaggi (l'aereo di carta), + per scrivere, Notifiche, Profilo. Il
-// nome di ogni scheda lo legge VoiceOver. Se in Impostazioni → Navigazione le
-// Notifiche vanno in alto a destra, la quarta scheda diventa Cerca.
+// Quattro icone senza testo, dal design del 22/12/2026: Home, Messaggi (l'aereo
+// di carta), Notifiche, Profilo. Il nome di ogni scheda lo legge VoiceOver.
+// Staccato a destra sta il pulsante tondo: scrive un post, nel colore della
+// Casa o della Rete, e in Messaggi comincia una conversazione. È la scheda che
+// iOS 26 tiene separata dalle altre (`role: .search`), così resta di vetro e
+// si comporta come il resto della barra.
 //
 // Qui vivono anche l'ascolto delle novità e l'elenco delle conversazioni:
 // stanno sopra le schede perché i messaggi arrivano anche mentre si guarda
 // la bacheca, e il numero dei non letti sta sulla scheda.
 
 import SwiftUI
+import UIKit
 
 struct Dentro: View {
     @EnvironmentObject private var casa: Casa
+    @Environment(\.colorScheme) private var tema
     @Environment(\.scenePhase) private var faseDellaScena
     @StateObject private var ascolto = Ascolto()
     @StateObject private var elenco = ElencoChat()
     @StateObject private var sociale = Sociale()
     @StateObject private var attivita = ContoNotifiche()
     @StateObject private var persone = PersoneDellaCasa()
-    @AppStorage(InAlto.chiave) private var inAlto: InAlto = .cerca
     @AppStorage(Lente.chiave) private var lente: Lente = .istanza
     @State private var scheda: Scheda = .home
 
-    /// Le cinque voci della barra. «Scrivi» sta al centro e non è una scheda
-    /// vera: apre il compositore sopra quella che si sta guardando, che resta
-    /// scelta.
+    /// Le voci della barra. `azione` non è una scheda vera: fa la sua cosa
+    /// sopra quella che si sta guardando, che resta scelta.
     enum Scheda: Hashable {
-        case home, messaggi, crea, quarta, profilo
+        case home, messaggi, notifiche, profilo, azione
     }
 
     private var selezione: Binding<Scheda> {
         Binding(
             get: { scheda },
             set: { nuova in
-                if nuova == .crea {
-                    sociale.scrivi()
-                } else {
+                guard nuova == .azione else {
                     scheda = nuova
+                    return
+                }
+                if scheda == .messaggi {
+                    sociale.cominciaChat()
+                } else {
+                    sociale.scrivi()
                 }
             }
         )
@@ -57,35 +63,33 @@ struct Dentro: View {
                 icona("paperplane", Frasi.t("nav.messaggi"))
             }
             .badge(elenco.nonLettiTotali)
-            Tab(value: Scheda.crea) {
-                Color.clear
-            } label: {
-                icona("plus", Frasi.t("nav.crea"))
-            }
-            Tab(value: Scheda.quarta) {
+            Tab(value: Scheda.notifiche) {
                 NavigationStack {
-                    Group {
-                        if inAlto == .cerca {
-                            SchermataNotifiche()
-                        } else {
-                            SchermataCerca()
-                        }
-                    }
-                    .destinazioniEstia()
+                    SchermataNotifiche()
+                        .destinazioniEstia()
                 }
             } label: {
-                inAlto == .cerca
-                    ? icona("bell", Frasi.t("nav.notifiche"))
-                    : icona("magnifyingglass", Frasi.t("nav.cerca"))
+                icona("bell", Frasi.t("nav.notifiche"))
             }
-            .badge(inAlto == .cerca ? attivita.nuove : 0)
+            .badge(attivita.nuove)
             Tab(value: Scheda.profilo) {
                 Profilo()
             } label: {
                 icona("person", Frasi.t("nav.profilo"))
             }
+            Tab(value: Scheda.azione, role: .search) {
+                Color.clear
+            } label: {
+                Image(uiImage: DischettoAzione.immagine(
+                    simbolo: scheda == .messaggi ? "square.and.pencil" : "plus",
+                    fondo: scheda == .messaggi ? Tema.testo : Tema.pieno(lente),
+                    segno: scheda == .messaggi ? Tema.sfondo : Tema.sopraPieno(lente),
+                    tema: tema
+                ))
+                .accessibilityLabel(scheda == .messaggi ? Frasi.t("app_messaggi.nuova") : Frasi.t("nav.crea"))
+            }
         }
-        .tint(Tema.segno(lente))
+        .tint(Tema.testo)
         .modifier(BarraCheSiRiduce())
         // «Ho già un account» da un altro dispositivo (ADR 0054), e il codice
         // di recupero da salvare dopo il primo ingresso.
@@ -102,6 +106,9 @@ struct Dentro: View {
         .environmentObject(sociale)
         .environmentObject(attivita)
         .environmentObject(persone)
+        #if DEBUG
+        .onAppear { mostraDemo() }
+        #endif
         .task { elenco.collega(casa: casa, ascolto: ascolto) }
         .task { await sociale.caricaRelazioni(casa) }
         .task { await persone.carica(casa) }
@@ -118,11 +125,45 @@ struct Dentro: View {
         }
     }
 
+    #if DEBUG
+    /// La scheda chiesta all'avvio per le foto delle schermate (`Demo`).
+    private func mostraDemo() {
+        guard let quale = Demo.schermata else { return }
+        lente = quale.hasSuffix("rete") ? .rete : .istanza
+        switch quale {
+        case "messaggi": scheda = .messaggi
+        case "notifiche": scheda = .notifiche
+        case "profilo", "profilo-rete": scheda = .profilo
+        case "scrivi", "scrivi-rete": sociale.scrivi()
+        default: break
+        }
+    }
+    #endif
+
     /// Solo l'icona: il nome è per VoiceOver.
     private func icona(_ simbolo: String, _ nome: String) -> some View {
         Image(systemName: simbolo)
             .environment(\.symbolVariants, .none)
             .accessibilityLabel(nome)
+    }
+}
+
+/// Il disco colorato del pulsante tondo. La barra di sistema ricolora i
+/// simboli; un'immagine già dipinta la lascia com'è.
+enum DischettoAzione {
+    static func immagine(simbolo: String, fondo: Color, segno: Color, tema: ColorScheme) -> UIImage {
+        let tratti = UITraitCollection(userInterfaceStyle: tema == .dark ? .dark : .light)
+        let lato: CGFloat = 38
+        let disegno = UIGraphicsImageRenderer(size: CGSize(width: lato, height: lato)).image { _ in
+            UIColor(fondo).resolvedColor(with: tratti).setFill()
+            UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: lato, height: lato)).fill()
+            let forma = UIImage.SymbolConfiguration(pointSize: 18, weight: .bold)
+            guard let icona = UIImage(systemName: simbolo, withConfiguration: forma)?
+                .withTintColor(UIColor(segno).resolvedColor(with: tratti), renderingMode: .alwaysOriginal)
+            else { return }
+            icona.draw(at: CGPoint(x: (lato - icona.size.width) / 2, y: (lato - icona.size.height) / 2))
+        }
+        return disegno.withRenderingMode(.alwaysOriginal)
     }
 }
 
