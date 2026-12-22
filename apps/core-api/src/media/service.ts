@@ -12,6 +12,7 @@ import {
   stripMetadata,
 } from "./image.js";
 import type { ImageFormat } from "./image.js";
+import { resolveThumbnailEngine, type ThumbnailEngine } from "./motore.js";
 import type { MediaRecord, MediaRepository } from "./repository.js";
 import type { MediaStorage } from "./storage.js";
 
@@ -55,6 +56,8 @@ export class MediaService {
   private readonly storage: MediaStorage;
   private readonly limits: MediaConfig;
   private readonly now: () => Date;
+  /** Who makes the thumbnails, decided once (ADR 0057). */
+  public readonly thumbnailEngine: ThumbnailEngine;
   /**
    * Bytes of uploads still being decoded, per member. The database only knows
    * an image once it is written, so without this several uploads sent
@@ -66,6 +69,7 @@ export class MediaService {
     this.repository = options.repository;
     this.storage = options.storage;
     this.limits = options.limits;
+    this.thumbnailEngine = resolveThumbnailEngine(options.limits.engine);
     this.now = options.now ?? ((): Date => new Date());
   }
 
@@ -421,7 +425,10 @@ export class MediaService {
     format: ImageFormat,
   ): Promise<{ bytes: Uint8Array; width: number; height: number }> {
     try {
-      return await makeThumbnail(bytes, format, THUMBNAIL_MAX_SIDE);
+      return await makeThumbnail(bytes, format, THUMBNAIL_MAX_SIDE, {
+        engine: this.thumbnailEngine,
+        maxPixels: this.limits.maxPixels,
+      });
     } catch {
       throw new DomainError("invalid_image", 400);
     }
