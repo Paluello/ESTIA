@@ -305,6 +305,40 @@ describe("Ho già un account (ADR 0054)", () => {
       expect(app.identityService.authenticate(vecchio)).toBeUndefined();
     });
   });
+  it("un telefono che esce e bussa di nuovo aspetta davvero, e la riapertura lo approva", async () => {
+    await conLaCasa(async ({ app, admin, accedi }) => {
+      // Il primo ingresso: basta la password, e la chiave di firma è approvata.
+      const chiave = chiaveDiRete();
+      expect((await accedi(chiave)).esito).toBe("ammesso");
+      const registra = async (): Promise<boolean> => {
+        const { sessionId, userId } = app.accessiConPassword.sessioneDi(chiave)!;
+        return (
+          app.dispositiviService.registerKey(userId, sessionId, {
+            algorithm: ALGORITMO,
+            publicKey: chiaveDiFirma(),
+          }).approvatoIl !== null
+        );
+      };
+      expect(await registra()).toBe(true);
+
+      // «Esci» sul telefono dimentica la Casa ma tiene la chiave di rete: con
+      // la sessione di prima ancora viva, l'attesa si aprirebbe da sola.
+      expect((await accedi(chiave)).esito).toBe("in_attesa");
+      expect(apre(app, chiave)).toBe(false);
+
+      const [accesso] = (
+        await app.inject({ headers: bearer(admin), method: "GET", url: "/api/v1/admin/accessi" })
+      ).json().accessi as { id: string }[];
+      await app.inject({
+        headers: bearer(admin),
+        method: "POST",
+        url: `/api/v1/admin/accessi/${accesso!.id}/riapri`,
+      });
+      expect(apre(app, chiave)).toBe(true);
+      expect(await registra()).toBe(true);
+    });
+  });
+
   it("dopo una riapertura il punto di rientro delle chat di prima non c'è più: si rientra solo se un contatto invita", async () => {
     await conLaCasa(async ({ app, admin, accedi, approvato }) => {
       const vecchio = await approvato();

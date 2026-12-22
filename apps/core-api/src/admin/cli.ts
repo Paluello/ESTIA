@@ -2,7 +2,12 @@ import process from "node:process";
 import readline from "node:readline/promises";
 import { Writable } from "node:stream";
 
-import { PASSWORD_MIN_LENGTH, USERNAME_PATTERN, createQrMatrix } from "@estia/contracts";
+import {
+  PASSWORD_MIN_LENGTH,
+  USERNAME_PATTERN,
+  createQrMatrix,
+  type AccessoDaRiaprireView,
+} from "@estia/contracts";
 import { fraseDiErrore } from "@estia/lingue";
 
 /**
@@ -26,7 +31,12 @@ ESTIA — amministrare la Casa dal terminale
                      oppure viene chiesto.
   invito [usi] [ore] Crea un invito e lo disegna come QR, da inquadrare con l'app.
                      Di default vale per 1 persona e 7 giorni.
+  casa               Mostra il collegamento della Casa, come QR e come testo: serve a
+                     chi ha già un account ed entra da un dispositivo nuovo. Non
+                     crea nessun invito.
   richieste          Mostra chi ha chiesto di entrare e ti fa approvare o rifiutare.
+  accessi            Mostra chi sta provando a rientrare nel proprio account, e ti
+                     fa riaprire quello di chi non ha più dispositivi né codice.
   collega [chiave]   Senza chiave: mostra la chiave di questa Casa, le Case collegate
                      e ti fa accettare chi ha chiesto di collegarsi. Con la chiave
                      di un'altra Casa: le chiede di collegarsi.
@@ -571,6 +581,152 @@ async function collega(chiave: string | undefined): Promise<void> {
   }
 }
 
+/**
+ * Il collegamento della Casa (ADR 0054 §6): dice all'app dove bussare e
+ * nient'altro. Non è un invito: da solo non fa entrare nessuno.
+ */
+async function casa(): Promise<void> {
+  const token = await accedi();
+  // La rete spenta si legge dalle impostazioni, non da un errore: così un
+  // guasto vero resta un errore e non diventa «la accendo?».
+  const accesa = async (): Promise<boolean> =>
+    (await chiama<VistaRete>("GET", "/api/v1/federation", undefined, token)).networkOn;
+
+  if (!(await accesa())) {
+    const risposta = (
+      await chiedi("\nLa rete della Casa è spenta, e l'app non la trova. La accendo? [S/n] ")
+    ).trim();
+
+    if (/^n/i.test(risposta)) {
+      process.stdout.write("Va bene. Senza rete il collegamento non serve a niente.\n");
+      return;
+    }
+
+    await chiama("PUT", "/api/v1/admin/network/settings", { mode: "internet" }, token);
+    process.stdout.write("Accendo la rete…\n");
+
+    for (let tentativo = 0; tentativo < 10 && !(await accesa()); tentativo++) {
+      await new Promise((risolvi) => setTimeout(risolvi, 3000));
+    }
+  }
+
+  const { qr } = await chiama<{ qr: string }>("GET", "/api/v1/dispositivi/casa", undefined, token);
+
+  process.stdout.write(
+    [
+      "",
+      qrPerTerminale(qr),
+      "",
+      "Nell'app ESTIA scegli «Ho già un account» e inquadralo, oppure incolla questo:",
+      "",
+      qr,
+      "",
+      "Poi scrivi nome utente e password. Non è un invito: chi non ha un account non entra.",
+      "Se l'app chiede una conferma che non puoi dare: estia accessi",
+      "",
+    ].join("\n"),
+  );
+}
+
+/**
+ * Riaprire l'account a chi non ha più niente (ADR 0054 §4). Come per
+ * l'eliminazione si riscrive il nome: escono tutti i dispositivi di prima, e
+ * non si torna indietro.
+ */
+async function accessi(): Promise<void> {
+  const token = await accedi();
+  const io = await chiama<{ username: string }>("GET", "/api/v1/auth/me", undefined, token);
+  const elenco = await chiama<{ accessi: AccessoDaRiaprireView[] }>(
+    "GET",
+    "/api/v1/admin/accessi",
+    undefined,
+    token,
+  );
+
+  if (elenco.accessi.length === 0) {
+    process.stdout.write(
+      [
+        "",
+        "Nessuno sta provando a rientrare.",
+        "",
+        "Dal dispositivo nuovo: «Ho già un account», il collegamento della Casa (estia casa),",
+        "nome utente e password. Quando l'app chiede la conferma, lasciala aperta e rilancia",
+        "estia accessi entro dieci minuti.",
+        "",
+        "Se l'app è già dentro ma nei Messaggi aspetta il sì, non serve uscire: apri i",
+        "Messaggi e rilancia estia accessi.",
+        "",
+      ].join("\n"),
+    );
+    return;
+  }
+
+  process.stdout.write(
+    [
+      "",
+      "Chi aspetta un sì per rientrare nel proprio account. Chi ha ancora un dispositivo dentro",
+      "conferma da lì, e chi ha il codice di recupero usa quello: qui si riapre l'account",
+      "solo a chi non ha più niente, e solo se sei sicuro che sia davvero quella persona.",
+      "Un'app cancellata senza uscire risulta ancora fra i dispositivi, ma non può più",
+      "confermare: riaprire l'account toglie anche quella.",
+      "",
+    ].join("\n"),
+  );
+
+  // Riaprire il proprio account chiude anche questa sessione: lo si fa per ultimo.
+  const inOrdine = [...elenco.accessi].sort(
+    (a, b) => Number(a.username === io.username) - Number(b.username === io.username),
+  );
+
+  for (const accesso of inOrdine) {
+    const nome = accesso.displayName === "" ? "" : ` (${accesso.displayName})`;
+    const stato =
+      accesso.scadeIl === undefined
+        ? "già dentro, aspetta il sì per le chat"
+        : `scade fra ${Math.max(1, Math.ceil((Date.parse(accesso.scadeIl) - Date.now()) / 60_000))} min`;
+
+    process.stdout.write(
+      [
+        "",
+        `@${accesso.username}${nome}, da «${accesso.etichetta}», ${stato}`,
+        "  Se riapri l'account:",
+        "  - escono tutti i dispositivi di prima, e si chiudono tutte le sessioni;",
+        "  - le chat ripartono da capo, finché un contatto non fa rientrare questa persona.",
+        "",
+      ].join("\n"),
+    );
+
+    const conferma = (
+      await chiedi(`  Per riaprirlo scrivi il nome (${accesso.username}), invio = salta: `)
+    ).trim();
+
+    if (conferma === "") {
+      continue;
+    }
+
+    if (conferma.replace(/^@/, "").toLowerCase() !== accesso.username) {
+      process.stdout.write("  Il nome non coincide: non ho riaperto niente.\n");
+      continue;
+    }
+
+    await chiama(
+      "POST",
+      `/api/v1/admin/accessi/${encodeURIComponent(accesso.id)}/riapri`,
+      undefined,
+      token,
+    );
+    process.stdout.write(
+      [
+        accesso.scadeIl === undefined
+          ? `  Riaperto: «${accesso.etichetta}» è approvato. Chiudi del tutto l'app e riaprila.`
+          : `  Riaperto: «${accesso.etichetta}» entra da solo fra qualche secondo.`,
+        "  Poi, nell'app: Impostazioni → Dispositivi → Crea il codice di recupero.",
+        "",
+      ].join("\n"),
+    );
+  }
+}
+
 interface Account {
   id: string;
   username: string;
@@ -735,6 +891,10 @@ async function main(argomenti: string[]): Promise<void> {
       return configura();
     case "invito":
       return invito(resto[0], resto[1]);
+    case "casa":
+      return casa();
+    case "accessi":
+      return accessi();
     case "richieste":
       return richieste();
     case "collega":
