@@ -17,13 +17,13 @@ Dall'ingranaggio del Profilo si aprono le impostazioni e i propri dispositivi ([
 
 I messaggi (`Schermate/Chat/`) arrivano con un'attesa lunga sola per tutta l'app (`App/Ascolto.swift`, `novita` del nucleo), accesa solo in primo piano: la conversazione aperta fa un giro appena la Casa dice che è cambiata, l'elenco si rilegge e fa i giri delle altre in sottofondo, e ogni minuto si rilegge tutto comunque. Ciò che si scrive compare subito con l'orologio, poi una spunta quando è nell'archivio della propria casa, due quando l'ha letto qualcuno della stessa casa (il cursore di lettura non attraversa le case); se non parte resta lì con il punto esclamativo, da riprovare o scartare.
 
-| Cartella           | Che cosa c'è                                                                                                      |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `Estia/App`        | L'avvio e lo stato: se il telefono è entrato in una Casa, e il collegamento con cui le parla                      |
-| `Estia/Cassaforte` | Il `Deposito` del nucleo: una chiave nel Keychain (`ThisDeviceOnly`), file sigillati ed esclusi dal backup        |
-| `Estia/Lingue`     | Le frasi di `packages/lingue`, con le stesse regole del web                                                       |
+| Cartella           | Che cosa c'è                                                                                                                                  |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Estia/App`        | L'avvio e lo stato: se il telefono è entrato in una Casa, e il collegamento con cui le parla                                                  |
+| `Estia/Cassaforte` | Il `Deposito` del nucleo: una chiave nel Keychain (`ThisDeviceOnly`), file sigillati ed esclusi dal backup                                    |
+| `Estia/Lingue`     | Le frasi di `packages/lingue`, con le stesse regole del web                                                                                   |
 | `Estia/Aspetto`    | Colori, caratteri (Atkinson Hyperlegible Next ovunque, Besley solo sulla targa della Casa; OFL 1.1) e i segni: bollino, piastrella, pavimento |
-| `Estia/Schermate`  | Ingresso, bacheca, profilo, messaggi (`Chat/`), la parte sociale (`Sociale/`)                                     |
+| `Estia/Schermate`  | Ingresso, bacheca, profilo, messaggi (`Chat/`), la parte sociale (`Sociale/`)                                                                 |
 
 ## Come si apre sul Mac
 
