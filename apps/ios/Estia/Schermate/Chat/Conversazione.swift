@@ -116,6 +116,15 @@ final class StatoConversazione: ObservableObject {
     func avvia(casa: Casa, nonLetti: UInt32) async {
         guard !pronta else { return }
         self.casa = casa
+        #if DEBUG
+        if Demo.attiva {
+            messaggi = Demo.messaggi(id)
+            apertura = .pronta
+            nonLettiDa = primoNonLetto(nonLetti)
+            pronta = true
+            return
+        }
+        #endif
         // Una Casa che non risponde non lascia la chat ferma su «Apro la
         // conversazione…»: dopo un po' lo si dice. Se poi la risposta arriva,
         // la chat si apre lo stesso.

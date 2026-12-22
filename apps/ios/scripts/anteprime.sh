@@ -19,17 +19,18 @@ for a in "$@"; do
   esac
 done
 
-# L'iPhone (o l'iPad) col sistema più recente che c'è.
-simulatore="$(xcrun simctl list devices available -j | famiglia="$famiglia" node -e '
+# Quello indicato in ESTIA_SIMULATORE (un UDID), altrimenti l'iPhone (o l'iPad)
+# col sistema più recente che c'è.
+simulatore="${ESTIA_SIMULATORE:-$(xcrun simctl list devices available -j | famiglia="$famiglia" node -e '
   const d = JSON.parse(require("fs").readFileSync(0, "utf8")).devices;
   const versione = (r) => (r.match(/iOS-(\d+)-(\d+)/) ?? [0, 0, 0]).slice(1).map(Number);
-  const ios = Object.keys(d).filter((r) => r.includes("iOS") && d[r].some((x) => x.name.startsWith(process.env.famiglia)));
+  const ios = Object.keys(d).filter((r) => r.includes("iOS") && d[r].some((x) => x.name.includes(process.env.famiglia)));
   ios.sort((a, b) => versione(b)[0] - versione(a)[0] || versione(b)[1] - versione(a)[1]);
-  const telefoni = d[ios[0]].filter((x) => x.name.startsWith(process.env.famiglia));
+  const telefoni = d[ios[0]].filter((x) => x.name.includes(process.env.famiglia));
   const scelto = telefoni.find((x) => /^iPhone \d+$|^iPad Pro 11/.test(x.name)) ?? telefoni[0];
   console.error(ios[0], scelto.name);
   console.log(scelto.udid);
-')"
+')}"
 xcrun simctl boot "$simulatore" 2>/dev/null || true
 xcrun simctl bootstatus "$simulatore" -b >/dev/null
 xcrun simctl status_bar "$simulatore" override --time 9:41 --batteryState charged --batteryLevel 100 || true
@@ -47,18 +48,18 @@ xcrun simctl ui "$simulatore" appearance light
 # La prima apertura è lenta: si butta.
 scatta home prima && rm -f "$fuori/prima.png"
 if [ "$famiglia" = iPad ]; then
-  for s in home messaggi vicino notifiche profilo casa impostazioni post scrivi; do
+  for s in home messaggi conversazione vicino notifiche profilo casa impostazioni post scrivi; do
     scatta "$s" "ipad-$s"
   done
   # Lo schermo girato: la foto esce in piedi, e si raddrizza.
-  for s in home-orizzontale messaggi-orizzontale impostazioni-orizzontale; do
+  for s in home-orizzontale conversazione-orizzontale impostazioni-orizzontale; do
     scatta "$s" "ipad-$s"
     larga="$(sips -g pixelWidth "$fuori/ipad-$s.png" | awk '/pixelWidth/{print $2}')"
     alta="$(sips -g pixelHeight "$fuori/ipad-$s.png" | awk '/pixelHeight/{print $2}')"
     [ "$larga" -gt "$alta" ] || sips --rotate 270 "$fuori/ipad-$s.png" >/dev/null
   done
 else
-  for s in home rete messaggi notifiche profilo profilo-rete persona vicino nuovo-messaggio bozza casa vicina spenta vicine post scrivi scrivi-rete impostazioni impostazioni-giu trovarti invito cerca stretta; do
+  for s in home rete messaggi conversazione notifiche profilo profilo-rete persona vicino nuovo-messaggio bozza casa vicina spenta vicine post scrivi scrivi-rete impostazioni impostazioni-giu trovarti invito cerca stretta; do
     scatta "$s" "$s"
   done
   xcrun simctl ui "$simulatore" appearance dark

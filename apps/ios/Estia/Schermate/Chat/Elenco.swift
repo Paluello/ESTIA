@@ -112,6 +112,15 @@ final class ElencoChat: ObservableObject {
 
     func carica() async {
         guard let casa else { return }
+        #if DEBUG
+        if Demo.attiva {
+            nomiCase = ["officina-stadera": "Officina Stadera"]
+            conversazioni = Demo.conversazioni
+            io = Demo.io
+            stato = .pronto
+            return
+        }
+        #endif
         do {
             let sessioni = try await casa.sessioniPronte()
             // Chi aspettava lo scopre dall'elenco dei dispositivi, che

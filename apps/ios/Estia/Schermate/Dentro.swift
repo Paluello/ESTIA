@@ -154,6 +154,7 @@ struct Dentro: View {
         lente = quale.hasSuffix("rete") ? .rete : .istanza
         switch quale {
         case "messaggi": scheda = .messaggi
+        case "conversazione": sociale.scriviA = Demo.marta
         case "notifiche": scheda = .notifiche
         case "profilo", "profilo-rete": scheda = .profilo
         case "scrivi", "scrivi-rete": sociale.scrivi()

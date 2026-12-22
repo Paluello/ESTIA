@@ -175,7 +175,7 @@ enum Demo {
 
     /// Le schermate che stanno su una scheda; le altre sono pagine.
     private static let schede: Set<String> = [
-        "home", "rete", "messaggi", "notifiche", "profilo", "profilo-rete", "scrivi", "scrivi-rete",
+        "home", "rete", "messaggi", "conversazione", "notifiche", "profilo", "profilo-rete", "scrivi", "scrivi-rete",
     ]
     static var ePagina: Bool { schermata.map { !schede.contains($0) } ?? false }
 
@@ -197,6 +197,59 @@ enum Demo {
             }
         default: break
         }
+    }
+}
+
+/// Le conversazioni finte. Il nucleo qui non c'è: l'elenco e la conversazione
+/// le leggono da qui invece che da `Sessioni`.
+extension Demo {
+    static let io = Io(
+        id: "io", username: "mattia", casa: "via-padova-12", dispositivo: "d1", approvato: true, codice: "12345678"
+    )
+    static let marta = Destinatario(username: "marta", casa: nil, nome: "Marta Riva")
+
+    private static func membro(_ utente: String, _ nome: String, casa: String = "via-padova-12") -> Persona {
+        Persona(id: utente == "mattia" ? "io" : utente, username: utente, nome: nome, casa: casa, ruolo: nil)
+    }
+
+    private static func messaggio(_ id: String, _ testo: String, di utente: String, casa: String = "via-padova-12", ore: Double) -> Messaggio {
+        Messaggio(
+            id: id, creatoIl: fa(ore), mittente: "\(utente)@\(casa)", mio: utente == "mattia",
+            stato: .letto, testo: testo, attestato: true, risponde: nil, evento: nil
+        )
+    }
+
+    private static func conversazione(
+        _ id: String, _ altri: [Persona], nome: String? = nil, nonLetti: UInt32 = 0, ultimo: Messaggio
+    ) -> Conversazione {
+        Conversazione(
+            id: id, gruppo: nome != nil, nome: nome, membri: [membro("mattia", "Mattia")] + altri, nonLetti: nonLetti,
+            creataIl: fa(24 * 30), ultimoMessaggioIl: ultimo.creatoIl, ordinataQui: true, congelata: false,
+            lettaFinoA: ultimo.mio ? ultimo.creatoIl : nil, ultimo: ultimo
+        )
+    }
+
+    static let conversazioni: [Conversazione] = [
+        conversazione("marta", [membro("marta", "Marta Riva")], nonLetti: 2, ultimo: messaggi("marta").last!),
+        conversazione(
+            "cortile", [membro("nadia", "Nadia Haddad"), membro("giulio", "Giulio Ferri")], nome: "Festa in cortile",
+            ultimo: messaggio("g1", "Le sedie le porto io.", di: "giulio", ore: 3)
+        ),
+        conversazione(
+            "bruno", [membro("bruno", "Bruno Costa", casa: "officina-stadera")],
+            ultimo: messaggio("b1", "Passo giovedì a prendere il trapano.", di: "mattia", ore: 26)
+        ),
+    ]
+
+    static func messaggi(_ conversazione: String) -> [Messaggio] {
+        guard conversazione == "marta" else { return [] }
+        return [
+            messaggio("m1", "Ciao Marta, la caldaia tiene?", di: "mattia", ore: 2),
+            messaggio("m2", "Per ora sì. Al terzo piano arriva tiepida.", di: "marta", ore: 1.9),
+            messaggio("m3", "Allora stasera passo a vedere la pressione.", di: "mattia", ore: 1.8),
+            messaggio("m4", "Perfetto, dopo le sette ci sono.", di: "marta", ore: 0.3),
+            messaggio("m5", "Ti lascio la chiave della cantina sotto il vaso, quello rosso vicino alle biciclette.", di: "marta", ore: 0.2),
+        ]
     }
 }
 
@@ -223,7 +276,7 @@ struct DemoPagina: View {
             } else if Demo.schermata == "trovarti" {
                 NavigationStack { SchermataPresenza() }
             } else if Demo.schermata == "nuovo-messaggio" {
-                NuovoMessaggio(io: nil, conversazioni: [], scegli: { _ in }, nuovoGruppo: {})
+                NuovoMessaggio(io: Demo.io, conversazioni: Demo.conversazioni, scegli: { _ in }, nuovoGruppo: {})
             } else if Demo.schermata == "bozza" {
                 NavigationStack {
                     BozzaConversazione(destinatario: Destinatario(username: "marta", casa: nil, nome: "Marta Riva")) { _, _ in }
