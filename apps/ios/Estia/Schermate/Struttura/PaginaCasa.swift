@@ -36,7 +36,7 @@ struct SchermataCasa: View {
                 .colonna()
             }
         }
-        .ignoresSafeArea(edges: .top)
+        .pavimentoFinoInCima()
         .background(Tema.sfondo)
         .navigationTitle(casa.nomeIstanza)
         .navigationBarTitleDisplayMode(.inline)
@@ -232,7 +232,7 @@ struct SchermataInvito: View {
                 .colonna()
             }
         }
-        .ignoresSafeArea(edges: .top)
+        .pavimentoFinoInCima()
         .background(Tema.sfondo)
         .navigationTitle(Frasi.t("app_ui.invita"))
         .navigationBarTitleDisplayMode(.inline)

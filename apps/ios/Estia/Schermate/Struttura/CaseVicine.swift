@@ -148,7 +148,7 @@ struct SchermataCasaVicina: View {
                 .colonna()
             }
         }
-        .ignoresSafeArea(edges: .top)
+        .pavimentoFinoInCima()
         .background(Tema.sfondo)
         .navigationTitle(vicina.nome)
         .navigationBarTitleDisplayMode(.inline)

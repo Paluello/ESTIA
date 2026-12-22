@@ -33,6 +33,13 @@ extension View {
     func senzaBarraSotto() -> some View {
         modifier(SenzaBarraSotto())
     }
+
+    /// Il pavimento della Casa arriva sotto l'ora, ma solo se la pagina prende
+    /// tutto lo schermo. Accanto alla barra a sinistra, che è chiara, il
+    /// sistema scriverebbe l'ora in bianco su bianco.
+    func pavimentoFinoInCima() -> some View {
+        modifier(PavimentoFinoInCima())
+    }
 }
 
 /// Quali pagine aperte non vogliono la barra delle schede. `Dentro` la
@@ -66,6 +73,14 @@ private struct SenzaBarraSotto: ViewModifier {
             .toolbar(.hidden, for: .tabBar)
             .onAppear { barra?.nascondi(pagina) }
             .onDisappear { barra?.mostra(pagina) }
+    }
+}
+
+private struct PavimentoFinoInCima: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var larghezza
+
+    func body(content: Content) -> some View {
+        content.ignoresSafeArea(edges: larghezza == .regular ? [] : .top)
     }
 }
 
