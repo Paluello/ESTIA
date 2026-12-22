@@ -41,7 +41,7 @@ Il codice si propone dopo il primo ingresso e si può rimandare (scelta 3). Il p
 
 ### 4. Senza niente: chi amministra riapre l'account
 
-Chi non ha dispositivi né codice bussa con la password, e chi amministra vede la richiesta nel pannello (Inviti → «Accessi da riaprire») o dal terminale (`estia accessi`). Riaprire l'account toglie **tutti** i dispositivi di prima e chiude tutte le sessioni. Il nuovo dispositivo entra con una chiave nuova, e le chat ripartono da capo (scelta 4). Chi scrive a quella persona vede il numero di sicurezza cambiare (ADR 0050).
+Chi non ha dispositivi né codice bussa con la password, e chi amministra vede la richiesta nel pannello (Persone → «Accessi da riaprire») o dal terminale (`estia accessi`). Riaprire l'account toglie **tutti** i dispositivi di prima e chiude tutte le sessioni. Il nuovo dispositivo entra con una chiave nuova, e le chat ripartono da capo (scelta 4). Chi scrive a quella persona vede il numero di sicurezza cambiare (ADR 0050).
 
 **Anche senza uscire (22 dicembre 2026).** Un'app già dentro la Casa che aspetta il sì compare nello stesso elenco, perché chi ha cancellato l'app di prima non ha più nessuno che lo dica. Riaprire l'account da lì ha lo stesso effetto: escono tutti gli altri dispositivi e le altre sessioni, la riapertura si ricorda, e quell'app resta e viene approvata. L'ha chiesto il proprietario, che da amministratore non deve restare bloccato.
 

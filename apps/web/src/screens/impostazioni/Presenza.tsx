@@ -7,7 +7,7 @@ import { spiega } from "../../errori.js";
 import { t, useT } from "../../lingua.js";
 import { useSignedIn } from "../../state.js";
 import { Alert, Button, Choice, Live, SegmentedControl } from "../../ui/index.js";
-import { Sezione } from "./Sezione.js";
+import { Parte } from "./Sezione.js";
 
 /**
  * Privacy della persona: due pannelli e un interruttore di rete.
@@ -122,11 +122,7 @@ export function Presenza(): React.ReactElement {
   }, [carica]);
 
   if (profilo === undefined) {
-    return (
-      <Sezione titolo={t("sezioni.presenza")}>
-        <p className="muted">{t("comune.carico")}</p>
-      </Sezione>
-    );
+    return <Parte caricamento />;
   }
 
   const salva = async (
@@ -247,7 +243,7 @@ export function Presenza(): React.ReactElement {
   };
 
   return (
-    <Sezione titolo={t("sezioni.presenza")}>
+    <Parte>
       {errore !== undefined && <Alert tone="error">{errore}</Alert>}
       <Live>{durante ?? esito ?? ""}</Live>
 
@@ -437,6 +433,6 @@ export function Presenza(): React.ReactElement {
           ))
         )}
       </div>
-    </Sezione>
+    </Parte>
   );
 }

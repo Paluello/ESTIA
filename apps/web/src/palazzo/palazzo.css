@@ -1,0 +1,648 @@
+/*
+ * Il palazzo (docs/DESIGN_SYSTEM.md, «Il palazzo»).
+ *
+ * L'illustrazione ha una tavolozza sua, che segue l'ora del giorno e non il
+ * tema chiaro o scuro. Le variabili `--p-*` valgono solo qui dentro: i pannelli
+ * usano i token di sempre.
+ */
+
+.palazzo,
+.palazzo-luce {
+  --p-cielo1: #a9d3df;
+  --p-cielo2: #c2dfe3;
+  --p-cielo3: #d8ebe8;
+  --p-sole: #ffe08a;
+  --p-nube: #ffffff;
+  --p-colle: #7fa98f;
+  --p-colle2: #5e8f78;
+  --p-prato: #3f7359;
+  --p-chioma: #4f8a68;
+  --p-chioma2: #2f6446;
+  --p-chioma3: #7fb088;
+  --p-muro: #edb650;
+  --p-cornice: #fbf3df;
+  --p-pietra: #d9d2c2;
+  --p-zoccolo: #d9d2c2;
+  --p-zoccolo2: #bfb6a2;
+  --p-selciato: #b9b0a0;
+  --p-tetto: #b4502f;
+  --p-tetto2: #8f3b22;
+  --p-persiana: #1f5a45;
+  --p-persiana2: #17483a;
+  --p-vetro: #5f8c99;
+  --p-luce: #dceff0;
+  --p-ferro: #23302c;
+  --p-terra: #4b3428;
+  --p-terra2: #3c2920;
+  --p-mattone2: #8c6a50;
+  --p-cantina: #c9a98a;
+  --p-lontano: #e9e2d2;
+  --p-lontano2: #1f5a45;
+  --p-filo: #12332c;
+  --p-segno: #12332c;
+  --p-testo: #12332c;
+  --p-bottone: #12332c;
+  --p-su-bottone: #ffffff;
+  --p-quante: #edb03a;
+}
+
+[data-ora="alba"] {
+  --p-cielo1: #f4b79a;
+  --p-cielo2: #f8cdb0;
+  --p-cielo3: #fbe3c4;
+  --p-sole: #fff0b8;
+  --p-nube: #ffe9dc;
+  --p-colle: #a78e8c;
+  --p-colle2: #7b7f7c;
+  --p-prato: #4c6b5a;
+  --p-chioma: #5c7c66;
+  --p-chioma2: #3f5d50;
+  --p-chioma3: #a59f82;
+  --p-muro: #edae55;
+  --p-luce: #ffe3a0;
+  --p-vetro: #7c7c88;
+  --p-lontano: #f0d3bc;
+  --p-segno: #43201a;
+  --p-filo: #43201a;
+  --p-testo: #43201a;
+  --p-bottone: #43201a;
+}
+
+[data-ora="sera"] {
+  --p-cielo1: #33527e;
+  --p-cielo2: #965f80;
+  --p-cielo3: #f0a35e;
+  --p-sole: #ffc46b;
+  --p-nube: #d98a6a;
+  --p-colle: #5b5f78;
+  --p-colle2: #3e4f61;
+  --p-prato: #264a44;
+  --p-chioma: #36594f;
+  --p-chioma2: #24413c;
+  --p-chioma3: #6d6f5c;
+  --p-muro: #d7923f;
+  --p-cornice: #f0d3a4;
+  --p-pietra: #c4ab92;
+  --p-zoccolo: #b9a690;
+  --p-zoccolo2: #9b8873;
+  --p-selciato: #8b7d73;
+  --p-tetto: #8b3a28;
+  --p-tetto2: #6c2a1d;
+  --p-persiana: #184638;
+  --p-persiana2: #12372d;
+  --p-luce: #ffd572;
+  --p-vetro: #33485a;
+  --p-ferro: #1a2226;
+  --p-terra: #3a2720;
+  --p-terra2: #2d1d18;
+  --p-lontano: #8c6f72;
+  --p-lontano2: #38485a;
+  --p-filo: #ffe9cf;
+  --p-segno: #fff3e0;
+  --p-testo: #ffffff;
+  --p-bottone: #ffd572;
+  --p-su-bottone: #2a1a10;
+}
+
+[data-ora="notte"] {
+  --p-cielo1: #11233a;
+  --p-cielo2: #1b334d;
+  --p-cielo3: #2c4a66;
+  --p-sole: #f6efd6;
+  --p-nube: #35516b;
+  --p-colle: #223b52;
+  --p-colle2: #1b3045;
+  --p-prato: #14302f;
+  --p-chioma: #1f4444;
+  --p-chioma2: #163434;
+  --p-chioma3: #356160;
+  --p-muro: #8e6a3f;
+  --p-cornice: #a88f6c;
+  --p-pietra: #86807a;
+  --p-zoccolo: #6f6e70;
+  --p-zoccolo2: #5b5b60;
+  --p-selciato: #4c5058;
+  --p-tetto: #5b2c26;
+  --p-tetto2: #46211d;
+  --p-persiana: #14382f;
+  --p-persiana2: #0f2b25;
+  --p-luce: #ffd166;
+  --p-vetro: #1c2c3e;
+  --p-ferro: #0d1518;
+  --p-terra: #251a18;
+  --p-terra2: #1b1212;
+  --p-mattone2: #5b4334;
+  --p-cantina: #8d735c;
+  --p-lontano: #3a4a5e;
+  --p-lontano2: #22344a;
+  --p-filo: #cfe0ee;
+  --p-segno: #ffffff;
+  --p-testo: #ffffff;
+  --p-bottone: #ffd166;
+  --p-su-bottone: #1f1608;
+}
+
+.palazzo {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  background: var(--p-terra);
+  font-family: var(--font);
+}
+
+/* L'ora cambia piano, come fuori. */
+.palazzo * {
+  transition:
+    fill 1.6s,
+    stroke 1.6s,
+    stop-color 1.6s,
+    opacity 0.7s;
+}
+
+.palazzo__cielo1 {
+  stop-color: var(--p-cielo1);
+}
+
+.palazzo__cielo2 {
+  stop-color: var(--p-cielo2);
+}
+
+.palazzo__cielo3 {
+  stop-color: var(--p-cielo3);
+}
+
+.palazzo__camera {
+  transition: transform 1.15s cubic-bezier(0.6, 0, 0.15, 1);
+}
+
+.palazzo--ferma .palazzo__camera {
+  transition: none;
+}
+
+.palazzo__tocca {
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .palazzo__tocca:hover {
+    filter: brightness(1.05);
+  }
+}
+
+/* ------------------------------- il cielo -------------------------------- */
+
+.palazzo__stelle {
+  opacity: 0;
+}
+
+[data-ora="sera"] .palazzo__stelle {
+  opacity: 0.3;
+}
+
+[data-ora="notte"] .palazzo__stelle {
+  opacity: 1;
+}
+
+.palazzo__astro {
+  transition: transform 1.8s ease-in-out;
+}
+
+.palazzo__crateri {
+  opacity: 0;
+}
+
+[data-ora="notte"] .palazzo__crateri {
+  opacity: 0.08;
+}
+
+.palazzo__stella {
+  animation: palazzo-stella 4s infinite;
+}
+
+.palazzo__nube {
+  animation: palazzo-nube 90s linear infinite;
+}
+
+.palazzo__rondine {
+  animation: palazzo-vola 17s linear infinite;
+}
+
+[data-ora="notte"] .palazzo__rondine {
+  visibility: hidden;
+}
+
+.palazzo__chioma {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: palazzo-chioma 7s ease-in-out infinite;
+}
+
+/* ------------------------------- la Casa --------------------------------- */
+
+.palazzo__fumo circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: palazzo-fumo 6s linear infinite;
+}
+
+.palazzo__onda {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: palazzo-onda 2.4s infinite;
+}
+
+.palazzo__panni path:not(:first-child) {
+  transform-box: fill-box;
+  transform-origin: top;
+  animation: palazzo-panni 3.4s ease-in-out infinite;
+}
+
+.palazzo__coda {
+  transform-box: fill-box;
+  transform-origin: 0 0;
+  animation: palazzo-coda 2.8s ease-in-out infinite;
+}
+
+.palazzo__occhi {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: palazzo-occhi 5s infinite;
+}
+
+.palazzo__lume {
+  opacity: 0;
+}
+
+[data-ora="sera"] .palazzo__lume,
+[data-ora="notte"] .palazzo__lume {
+  opacity: 1;
+}
+
+.palazzo__lampadina {
+  opacity: 0.08;
+}
+
+.palazzo__lampadina[data-accesa="true"] {
+  opacity: 1;
+}
+
+.palazzo__insegna {
+  font-family: var(--font-display);
+}
+
+/* Le persiane: aperte se ci abita qualcuno. Chi entra ha le scale da fare,
+   quindi si aprono dopo che la porta si è richiusa. */
+.palazzo__imposta {
+  transform-box: fill-box;
+  transition: transform 0.9s 2.1s;
+}
+
+.palazzo__imposta--sx {
+  transform-origin: left;
+}
+
+.palazzo__imposta--dx {
+  transform-origin: right;
+}
+
+.palazzo__finestra--chiusa .palazzo__imposta {
+  transition-delay: 0.2s;
+}
+
+.palazzo__finestra--chiusa .palazzo__imposta--sx {
+  transform: translateX(19px) scaleX(1.2);
+}
+
+.palazzo__finestra--chiusa .palazzo__imposta--dx {
+  transform: translateX(-19px) scaleX(1.2);
+}
+
+.palazzo__nome,
+.palazzo__cartello {
+  opacity: 0;
+}
+
+[data-vista="persone"] .palazzo__nome,
+[data-vista="tu"] .palazzo__nome--mio,
+[data-vista="case"] .palazzo__cartello {
+  opacity: 1;
+}
+
+.palazzo__vicina--tace {
+  opacity: 0.6;
+}
+
+.palazzo__cassa {
+  animation: palazzo-cade 0.55s cubic-bezier(0.3, 1.5, 0.6, 1) backwards;
+}
+
+/* ------------------------------ chi bussa -------------------------------- */
+
+.visitatore__braccio {
+  transform-origin: -7px -69px;
+  animation: palazzo-bussa 3.6s infinite;
+}
+
+.visitatore__testa {
+  transform-origin: 0 -80px;
+  animation: palazzo-testa 3.6s ease-in-out infinite;
+}
+
+.visitatore__busto {
+  transform-origin: 0 0;
+  animation: palazzo-respira 3.6s ease-in-out infinite;
+}
+
+.visitatore__occhio {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: palazzo-occhi 4.3s infinite;
+}
+
+.visitatore__sciarpa {
+  transform-origin: 8px -76px;
+  animation: palazzo-sciarpa 2.6s ease-in-out infinite;
+}
+
+.palazzo__toc {
+  opacity: 0;
+  animation: palazzo-toc 3.6s infinite;
+}
+
+.palazzo__ospite {
+  transition: transform 1.2s ease-in-out;
+}
+
+.palazzo__anta {
+  transform-box: fill-box;
+  transform-origin: left;
+}
+
+[data-congedo="entra"] .palazzo__anta {
+  animation: palazzo-apre 2.6s ease-in-out;
+}
+
+.palazzo__congedo--entra {
+  animation: palazzo-entra 2.6s ease-in-out forwards;
+}
+
+.palazzo__congedo--via {
+  animation: palazzo-via 4s linear forwards;
+}
+
+.palazzo__congedo .visitatore__gamba {
+  transform-origin: -4px -32px;
+  animation: palazzo-passo 0.56s ease-in-out infinite alternate;
+}
+
+.palazzo__congedo .visitatore__gamba--dietro {
+  transform-origin: 6px -32px;
+  animation-direction: alternate-reverse;
+}
+
+/* ------------------------------ i movimenti ------------------------------ */
+
+@keyframes palazzo-stella {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes palazzo-nube {
+  from {
+    transform: translateX(-900px);
+  }
+
+  to {
+    transform: translateX(2500px);
+  }
+}
+
+@keyframes palazzo-vola {
+  25% {
+    transform: translate(180px, -70px);
+  }
+
+  50% {
+    transform: translate(350px, 10px);
+  }
+
+  75% {
+    transform: translate(160px, 60px);
+  }
+}
+
+@keyframes palazzo-chioma {
+  50% {
+    transform: rotate(1.4deg);
+  }
+}
+
+@keyframes palazzo-fumo {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+
+  15% {
+    opacity: 0.75;
+  }
+
+  100% {
+    transform: translate(70px, -150px) scale(2.3);
+    opacity: 0;
+  }
+}
+
+@keyframes palazzo-onda {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+
+  30% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+
+@keyframes palazzo-panni {
+  50% {
+    transform: skewX(6deg);
+  }
+}
+
+@keyframes palazzo-coda {
+  50% {
+    transform: rotate(16deg);
+  }
+}
+
+@keyframes palazzo-occhi {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes palazzo-bussa {
+  0%,
+  58%,
+  100% {
+    transform: rotate(0);
+  }
+
+  64%,
+  76%,
+  88% {
+    transform: rotate(13deg);
+  }
+
+  70%,
+  82%,
+  94% {
+    transform: rotate(-7deg);
+  }
+}
+
+@keyframes palazzo-testa {
+  0%,
+  55%,
+  100% {
+    transform: rotate(0);
+  }
+
+  25% {
+    transform: rotate(3deg);
+  }
+
+  80% {
+    transform: rotate(-3deg);
+  }
+}
+
+@keyframes palazzo-respira {
+  50% {
+    transform: scaleY(1.012);
+  }
+}
+
+@keyframes palazzo-sciarpa {
+  50% {
+    transform: rotate(-7deg);
+  }
+}
+
+@keyframes palazzo-toc {
+  0%,
+  66%,
+  73%,
+  79%,
+  85%,
+  91%,
+  100% {
+    opacity: 0;
+  }
+
+  70%,
+  82%,
+  94% {
+    opacity: 1;
+  }
+}
+
+@keyframes palazzo-apre {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+
+  22%,
+  72% {
+    transform: scaleX(0.14);
+  }
+}
+
+@keyframes palazzo-entra {
+  0%,
+  22% {
+    transform: none;
+    opacity: 1;
+  }
+
+  62% {
+    transform: translate(-56px, -4px);
+    opacity: 1;
+  }
+
+  74%,
+  100% {
+    transform: translate(-64px, -6px) scale(0.94);
+    opacity: 0;
+  }
+}
+
+@keyframes palazzo-via {
+  0% {
+    transform: none;
+  }
+
+  8% {
+    transform: scaleX(-1);
+  }
+
+  88% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: translate(460px, 0) scaleX(-1);
+    opacity: 0;
+  }
+}
+
+@keyframes palazzo-passo {
+  from {
+    transform: rotate(15deg);
+  }
+
+  to {
+    transform: rotate(-15deg);
+  }
+}
+
+@keyframes palazzo-cade {
+  from {
+    transform: translateY(-90px);
+    opacity: 0;
+  }
+}
+
+/* Chi ha chiesto meno movimento vede la stessa scena, ferma. */
+@media (prefers-reduced-motion: reduce) {
+  .palazzo,
+  .palazzo * {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .palazzo__toc,
+  .palazzo__onda {
+    opacity: 1;
+  }
+
+  .palazzo__messaggio,
+  .palazzo__congedo {
+    display: none;
+  }
+}

@@ -86,14 +86,14 @@ describe("l'avviso su un'istanza", () => {
 
     expect(
       await screen.findByText(
-        "Segnalata come non autentica da persone di 2 istanze, tramite Sampierdarena, Vanchiglia",
+        "Segnalata come non autentica da persone di 2 Case, tramite Sampierdarena, Vanchiglia",
       ),
     ).toBeTruthy();
-    expect(screen.getByText("Non gradita a persone di 1 istanza, tramite Lingotto")).toBeTruthy();
+    expect(screen.getByText("Non gradita a persone di 1 Casa, tramite Lingotto")).toBeTruthy();
     expect(screen.getByText("La replica di Le Vele")).toBeTruthy();
     expect(screen.getByText("Siamo persone vere.")).toBeTruthy();
     expect(
-      screen.getByText("1 istanza collegata non ha risposto: questo avviso può essere incompleto."),
+      screen.getByText("1 Casa collegata non ha risposto: questo avviso può essere incompleto."),
     ).toBeTruthy();
     // Nessun allarme: un avviso non è un verdetto.
     expect(document.querySelector("[role=alert]")).toBeNull();
@@ -107,7 +107,7 @@ describe("l'avviso su un'istanza", () => {
 
     expect(
       await screen.findByText(
-        "Replica non disponibile: la tua casa non è collegata a questa istanza, o non ha risposto.",
+        "Replica non disponibile: la tua Casa non è collegata a questa Casa, o non ha risposto.",
       ),
     ).toBeTruthy();
   });
@@ -117,7 +117,7 @@ describe("l'avviso su un'istanza", () => {
 
     expect(
       await screen.findByText(
-        "Chi amministra la tua casa ha scelto di non mostrare le segnalazioni su questa istanza.",
+        "Chi amministra la tua Casa ha scelto di non mostrare le segnalazioni su questa Casa.",
       ),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Decidi per la tua casa" })).toBeNull();
@@ -127,6 +127,6 @@ describe("l'avviso su un'istanza", () => {
     mostra(VUOTO, "instance_admin");
 
     expect(await screen.findByRole("button", { name: "Decidi per la tua casa" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Segnala questa istanza" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Segnala questa Casa" })).toBeTruthy();
   });
 });

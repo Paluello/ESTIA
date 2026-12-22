@@ -1,7 +1,7 @@
 import type { FederatedInstanceView } from "@estia/contracts";
 
-import { t, tn } from "../../../lingua.js";
-import { giornoEMese } from "../../../tempo.js";
+import { t, tn } from "../../lingua.js";
+import { giornoEMese } from "../../tempo.js";
 
 /**
  * Come si dice, a una persona, se un'altra casa c'è.

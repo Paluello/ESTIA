@@ -61,6 +61,9 @@ importers:
       "@estia/contracts":
         specifier: workspace:*
         version: link:../../packages/contracts
+      "@estia/foto":
+        specifier: workspace:*
+        version: link:../../packages/foto
       "@estia/lingue":
         specifier: workspace:*
         version: link:../../packages/lingue
@@ -165,6 +168,8 @@ importers:
       qrcode-generator:
         specifier: 2.0.4
         version: 2.0.4
+
+  packages/foto: {}
 
   packages/lingue: {}
 
@@ -2982,6 +2987,7 @@ packages:
       {
         integrity: sha512-BFb9qJ3V1+HIuifC+MtnlROEj3oc6NEzA7Ig1/LAmANDRhNay7UCnwkzijzHH9cav5wf1BoJw8KQ2mXiEhPy1Q==,
       }
+    deprecated: ts-mls 1.x is deprecated. Please upgrade to ts-mls 2.x.
     peerDependencies:
       "@hpke/chacha20poly1305": 1.8.0
       "@hpke/dhkem-x448": 1.8.0

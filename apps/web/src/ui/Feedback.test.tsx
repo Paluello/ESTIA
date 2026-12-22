@@ -19,10 +19,10 @@ afterEach(cleanup);
 
 describe("Alert", () => {
   it("annuncia un errore, perché quello interrompe a ragione", () => {
-    render(<Alert tone="error">Non riesco a raggiungere l&apos;istanza.</Alert>);
+    render(<Alert tone="error">Non riesco a raggiungere la Casa.</Alert>);
 
     const avviso = screen.getByRole("alert");
-    expect(avviso.textContent).toContain("Non riesco a raggiungere l'istanza.");
+    expect(avviso.textContent).toContain("Non riesco a raggiungere la Casa.");
   });
 
   it("NON annuncia un avviso neutro: interromperebbe per cose che non riguardano", () => {

@@ -1,9 +1,8 @@
 import type { AuthenticatedUser, InstancePublicView } from "@estia/contracts";
 import { useCallback, useEffect, useState } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
 
 import { api } from "./api.js";
-import { AppShell } from "./app/AppShell.js";
+import { RotteApp } from "./app/RotteApp.js";
 import {
   applicaPreferenze,
   marcaMigrazioneFatta,
@@ -12,19 +11,6 @@ import {
 } from "./aspetto.js";
 import { forgetLoadedMedia } from "./media.js";
 import { leggiModo, scriviModo, type Modo } from "./modo.js";
-import { Cerca } from "./screens/Cerca.js";
-import { Home } from "./screens/Home.js";
-import { Messaggi } from "./screens/Messaggi.js";
-import { ModificaProfilo } from "./screens/ModificaProfilo.js";
-import { Notifiche } from "./screens/Notifiche.js";
-import { PostDetail } from "./screens/PostDetail.js";
-import { Scrivi } from "./screens/Scrivi.js";
-import { ImpostazioniLayout } from "./screens/impostazioni/Layout.js";
-import { rottaDi, VOCI } from "./screens/impostazioni/registro.js";
-import { Join } from "./screens/Join.js";
-import { Login } from "./screens/Login.js";
-import { Profilo } from "./screens/Profilo.js";
-import { Recover } from "./screens/Recover.js";
 import { Setup } from "./screens/Setup.js";
 import { RestoreIdentity } from "./screens/RestoreIdentity.js";
 import { esci, ricominciaDaCapo, ripristina, statoAllAccesso } from "./mls/motore.js";
@@ -34,6 +20,7 @@ import { IngressoApp } from "./screens/IngressoApp.js";
 import { AppProvider } from "./state.js";
 import { AvvisiProvider } from "./avvisi.js";
 import { Alert, Button } from "./ui/index.js";
+import { Sito } from "./sito/Sito.js";
 import { impostaLinguaDellaCasa, t, useT } from "./lingua.js";
 
 type DeviceIdentityState = "loading" | "needs_restore" | "ready";
@@ -265,6 +252,44 @@ export function App(): React.ReactElement {
     user,
   };
 
+  /** Un'uscita le cui chiavi non si sono cancellate: lo si dice, e si riprova. */
+  const avvisoUscita = uscitaIncompleta && user === undefined && (
+    <div className="column column--narrow">
+      <Alert tone="error">
+        <p>{t("app.uscita_incompleta")}</p>
+        <Button
+          onClick={() => void finisciUscita().then((finita) => setUscitaIncompleta(!finita))}
+          variant="secondary"
+        >
+          {t("app.uscita_riprova")}
+        </Button>
+      </Alert>
+    </div>
+  );
+
+  // Il sito servito dalla Casa: le schermate dell'app qui non ci sono, e
+  // `__ESTIA_APP__` è una costante, quindi non finiscono nemmeno nei file.
+  if (!__ESTIA_APP__) {
+    return (
+      <AppProvider value={state}>
+        <AvvisiProvider>
+          <Sito
+            avviso={avvisoUscita}
+            fase={
+              user === undefined || deviceIdentityState === "ready"
+                ? "pronto"
+                : deviceIdentityState === "loading"
+                  ? "attesa"
+                  : "ripristino"
+            }
+            onRestore={handleRestore}
+            onSkip={() => void handleSkipRestore()}
+          />
+        </AvvisiProvider>
+      </AppProvider>
+    );
+  }
+
   // Nothing else is reachable until someone has claimed this instance.
   if (instance.state === "unconfigured") {
     return (
@@ -286,121 +311,11 @@ export function App(): React.ReactElement {
     );
   }
 
-  /** Una schermata che non esiste per chi non è entrato. */
-  const riservata = (schermata: React.ReactElement): React.ReactElement =>
-    user === undefined ? <Navigate replace to="/accedi" /> : schermata;
-
-  /**
-   * E una che non esiste per chi non amministra: torna all'hub e non
-   * all'accesso, perché chi è qui una sessione ce l'ha — semplicemente quella
-   * pagina non è sua.
-   */
-  const amministra = (schermata: React.ReactElement): React.ReactElement =>
-    user?.role === "instance_admin" ? schermata : <Navigate replace to="/impostazioni" />;
-
   return (
     <AppProvider value={state}>
       <AvvisiProvider>
-        {uscitaIncompleta && user === undefined && (
-          <div className="column column--narrow">
-            <Alert tone="error">
-              <p>{t("app.uscita_incompleta")}</p>
-              <Button
-                onClick={() => void finisciUscita().then((finita) => setUscitaIncompleta(!finita))}
-                variant="secondary"
-              >
-                {t("app.uscita_riprova")}
-              </Button>
-            </Alert>
-          </div>
-        )}
-        <Routes>
-          <Route element={<AppShell />}>
-            <Route index element={riservata(<Home />)} />
-            <Route path="p/:id" element={riservata(<PostDetail />)} />
-            <Route path="p/:instanceKey/:username/:id" element={riservata(<PostDetail />)} />
-            <Route path="p/:id/c/:commentId" element={riservata(<PostDetail />)} />
-            <Route
-              path="p/:instanceKey/:username/:id/c/:commentId"
-              element={riservata(<PostDetail />)}
-            />
-            <Route path="cerca" element={riservata(<Cerca />)} />
-            <Route path="scrivi" element={riservata(<Scrivi />)} />
-            <Route path="messaggi" element={riservata(<Messaggi />)} />
-            <Route path="notifiche" element={riservata(<Notifiche />)} />
-            <Route path="modifica-profilo" element={riservata(<ModificaProfilo />)} />
-            {/* Il proprio profilo non ha un indirizzo suo: è la propria pagina,
-                e ha lo stesso indirizzo che vedono gli altri. */}
-            <Route
-              path="profilo"
-              element={
-                user === undefined ? (
-                  <Navigate replace to="/accedi" />
-                ) : (
-                  <Navigate replace to={`/@${user.username}`} />
-                )
-              }
-            />
-            <Route path="r/:instanceKey/:username" element={riservata(<Profilo />)} />
-            <Route path="impostazioni" element={riservata(<ImpostazioniLayout />)}>
-              {/* Le sezioni non si scrivono qui: escono dal registro, insieme
-                  alla nav e al filtro che le cerca. `soloAdmin` decide da solo
-                  che cosa va protetto — una voce non può essere di
-                  amministrazione nella lista e aperta nella rotta. */}
-              {VOCI.map((voce) => {
-                const Schermata = voce.componente;
-
-                return (
-                  <Route
-                    element={voce.soloAdmin === true ? amministra(<Schermata />) : <Schermata />}
-                    key={voce.chiave}
-                    path={rottaDi(voce)}
-                  />
-                );
-              })}
-
-              {/* I nomi di prima, che restano validi. */}
-              <Route path="profilo" element={<Navigate replace to="/modifica-profilo" />} />
-              <Route
-                path="istanza"
-                element={<Navigate replace to="/impostazioni/informazioni" />}
-              />
-              <Route
-                path="amministrazione/persone"
-                element={<Navigate replace to="/impostazioni/amministrazione/inviti" />}
-              />
-              <Route
-                path="amministrazione/rete"
-                element={<Navigate replace to="/impostazioni/amministrazione/estianet" />}
-              />
-              <Route
-                path="amministrazione/collegate"
-                element={<Navigate replace to="/impostazioni/amministrazione/estianet" />}
-              />
-            </Route>
-            <Route path=":handle" element={riservata(<Profilo />)} />
-          </Route>
-
-          {/* I vecchi indirizzi restano validi: un segnalibro non deve rompersi
-              perché l'interfaccia è cambiata. */}
-          <Route path="/esplora" element={<Navigate replace to="/cerca" />} />
-          <Route
-            path="/dispositivi"
-            element={<Navigate replace to="/impostazioni/dispositivi" />}
-          />
-          <Route
-            path="/amministrazione"
-            element={<Navigate replace to="/impostazioni/amministrazione/inviti" />}
-          />
-
-          <Route
-            path="/accedi"
-            element={user === undefined ? <Login /> : <Navigate replace to="/" />}
-          />
-          <Route path="/entra" element={<Join />} />
-          <Route path="/recupera" element={<Recover />} />
-          <Route path="*" element={<Navigate replace to="/" />} />
-        </Routes>
+        {avvisoUscita}
+        <RotteApp />
       </AvvisiProvider>
     </AppProvider>
   );

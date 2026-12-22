@@ -3,8 +3,8 @@ import type { CommunityRelaysView } from "@estia/contracts";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { api } from "../../../api.js";
-import { impostaLinguaDellaCasa } from "../../../lingua.js";
+import { api } from "../../api.js";
+import { impostaLinguaDellaCasa } from "../../lingua.js";
 
 import { RelayComunita } from "./RelayComunita.js";
 

@@ -145,16 +145,13 @@ export function Aspetto(): React.ReactElement {
   const nomeDellaCasa = lingue().find((voce) => voce.codice === casa)?.nome ?? casa;
 
   return (
-    <Sezione titolo={t("aspetto.titolo")}>
+    <Sezione chiave="aspetto" scopo={t("aspetto.intro")}>
       {errore !== undefined ? <Alert tone="error">{errore}</Alert> : null}
       <Live>{durante ?? nota ?? ""}</Live>
 
-      <div className="card">
-        <p className="muted">{t("aspetto.intro")}</p>
-        {nota !== undefined && errore === undefined && lavoro === undefined ? (
-          <p className="muted">{nota}</p>
-        ) : null}
-      </div>
+      {nota !== undefined && errore === undefined && lavoro === undefined ? (
+        <Alert>{nota}</Alert>
+      ) : null}
 
       <div className="card card--flush">
         <h2 className="gruppo">{t("aspetto.lingua.gruppo")}</h2>

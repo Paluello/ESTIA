@@ -80,7 +80,7 @@ describe("turning the network probe on from the panel", () => {
 
       expect(report).toMatchObject({ editable: true, mode: "off", state: "off" });
       // The panel must be able to explain it, not only display a switch.
-      expect(inItaliano(report.detailFrasi)).toMatch(/chiave pubblica/);
+      expect(inItaliano(report.detailFrasi)).toMatch(/la tua Casa non parla con le altre/);
     });
   });
 

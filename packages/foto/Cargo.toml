@@ -1,0 +1,30 @@
+[package]
+name = "estia-foto"
+version = "0.0.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "Le miniature delle foto della Casa ESTIA, in Rust dentro Node (ADR 0057)."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+napi = { version = "=3.17.0", default-features = false, features = ["napi6"] }
+napi-derive = "=3.8.0"
+zune-jpeg = "=0.5.15"
+zune-core = "=0.5.4"
+png = "=0.18.1"
+image-webp = "=0.2.5"
+fast_image_resize = "=6.2.0"
+libwebp-sys = "=0.14.5"
+
+[build-dependencies]
+napi-build = "=2.7.0"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+[workspace]

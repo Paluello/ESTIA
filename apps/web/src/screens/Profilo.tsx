@@ -370,7 +370,7 @@ export function Profilo(): React.ReactElement {
                   </>
                 )}
                 {chiesti > 0 && (
-                  <Link className="muted" to="/impostazioni/presenza">
+                  <Link className="muted" to="/impostazioni/profilo">
                     {tn("profilo.richieste_in_attesa", chiesti)}
                   </Link>
                 )}
