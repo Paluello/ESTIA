@@ -153,9 +153,6 @@ struct Messaggi: View {
     @State private var foglio: Foglio?
     @State private var percorso: [String] = []
     @State private var cerca = ""
-    /// Le impostazioni dal ≡: qui in un foglio, perché questa pila porta solo
-    /// le conversazioni.
-    @State private var impostazioni = false
 
     /// Che cosa si comincia: una conversazione a due, o un gruppo.
     enum Foglio: String, Identifiable {
@@ -191,7 +188,7 @@ struct Messaggi: View {
                     ScrollView {
                         AttesaDelSi(codice: io.codice, ricontrolla: { await elenco.carica() })
                             .padding(20)
-                            .background(Tema.superficie, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                             .padding(16)
                     }
                 } else if elenco.conversazioni.isEmpty {
@@ -204,27 +201,14 @@ struct Messaggi: View {
             .navigationTitle(titolo)
             .toolbarTitleDisplayMode(.large)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        impostazioni = true
-                    } label: {
-                        Image(systemName: "line.3.horizontal")
-                    }
-                    .accessibilityLabel(Frasi.t("nav.impostazioni"))
-                }
+                // La conversazione a due si comincia dal pulsante in basso a
+                // destra; qui resta il gruppo.
                 if io?.approvato == true {
                     ToolbarItem(placement: .primaryAction) {
-                        Menu {
-                            Button { foglio = .diretta } label: {
-                                Label(Frasi.t("app_messaggi.nuova"), systemImage: "person")
-                            }
-                            Button { foglio = .gruppo } label: {
-                                Label(Frasi.t("gruppi.nuovo.voce"), systemImage: "person.3")
-                            }
-                        } label: {
-                            Image(systemName: "square.and.pencil")
+                        Button { foglio = .gruppo } label: {
+                            Image(systemName: "person.2.badge.plus")
                         }
-                        .accessibilityLabel(Frasi.t("app_messaggi.nuova_o_gruppo"))
+                        .accessibilityLabel(Frasi.t("gruppi.nuovo.voce"))
                     }
                 }
             }
@@ -238,16 +222,6 @@ struct Messaggi: View {
                     )
                 }
             }
-            .sheet(isPresented: $impostazioni) {
-                NavigationStack {
-                    SchermataImpostazioni()
-                        .destinazioniEstia()
-                }
-                .environmentObject(casa)
-                .environmentObject(sociale)
-                .environmentObject(persone)
-                .environmentObject(attivita)
-            }
             .sheet(item: $foglio) { quale in
                 switch quale {
                 case .diretta:
@@ -255,6 +229,11 @@ struct Messaggi: View {
                 case .gruppo:
                     NuovoGruppo(io: io) { creato in apri(creato) }
                 }
+            }
+            // Il pulsante tondo in basso a destra, che qui comincia una conversazione.
+            .onChange(of: sociale.nuovaChat) { _, _ in
+                percorso = []
+                if io?.approvato == true { foglio = .diretta }
             }
             .refreshable { await elenco.carica() }
             .task {
@@ -354,13 +333,13 @@ private struct PulsanteLargo: ViewModifier {
         if #available(iOS 26, *) {
             content
                 .buttonStyle(.glassProminent)
-                .tint(Tema.accento)
-                .foregroundStyle(Tema.sopraAccento)
+                .tint(Tema.testo)
+                .foregroundStyle(Tema.sfondo)
         } else {
             content
                 .buttonStyle(.borderedProminent)
-                .tint(Tema.accento)
-                .foregroundStyle(Tema.sopraAccento)
+                .tint(Tema.testo)
+                .foregroundStyle(Tema.sfondo)
         }
     }
 }
@@ -426,7 +405,7 @@ private struct RigaConversazione: View {
                     if let quando {
                         Text(Quando.breve(quando))
                             .font(Tema.corpo(.footnote, peso: nonLetti > 0 ? .semibold : .regular))
-                            .foregroundStyle(nonLetti > 0 ? Tema.testoAccento : Tema.testoTenue)
+                            .foregroundStyle(nonLetti > 0 ? Tema.testo : Tema.testoTenue)
                     }
                 }
                 HStack(alignment: .top, spacing: 8) {
@@ -439,10 +418,10 @@ private struct RigaConversazione: View {
                         Text(nonLetti > 999 ? "999+" : "\(nonLetti)")
                             .font(Tema.corpo(.caption, peso: .bold))
                             .monospacedDigit()
-                            .foregroundStyle(Tema.sopraAccento)
+                            .foregroundStyle(.white)
                             .padding(.horizontal, 7)
                             .frame(minWidth: 22, minHeight: 22)
-                            .background(Tema.accento, in: Capsule())
+                            .background(Tema.rosso, in: Capsule())
                     }
                 }
             }

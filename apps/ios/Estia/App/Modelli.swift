@@ -387,6 +387,11 @@ enum Presenza: String, Codable {
 
     var inEstiaNet: Bool { self != .nonPresente }
 
+    /// Il valore accanto a «Chi può trovarti», nelle impostazioni.
+    var corta: String {
+        inEstiaNet ? Frasi.t("app_ui.trovarti.vicine") : Frasi.t("app_ui.trovarti.casa")
+    }
+
     var breve: String {
         switch self {
         case .nonPresente: Frasi.t("presenza.breve.non_presente")
@@ -530,6 +535,14 @@ struct TrovatoRemoto: Decodable, Identifiable {
 struct RisultatiRicerca: Decodable {
     let locali: [MioProfilo]
     let remoti: [TrovatoRemoto]
+    /// Solo in Rete: quante Case collegate sono state chieste e quali non
+    /// hanno risposto, per dire perché non si trova nessuno.
+    let rete: EsitoRete?
+
+    struct EsitoRete: Decodable {
+        let collegate: Int
+        let senzaRisposta: [String]
+    }
 }
 
 struct IstanzeCollegate: Decodable {

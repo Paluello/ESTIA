@@ -21,7 +21,7 @@ struct SchermataDiagnostica: View {
                 Text(Frasi.t("app_ui.diagnostica.collegamento"))
                     .font(Tema.corpo(.footnote))
             }
-            .listRowBackground(Tema.superficie)
+            .listRowBackground(Tema.rigaGruppo)
 
             Section {
                 Button(Frasi.t(copiato ? "comune.copiato_breve" : "comune.copia")) {
@@ -30,11 +30,11 @@ struct SchermataDiagnostica: View {
                 }
                 .font(Tema.corpo())
             }
-            .listRowBackground(Tema.superficie)
+            .listRowBackground(Tema.rigaGruppo)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .background(Tema.sfondo)
+        .background(Tema.fondoGruppi)
         .navigationTitle(Frasi.t("app_ui.diagnostica"))
         .navigationBarTitleDisplayMode(.inline)
         // Finché la si guarda si rilegge: si vede il passaggio dal relay alla

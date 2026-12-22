@@ -70,6 +70,23 @@ jobs:
         working-directory: apps/ios
         run: ./scripts/simulatore.sh --solo-build
 
+      # Una foto per schermata, con la Casa finta: servono a guardare il
+      # design di una PR, non decidono se è verde.
+      - name: Foto delle schermate
+        if: github.event_name != 'push'
+        continue-on-error: true
+        timeout-minutes: 12
+        working-directory: apps/ios
+        run: ./scripts/anteprime.sh --nel-registro
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'push'
+        with:
+          name: estia-ios-anteprime
+          path: apps/ios/build/anteprime
+          if-no-files-found: ignore
+          retention-days: 14
+
       - uses: actions/upload-artifact@v4
         with:
           name: estia-ios-simulatore

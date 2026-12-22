@@ -41,7 +41,7 @@ struct SchermataModificaProfilo: View {
                                     Text(cambioFoto ? "…" : profilo.avatarId == nil
                                         ? Frasi.t("modifica.foto.aggiungi") : Frasi.t("modifica.foto.cambia"))
                                         .font(Tema.corpo(.subheadline, peso: .semibold))
-                                        .foregroundStyle(Tema.testoAccento)
+                                        .foregroundStyle(Tema.testo)
                                 }
                                 .buttonStyle(.borderless)
                                 .disabled(cambioFoto)
@@ -81,7 +81,7 @@ struct SchermataModificaProfilo: View {
                     } header: {
                         Text(Frasi.t("modifica.nome")).font(Tema.corpo(.footnote, peso: .semibold))
                     }
-                    .listRowBackground(Tema.superficie)
+                    .listRowBackground(Tema.rigaGruppo)
                     Section {
                         Text("@\(profilo.username)")
                             .font(Tema.corpo())
@@ -91,7 +91,7 @@ struct SchermataModificaProfilo: View {
                     } footer: {
                         Text(Frasi.t("modifica.utente_aiuto")).font(Tema.corpo(.footnote))
                     }
-                    .listRowBackground(Tema.superficie)
+                    .listRowBackground(Tema.rigaGruppo)
                     Section {
                         TextField(Frasi.t("modifica.bio"), text: $bio, axis: .vertical)
                             .font(Tema.corpo())
@@ -105,7 +105,7 @@ struct SchermataModificaProfilo: View {
                         Text(Frasi.t("modifica.bio_rimasti", ["n": "\(Self.massimoBio - bio.count)"]))
                             .font(Tema.corpo(.footnote))
                     }
-                    .listRowBackground(Tema.superficie)
+                    .listRowBackground(Tema.rigaGruppo)
                     Section {
                         NavigationLink {
                             SchermataPresenza()
@@ -121,7 +121,7 @@ struct SchermataModificaProfilo: View {
                     } footer: {
                         Text(Frasi.t("modifica.presenza.nota")).font(Tema.corpo(.footnote))
                     }
-                    .listRowBackground(Tema.superficie)
+                    .listRowBackground(Tema.rigaGruppo)
                 } else if let errore {
                     Text(errore)
                         .font(Tema.corpo())
@@ -134,7 +134,7 @@ struct SchermataModificaProfilo: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(Tema.sfondo)
+            .background(Tema.fondoGruppi)
             .navigationTitle(Frasi.t("modifica.titolo"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -254,7 +254,7 @@ struct SchermataPresenza: View {
             }
             if let esito {
                 Section { Text(esito).font(Tema.corpo(.subheadline)) }
-                    .listRowBackground(Tema.superficie2)
+                    .listRowBackground(Tema.rigaGruppo)
             }
             if let profilo {
                 vogliono
@@ -273,7 +273,7 @@ struct SchermataPresenza: View {
                 } footer: {
                     Text(Frasi.t("presenza.istanza.intro")).font(Tema.corpo(.footnote))
                 }
-                .listRowBackground(Tema.superficie)
+                .listRowBackground(Tema.rigaGruppo)
 
                 let dentro = profilo.presence.inEstiaNet
                 let rete: Visibilita = dentro ? (profilo.presence == .presentePubblico ? .pubblico : .privato) : retePreferita
@@ -295,7 +295,7 @@ struct SchermataPresenza: View {
                     Text(Frasi.t("presenza.rete.intro") + (dentro ? "" : Frasi.t("presenza.rete.solo_preferenza")))
                         .font(Tema.corpo(.footnote))
                 }
-                .listRowBackground(Tema.superficie)
+                .listRowBackground(Tema.rigaGruppo)
 
                 Section {
                     Text(dentro ? Frasi.t("presenza.estianet.dentro") : Frasi.t("presenza.estianet.fuori"))
@@ -316,14 +316,14 @@ struct SchermataPresenza: View {
                             : lavoro == "estianet:entra" ? Frasi.t("presenza.entro_estianet")
                             : dentro ? Frasi.t("presenza.esci_estianet") : Frasi.t("presenza.entra_estianet"))
                             .font(Tema.corpo(.body, peso: .semibold))
-                            .foregroundStyle(dentro ? Tema.pericolo : Tema.testoAccento)
+                            .foregroundStyle(dentro ? Tema.pericolo : Tema.testo)
                     }
                     .disabled(lavoro != nil)
                 } header: {
                     Label(Frasi.t("sezioni.estianet"), systemImage: "network")
                         .font(Tema.corpo(.footnote, peso: .semibold))
                 }
-                .listRowBackground(Tema.superficie)
+                .listRowBackground(Tema.rigaGruppo)
 
                 seguiti
             } else {
@@ -334,7 +334,7 @@ struct SchermataPresenza: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Tema.sfondo)
+        .background(Tema.fondoGruppi)
         .navigationTitle(Frasi.t("sezioni.presenza"))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await carica() }
@@ -351,7 +351,7 @@ struct SchermataPresenza: View {
         } label: {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: scelto ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(scelto ? Tema.testoAccento : Tema.testoTenue)
+                    .foregroundStyle(scelto ? Tema.testo : Tema.testoTenue)
                     .font(.title3)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(lavoro == id ? "\(titolo)…" : titolo)
@@ -405,7 +405,7 @@ struct SchermataPresenza: View {
             } header: {
                 Text(Frasi.t("presenza.vogliono_seguirti")).font(Tema.corpo(.footnote, peso: .semibold))
             }
-            .listRowBackground(Tema.superficie)
+            .listRowBackground(Tema.rigaGruppo)
         }
     }
 
@@ -452,7 +452,7 @@ struct SchermataPresenza: View {
         } header: {
             Text(Frasi.t("presenza.chi_segui")).font(Tema.corpo(.footnote, peso: .semibold))
         }
-        .listRowBackground(Tema.superficie)
+        .listRowBackground(Tema.rigaGruppo)
     }
 
     private func carica() async {

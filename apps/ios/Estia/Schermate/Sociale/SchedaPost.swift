@@ -17,55 +17,42 @@ struct SchedaPost: View {
     /// data intera, e il fumetto porta al campo per rispondere.
     var aperto = false
     var rispondi: () -> Void = {}
+    /// Sul profilo l'autore è già in cima alla pagina: al suo posto il
+    /// bollino dice se il post sta in Casa o in Rete.
+    var senzaAutore = false
     @State private var visore: Int?
     @State private var errore: String?
     @State private var chiediElimina = false
     @State private var lavoro = false
     @State private var cuoreGrande = false
 
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            NavigationLink(value: post.persona) {
-                Avatar(nome: post.author.displayName, chiave: post.author.username, lato: 40,
-                       foto: post.author.avatarId)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(post.author.displayName)
+    /// La lente in cui sta il post: `local` è della Casa, il resto è della Rete.
+    private var lente: Lente { post.remoto == nil && post.scope == "local" ? .istanza : .rete }
 
-            VStack(alignment: .leading, spacing: 8) {
-                testa
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            testa
+                .padding(.horizontal, 16)
+            // Senza foto il testo è grande; con le foto viene dopo, più piccolo.
+            if !post.images.isEmpty { galleria }
+            if haTesto {
                 if aperto {
-                    corpo
+                    testo
                 } else {
-                    NavigationLink(value: post) {
-                        VStack(alignment: .leading, spacing: 8) { corpo }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-                if !post.images.isEmpty {
-                    galleria
-                } else if let remoto = post.remoto, remoto.immagini > 0 {
-                    Text(Frasi.n("post.foto_non_disponibili", remoto.immagini))
-                        .font(Tema.corpo(.footnote))
-                        .foregroundStyle(Tema.testoTenue)
-                }
-                if let errore {
-                    Text(errore)
-                        .font(Tema.corpo(.footnote))
-                        .foregroundStyle(Tema.pericolo)
-                }
-                azioni
-                if aperto {
-                    Text(QuandoPost.intera(post.createdAt) + " · " + ambito)
-                        .font(Tema.corpo(.footnote))
-                        .foregroundStyle(Tema.testoTenue)
+                    NavigationLink(value: post) { testo }
+                        .buttonStyle(.plain)
                 }
             }
+            if let errore {
+                Text(errore)
+                    .font(Tema.corpo(.footnote))
+                    .foregroundStyle(Tema.pericolo)
+                    .padding(.horizontal, 16)
+            }
+            azioni
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.top, 18)
+        .padding(.bottom, 10)
         .opacity(lavoro ? 0.5 : 1)
         .fullScreenCover(item: Binding(
             get: { visore.map { IndiceVisore(indice: $0) } },
@@ -85,73 +72,96 @@ struct SchedaPost: View {
         .sensoryFeedback(.impact(weight: .light), trigger: post.liked)
     }
 
+    @ViewBuilder
     private var testa: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            NavigationLink(value: post.persona) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(post.author.displayName)
-                        .font(Tema.corpo(.subheadline, peso: .semibold))
-                        .foregroundStyle(Tema.testo)
-                        .lineLimit(1)
-                    Text("@\(post.author.username)")
-                        .font(Tema.corpo(.subheadline))
-                        .foregroundStyle(Tema.testoTenue)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+        HStack(spacing: 11) {
+            if senzaAutore {
+                Bollino(lente: lente, lato: 20)
+                Text(post.remoto?.nome ?? (lente == .istanza ? casa.nomeIstanza : Frasi.t("app_ui.rete")))
+                    .font(Tema.corpo(.subheadline))
+                    .foregroundStyle(Tema.testoTenue)
+                    .lineLimit(1)
+            } else {
+                NavigationLink(value: post.persona) {
+                    HStack(spacing: 11) {
+                        AvatarConCasa(nome: post.author.displayName, chiave: post.author.username, lato: 40,
+                                      foto: post.author.avatarId, casa: post.remoto?.instanceKey)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(post.author.displayName)
+                                .font(Tema.corpo(.callout, peso: .bold))
+                                .foregroundStyle(Tema.testo)
+                                .lineLimit(1)
+                            if let remoto = post.remoto {
+                                Text(remoto.nome)
+                                    .font(Tema.misura(14, relativo: .subheadline))
+                                    .foregroundStyle(Tema.testoTenue)
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
             }
-            .buttonStyle(.plain)
-            Text("·")
+            Spacer(minLength: 4)
+            Text(aperto ? QuandoPost.intera(post.createdAt) : QuandoPost.breve(post.createdAt))
+                .font(Tema.misura(14, relativo: .subheadline))
+                .monospacedDigit()
                 .foregroundStyle(Tema.testoTenue)
-                .accessibilityHidden(true)
-            Text(QuandoPost.breve(post.createdAt))
-                .font(Tema.corpo(.subheadline))
-                .foregroundStyle(Tema.testoTenue)
-                .lineLimit(1)
+                .lineLimit(aperto ? 2 : 1)
+                .multilineTextAlignment(.trailing)
                 .accessibilityLabel(QuandoPost.intera(post.createdAt))
-                .layoutPriority(1)
-            Spacer(minLength: 0)
             if post.canDelete || post.canModerate {
                 menu
             }
         }
     }
 
-    @ViewBuilder
-    private var corpo: some View {
-        if let remoto = post.remoto {
-            HStack(spacing: 6) {
-                Piastrella(chiave: remoto.instanceKey, lato: 16)
-                Text(remoto.nome)
-                    .font(Tema.corpo(.footnote, peso: .semibold))
+    private var haTesto: Bool {
+        !post.body.isEmpty || post.hidden || post.editedAt != nil || (post.images.isEmpty && (post.remoto?.immagini ?? 0) > 0)
+    }
+
+    private var testo: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if post.hidden {
+                Text(post.body.isEmpty ? Frasi.t("post.nascosto.vuoto") : Frasi.t("post.nascosto.visibile"))
+                    .font(Tema.corpo(.footnote))
                     .foregroundStyle(Tema.testoTenue)
-                    .lineLimit(1)
+                    .padding(10)
+                    .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(Frasi.t("post.da_casa", ["casa": remoto.nome]))
-        } else if post.scope != "local" {
-            Label(Frasi.t("post.rete"), systemImage: "globe")
-                .font(Tema.corpo(.caption, peso: .semibold))
-                .foregroundStyle(Tema.testoAccento)
+            if !post.body.isEmpty {
+                parole(grande: post.images.isEmpty)
+            }
+            if let remoto = post.remoto, post.images.isEmpty, remoto.immagini > 0 {
+                Text(Frasi.n("post.foto_non_disponibili", remoto.immagini))
+                    .font(Tema.corpo(.footnote))
+                    .foregroundStyle(Tema.testoTenue)
+            }
+            if post.editedAt != nil {
+                Text(Frasi.t("post.modificato"))
+                    .font(Tema.corpo(.footnote))
+                    .foregroundStyle(Tema.testoTenue)
+            }
         }
-        if post.hidden {
-            Text(post.body.isEmpty ? Frasi.t("post.nascosto.vuoto") : Frasi.t("post.nascosto.visibile"))
-                .font(Tema.corpo(.footnote))
-                .foregroundStyle(Tema.testoTenue)
-                .padding(8)
-                .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        if !post.body.isEmpty {
-            Text(post.body)
-                .font(aperto ? Tema.corpo(.title3) : Tema.corpo())
-                .foregroundStyle(Tema.testo)
-                .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
-        }
-        if post.editedAt != nil {
-            Text(Frasi.t("post.modificato"))
-                .font(Tema.corpo(.caption))
-                .foregroundStyle(Tema.testoTenue)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private func parole(grande: Bool) -> some View {
+        let scritto = Text(post.body)
+            .font(grande ? Tema.misura(21, relativo: .title3) : Tema.corpo())
+            .lineSpacing(grande ? 3 : 2)
+            .foregroundStyle(Tema.testo)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+        if aperto {
+            scritto.textSelection(.enabled)
+        } else {
+            scritto
         }
     }
 
@@ -208,14 +218,15 @@ struct SchedaPost: View {
     // MARK: Cuore e commenti
 
     private var azioni: some View {
-        HStack(spacing: 20) {
+        HStack(spacing: 4) {
             if post.cuorePossibile {
                 Button {
                     Task { await cuore() }
                 } label: {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 6) {
                         Image(systemName: post.liked ? "heart.fill" : "heart")
-                            .foregroundStyle(post.liked ? Tema.cuore : Tema.testoTenue)
+                            .font(.system(size: 20))
+                            .foregroundStyle(post.liked ? Tema.cuore : Tema.testo)
                             .contentTransition(.symbolEffect(.replace))
                             .symbolEffect(.bounce, value: post.liked)
                         if post.likeCount > 0 {
@@ -223,6 +234,9 @@ struct SchedaPost: View {
                                 .contentTransition(.numericText())
                         }
                     }
+                    .padding(.horizontal, 8)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .accessibilityLabel(post.liked ? Frasi.t("post.togli_mi_piace") : Frasi.t("post.metti_mi_piace"))
                 .accessibilityValue("\(post.likeCount)")
@@ -238,27 +252,23 @@ struct SchedaPost: View {
             Spacer(minLength: 0)
         }
         .font(Tema.corpo(.subheadline))
-        .foregroundStyle(Tema.testoTenue)
+        .monospacedDigit()
+        .foregroundStyle(Tema.testo)
         .buttonStyle(.plain)
-        .padding(.top, 2)
+        .padding(.horizontal, 8)
     }
 
     private var fumetto: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 6) {
             Image(systemName: "bubble.right")
+                .font(.system(size: 19))
             if post.commentCount > 0 {
                 Text("\(post.commentCount)")
             }
         }
-        .foregroundStyle(Tema.testoTenue)
-        .frame(minHeight: 32)
+        .padding(.horizontal, 8)
+        .frame(minHeight: 44)
         .contentShape(Rectangle())
-    }
-
-    /// A chi è scritto il post, per la riga della data nella sua pagina.
-    private var ambito: String {
-        if let remoto = post.remoto { return Frasi.t("post.da_casa", ["casa": remoto.nome]) }
-        return post.scope == "local" ? Frasi.t("app_ui.ambito.casa") : Frasi.t("app_ui.ambito.rete")
     }
 
     /// Si disegna subito e si corregge dopo. Fuori casa un cuore che non
@@ -310,9 +320,42 @@ struct SchedaPost: View {
     }
 }
 
+/// L'avatar di una persona; se viene da un'altra Casa, con la piastrella di
+/// quella Casa nell'angolo.
+struct AvatarConCasa: View {
+    let nome: String
+    let chiave: String
+    var lato: CGFloat = 40
+    var foto: String?
+    /// La chiave dell'altra Casa, se non è questa.
+    var casa: String?
+
+    var body: some View {
+        Avatar(nome: nome, chiave: chiave, lato: lato, foto: foto)
+            .overlay(alignment: .bottomTrailing) {
+                if let casa {
+                    let segno = (lato * 0.42).rounded()
+                    Piastrella(chiave: casa, lato: segno)
+                        .padding(2)
+                        .background(Tema.sfondo, in: RoundedRectangle(cornerRadius: segno * 0.24 + 2, style: .continuous))
+                        .offset(x: 5, y: 5)
+                }
+            }
+    }
+}
+
 struct IndiceVisore: Identifiable {
     let indice: Int
     var id: Int { indice }
+}
+
+/// Il dito sta sfogliando le foto di un post. La Home lo guarda per non
+/// scambiare quel gesto col passaggio dalla Casa alla Rete.
+@MainActor
+enum Sfoglio {
+    private static var ultimo = Date.distantPast
+    static func segna() { ultimo = .now }
+    static var appenaFatto: Bool { Date.now.timeIntervalSince(ultimo) < 0.5 }
 }
 
 /// Le foto di un post: una sola alle sue proporzioni, più d'una in un
@@ -342,6 +385,7 @@ struct GalleriaPost: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
+                .simultaneousGesture(DragGesture(minimumDistance: 10).onChanged { _ in Sfoglio.segna() })
                 .overlay(alignment: .topTrailing) {
                     Text("\(pagina + 1)/\(post.images.count)")
                         .font(Tema.corpo(.caption, peso: .semibold))
@@ -370,8 +414,7 @@ struct GalleriaPost: View {
         }
         .aspectRatio(proporzione, contentMode: .fit)
         .frame(maxWidth: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Tema.bordo, lineWidth: 0.5))
+        .clipped()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Frasi.t("media.fotografie_di", ["nome": post.author.displayName]))
     }
@@ -397,7 +440,10 @@ struct GalleriaPost: View {
 /// Le foto di un post a tutto schermo: si sfogliano, si ingrandiscono con
 /// due dita o due tocchi, si chiudono tirando giù.
 struct VisoreImmagini: View {
+    @EnvironmentObject private var casa: Casa
     @Environment(\.dismiss) private var chiudi
+
+    private var inCasa: Bool { post.remoto == nil && post.scope == "local" }
 
     init(post: Post, iniziale: Int) {
         self.post = post
@@ -460,16 +506,26 @@ struct VisoreImmagini: View {
                 }
                 .padding(.horizontal, 16)
                 Spacer()
-                let alt = post.images.indices.contains(pagina) ? post.images[pagina].altText : ""
-                if !alt.isEmpty {
-                    Text(alt)
-                        .font(Tema.corpo(.footnote))
-                        .foregroundStyle(.white)
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(.black.opacity(0.5))
-                        .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        Bollino(lente: inCasa ? .istanza : .rete)
+                        Text(post.remoto?.nome ?? (inCasa ? casa.nomeIstanza : Frasi.t("app_ui.rete")))
+                            .lineLimit(1)
+                        Spacer(minLength: 8)
+                        Text(QuandoPost.breve(post.createdAt))
+                            .monospacedDigit()
+                    }
+                    .font(Tema.corpo(.subheadline))
+                    if !post.body.isEmpty {
+                        Text(post.body)
+                            .font(Tema.corpo())
+                            .lineLimit(4)
+                    }
                 }
+                .foregroundStyle(.white)
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
             }
             .opacity(abs(discesa) > 10 ? 0 : 1)
         }

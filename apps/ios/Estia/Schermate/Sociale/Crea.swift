@@ -3,6 +3,9 @@
 // come sul web (`Composer.tsx`). Le foto salgono appena scelte, una per
 // richiesta, già rimpicciolite e senza metadati (ADR 0011).
 //
+// Il foglio è tutto del colore di dove va il post: ocra per la Casa, ardesia
+// per la Rete. Cambiando titolo cambia colore, e non ci si sbaglia.
+//
 // Se qualcosa non va, il testo resta: si riprova senza riscriverlo.
 
 import PhotosUI
@@ -49,65 +52,55 @@ struct SchermataCrea: View {
             && (!testo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !pronti.isEmpty)
             && testo.count <= Self.massimoTesto
     }
+    private var fondo: Color { Tema.pieno(destinazione) }
+    private var sopra: Color { Tema.sopraPieno(destinazione) }
     private var posto: Int { Self.massimoFoto - allegati.count }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(alignment: .top, spacing: 12) {
-                        if let io = casa.utente {
-                            Avatar(nome: io.displayName, chiave: io.username, lato: 40, foto: io.avatarId)
-                        }
-                        VStack(alignment: .leading, spacing: 6) {
-                            if let io = casa.utente {
-                                Text(io.displayName)
-                                    .font(Tema.corpo(.subheadline, peso: .semibold))
-                                    .foregroundStyle(Tema.testo)
-                            }
-                            campo
-                        }
-                    }
+                VStack(alignment: .leading, spacing: 0) {
+                    TitoliLente(lente: $destinazione, colore: sopra)
+                    Text(destinazione == .istanza
+                        ? Frasi.n("app_ui.leggono.casa", casa.istanza?.memberCount ?? 0, ["casa": casa.nomeIstanza])
+                        : Frasi.t("app_ui.leggono.rete"))
+                        .font(Tema.corpo(.callout))
+                        .fixedSize(horizontal: false, vertical: true)
+                    campo
+                        .padding(.top, 20)
                     if !allegati.isEmpty {
                         striscia
+                            .padding(.top, 12)
                     }
                     if let errore {
                         Nota(testo: errore, guasto: true)
+                            .padding(.top, 14)
                     }
-                    Text(destinazione == .istanza
-                        ? Frasi.t("composer.destinazione.locale", ["istanza": casa.nomeIstanza])
-                        : Frasi.t("composer.destinazione.seguiti"))
-                        .font(Tema.corpo(.footnote))
-                        .foregroundStyle(Tema.testoTenue)
                 }
-                .padding(16)
+                .foregroundStyle(sopra)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(Tema.sfondo)
+            .background(fondo.ignoresSafeArea())
             .safeAreaInset(edge: .bottom) { barra }
-            .navigationTitle(Frasi.t("scrivi.titolo"))
+            .navigationTitle(Frasi.t("nav.crea"))
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(Frasi.t("comune.annulla")) {
-                        if haContenuto { chiediScarta = true } else { chiudi() }
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
                     Button {
-                        Task { await pubblica() }
+                        if haContenuto { chiediScarta = true } else { chiudi() }
                     } label: {
-                        if pubblico {
-                            ProgressView()
-                        } else {
-                            Text(Frasi.t("composer.pubblica"))
-                                .font(Tema.corpo(.body, peso: .semibold))
-                        }
+                        Image(systemName: "xmark")
                     }
-                    .modifier(PulsantePieno())
-                    .disabled(!puoPubblicare)
+                    .tint(sopra)
+                    .accessibilityLabel(Frasi.t("comune.chiudi"))
                 }
+                // Il titolo della pagina sono i due nomi qui sotto.
+                ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }
             }
+            .animation(.easeOut(duration: 0.3), value: destinazione)
             .confirmationDialog(Frasi.t("app_ios.crea.scarta.titolo"), isPresented: $chiediScarta, titleVisibility: .visible) {
                 Button(Frasi.t("app_ios.crea.scarta"), role: .destructive) { chiudi() }
                 Button(Frasi.t("app_ios.crea.continua"), role: .cancel) {}
@@ -143,19 +136,21 @@ struct SchermataCrea: View {
     private var campo: some View {
         ZStack(alignment: .topLeading) {
             if testo.isEmpty {
-                Text(Frasi.t("composer.cosa_c_e"))
-                    .font(Tema.corpo())
-                    .foregroundStyle(Tema.testoTenue)
+                Text(destinazione == .istanza ? Frasi.t("insegna.scrivi") : Frasi.t("app_ui.invito_a_scrivere.rete"))
+                    .font(Tema.misura(24, relativo: .title2))
+                    .opacity(0.75)
                     .padding(.top, 8)
-                    .padding(.leading, 5)
                     .accessibilityHidden(true)
             }
             TextEditor(text: $testo)
-                .font(Tema.corpo())
-                .foregroundStyle(Tema.testo)
+                .font(Tema.misura(24, relativo: .title2))
+                .lineSpacing(4)
+                .foregroundStyle(sopra)
+                .tint(sopra)
                 .scrollContentBackground(.hidden)
                 .scrollDisabled(true)
-                .frame(minHeight: 120)
+                .frame(minHeight: 160)
+                .padding(.leading, -5)
                 .focused($scrivendo)
                 .onChange(of: testo) { _, _ in errore = nil }
                 .accessibilityLabel(destinazione == .istanza
@@ -245,7 +240,7 @@ struct SchermataCrea: View {
         return min(300, max(120, 220 * CGFloat(a.altezza) / CGFloat(max(a.larghezza, 1))))
     }
 
-    /// In fondo, sopra la tastiera: le foto, a chi va, quanto testo resta.
+    /// In fondo, sopra la tastiera: le foto, quanto testo resta, e Pubblica.
     private var barra: some View {
         HStack(spacing: 12) {
             PhotosPicker(
@@ -254,46 +249,50 @@ struct SchermataCrea: View {
                 selectionBehavior: .ordered,
                 matching: .images
             ) {
-                Image(systemName: "photo.on.rectangle.angled")
-                    .font(.title3)
-                    .frame(width: 44, height: 44)
+                Label(Frasi.t("app_ios.profilo.foto"), systemImage: "photo")
+                    .font(Tema.corpo(.callout, peso: .bold))
+                    .frame(minHeight: 48)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .opacity(posto <= 0 ? 0.5 : 1)
             .disabled(posto <= 0 || pubblico)
-            .modifier(Vetro(forma: Circle()))
             .accessibilityLabel(posto <= 0 ? Frasi.t("composer.immagini_massimo") : Frasi.t("composer.aggiungi_foto"))
-
-            Menu {
-                Picker(Frasi.t("modo.etichetta"), selection: $destinazione) {
-                    Label(casa.nomeIstanza, systemImage: Lente.istanza.icona).tag(Lente.istanza)
-                    Label(Frasi.t("composer.chi_ti_segue"), systemImage: Lente.rete.icona).tag(Lente.rete)
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: destinazione.icona)
-                    Text(destinazione == .istanza ? casa.nomeIstanza : Frasi.t("composer.chi_ti_segue"))
-                        .lineLimit(1)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.caption2)
-                }
-                .font(Tema.corpo(.subheadline, peso: .semibold))
-                .foregroundStyle(Tema.testoAccento)
-                .padding(.horizontal, 14)
-                .frame(height: 44)
-                .modifier(Vetro(forma: Capsule()))
-            }
 
             Spacer(minLength: 0)
 
             let resto = Self.massimoTesto - testo.count
             if resto < 500 {
                 Text("\(resto)")
-                    .font(Tema.corpo(.footnote, peso: .semibold))
-                    .foregroundStyle(resto < 0 ? Tema.pericolo : Tema.testoTenue)
+                    .font(Tema.corpo(.subheadline, peso: .bold))
                     .monospacedDigit()
             }
+            let acceso = puoPubblicare || pubblico
+            Button {
+                Task { await pubblica() }
+            } label: {
+                Group {
+                    if pubblico {
+                        ProgressView().tint(fondo)
+                    } else {
+                        Text(Frasi.t("composer.pubblica"))
+                    }
+                }
+                .font(Tema.corpo(.body, peso: .bold))
+                // Spento resta leggibile: scritta piena su un velo.
+                .foregroundStyle(acceso ? fondo : sopra)
+                .padding(.horizontal, 22)
+                .frame(minHeight: 48)
+                .background(acceso ? sopra : sopra.opacity(0.14), in: Capsule())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(!puoPubblicare)
         }
+        .foregroundStyle(sopra)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
+        .background(fondo)
     }
 
     // MARK: Le foto

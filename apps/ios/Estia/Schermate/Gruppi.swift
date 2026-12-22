@@ -85,7 +85,7 @@ struct NuovoGruppo: View {
                             Text(errore).foregroundStyle(Tema.pericolo)
                         } else if scelti.count >= 2 {
                             Text(Frasi.t("gruppi.nuovo.pronto", ["n": "\(scelti.count + 1)"]))
-                                .foregroundStyle(Tema.testoAccento)
+                                .foregroundStyle(Tema.testo)
                         } else {
                             Text(Frasi.t("gruppi.nuovo.manca_persone"))
                         }
@@ -240,7 +240,7 @@ struct InfoGruppo: View {
                                 .foregroundStyle(esito.guasto ? Tema.pericolo : Tema.testo)
                         } icon: {
                             Image(systemName: esito.guasto ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
-                                .foregroundStyle(esito.guasto ? Tema.pericolo : Tema.testoAccento)
+                                .foregroundStyle(esito.guasto ? Tema.pericolo : Tema.testo)
                         }
                     }
                     .listRowBackground(esito.guasto ? Tema.sfondoPericolo : Tema.superficie2)
@@ -266,7 +266,7 @@ struct InfoGruppo: View {
                                     Button { Task { await faiEntrare(m) } } label: {
                                         Label(Frasi.t("gruppi.entra.voce"), systemImage: "person.badge.key")
                                     }
-                                    .tint(Tema.accento)
+                                    .tint(Tema.testo)
                                 }
                             }
                             .contextMenu {
@@ -289,7 +289,7 @@ struct InfoGruppo: View {
                         } label: {
                             Label(Frasi.t("gruppi.aggiungi.voce"), systemImage: "person.badge.plus")
                                 .font(Tema.corpo())
-                                .foregroundStyle(Tema.testoAccento)
+                                .foregroundStyle(Tema.testo)
                         }
                     }
                 } header: {
@@ -528,7 +528,7 @@ private struct RigaMembro: View {
             if let ruolo {
                 Text(ruolo)
                     .font(Tema.corpo(.caption, peso: .semibold))
-                    .foregroundStyle(Tema.testoAccento)
+                    .foregroundStyle(Tema.testo)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
                     .background(Tema.superficie2, in: Capsule())
