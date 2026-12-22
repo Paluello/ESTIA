@@ -23,6 +23,8 @@ Il dispositivo nuovo manda nome e password su `estia/ingresso/1`. La Casa crea u
 
 Si sceglie il numero invece di premere «sì». Così chi ha la password non strappa una conferma mandando richieste finché qualcuno, per farle smettere, accetta. Un numero sbagliato chiude la domanda, quindi chi tira a indovinare ha una possibilità su tre, una volta sola. «Non sono io» la chiude anche lui.
 
+Se la chiave che bussa apriva ancora una sessione di prima (chi esce dall'app tiene la chiave di rete), quella sessione si chiude: anche lei aspetta il sì.
+
 Solo un dispositivo approvato vede e conferma gli accessi: un dispositivo che aspetta ancora il sì non fa entrare nessuno.
 
 ### 2. Il dispositivo confermato entra già approvato
@@ -39,7 +41,9 @@ Il codice si propone dopo il primo ingresso e si può rimandare (scelta 3). Il p
 
 ### 4. Senza niente: chi amministra riapre l'account
 
-Chi non ha dispositivi né codice bussa con la password, e chi amministra vede la richiesta nel pannello (Inviti → «Accessi da riaprire»). Riaprire l'account toglie **tutti** i dispositivi di prima e chiude tutte le sessioni. Il nuovo dispositivo entra con una chiave nuova, e le chat ripartono da capo (scelta 4). Chi scrive a quella persona vede il numero di sicurezza cambiare (ADR 0050).
+Chi non ha dispositivi né codice bussa con la password, e chi amministra vede la richiesta nel pannello (Persone → «Accessi da riaprire») o dal terminale (`estia accessi`). Riaprire l'account toglie **tutti** i dispositivi di prima e chiude tutte le sessioni. Il nuovo dispositivo entra con una chiave nuova, e le chat ripartono da capo (scelta 4). Chi scrive a quella persona vede il numero di sicurezza cambiare (ADR 0050).
+
+**Anche senza uscire (22 dicembre 2026).** Un'app già dentro la Casa che aspetta il sì compare nello stesso elenco, perché chi ha cancellato l'app di prima non ha più nessuno che lo dica. Riaprire l'account da lì ha lo stesso effetto: escono tutti gli altri dispositivi e le altre sessioni, la riapertura si ricorda, e quell'app resta e viene approvata. L'ha chiesto il proprietario, che da amministratore non deve restare bloccato.
 
 **I contatti riaccolgono.** Nelle conversazioni in cui la persona c'era già prima della riapertura, il dispositivo nuovo non rientra da sé. La sua Casa ricorda la riapertura (tabella `riaperture`) e non gli dà il punto di rientro di quelle chat, quindi il dispositivo resta in attesa di un invito. Gli altri vedono «X ha un dispositivo nuovo e non legge più questa chat» con il pulsante «Fai rientrare». Il client lo capisce da sé: X ha nell'albero solo foglie che il suo registro non riconosce più, e nel registro chiavi che nell'albero non ci sono. Chi preme il pulsante fa entrare la chiave nuova con un invito, e quella vecchia esce nello stesso commit. Senza questo, il dispositivo nuovo rientrava dal punto di rientro, e il primo contatto che applicava il commit gli riavvolgeva anche la cronologia. Così chi convince l'amministratore a riaprire un account non legge niente finché un contatto non lo fa rientrare.
 
@@ -51,7 +55,7 @@ Un account che non ha mai avuto un dispositivo approvato, per esempio uno creato
 
 ### 6. La Casa da un QR
 
-La Casa si riconosce dalla sua chiave, che è troppo lunga da scrivere. C'è un QR della Casa senza codice, `estia://casa?casa=…[&ticket=…]`, mostrato in Impostazioni → Dispositivi di ogni membro (`GET /api/v1/dispositivi/casa`). Per «Ho già un account» vale anche un QR d'invito o d'ingresso, perché portano la stessa chiave.
+La Casa si riconosce dalla sua chiave, che è troppo lunga da scrivere. C'è un QR della Casa senza codice, `estia://casa?casa=…[&ticket=…]`, mostrato in Impostazioni → Dispositivi di ogni membro (`GET /api/v1/dispositivi/casa`) e dal terminale con `estia casa`. Per «Ho già un account» vale anche un QR d'invito o d'ingresso, perché portano la stessa chiave.
 
 ## Chi potrebbe farsi un dispositivo a nome tuo
 
