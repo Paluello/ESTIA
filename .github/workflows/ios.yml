@@ -177,7 +177,9 @@ jobs:
           retention-days: 14
 
       - name: Nella release «iphone»
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        # Anche lanciato a mano da main: se GitHub non trova un Mac, si ripete
+        # senza dover cambiare un file.
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSIONE: ${{ steps.versione.outputs.versione }}
