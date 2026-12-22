@@ -104,6 +104,10 @@ impl ProtocolHandler for Dispositivi {
             let Ok((testa, corpo)) = scomponi::<IntestazioneRichiesta>(&grezzo) else {
                 return Ok(());
             };
+            // La Casa che ci pensa su, ma è viva.
+            if testa.percorso == "/api/v1/lenta" {
+                tokio::time::sleep(std::time::Duration::from_secs(7)).await;
+            }
             // Un'eco: il percorso nell'intestazione, il corpo rovesciato.
             let risposta = IntestazioneRisposta {
                 stato: 200,
@@ -327,4 +331,85 @@ async fn con_un_invito_si_chiede_e_si_entra_quando_dicono_di_si() {
     }
 
     router.shutdown().await.unwrap();
+}
+
+async fn entrato(router: &Router) -> Arc<Collegamento> {
+    let telefono = Collegamento::apri(Arc::new(DepositoInMemoria::default()))
+        .await
+        .unwrap();
+    telefono
+        .entra(collegamento_qr(router, "giusto"), "telefono".into())
+        .await
+        .unwrap();
+    telefono
+}
+
+fn leggi(percorso: &str) -> (String, String, HashMap<String, String>, Vec<u8>) {
+    ("GET".into(), percorso.into(), HashMap::new(), vec![])
+}
+
+/// Una Casa lenta non è una connessione morta: QUIC conferma lo stesso.
+#[tokio::test(flavor = "multi_thread")]
+async fn una_casa_lenta_si_aspetta_sulla_stessa_connessione() {
+    let router = casa_finta().await;
+    let telefono = entrato(&router).await;
+    assert_eq!(telefono.stato_collegamento(), None);
+    let (m, p, i, c) = leggi("/api/v1/lenta");
+    let inizio = std::time::Instant::now();
+    assert_eq!(telefono.chiedi(m, p, i, c).await.unwrap().stato, 200);
+    // Una volta sola: rifatta, sarebbero almeno dodici secondi.
+    assert!(inizio.elapsed().as_secs() < 11);
+    let stato = telefono.stato_collegamento().unwrap();
+    assert!(stato.diretto && stato.relay.is_none());
+    assert!(stato.risposta_ms >= 7_000);
+    telefono.rete_cambiata().await;
+    let (m, p, i, c) = leggi("/api/v1/io");
+    assert_eq!(telefono.chiedi(m, p, i, c).await.unwrap().stato, 200);
+    router.shutdown().await.unwrap();
+}
+
+/// La connessione muore in silenzio, come passando dal Wi-Fi ai dati: la
+/// lettura se ne accorge in pochi secondi e riesce su una nuova. Prima restava
+/// appesa finché iroh non si arrendeva, trenta secondi, e poi falliva.
+#[test]
+fn una_connessione_muta_si_rifa_da_sola() {
+    let ammessi = Ammessi::default();
+    // La Casa sta su un filo solo suo: fermandolo non risponde più niente,
+    // nemmeno le conferme di QUIC.
+    let di_la = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let (dai, prendi) = std::sync::mpsc::channel();
+    let (ferma, fermati) = tokio::sync::oneshot::channel::<()>();
+    let casa = std::thread::spawn(move || {
+        di_la.block_on(async move {
+            let router = casa_finta_con(ammessi).await;
+            dai.send(collegamento_qr(&router, "giusto")).unwrap();
+            fermati.await.unwrap();
+            std::thread::sleep(std::time::Duration::from_secs(8));
+            tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+        });
+    });
+    let qr = prendi.recv().unwrap();
+    let di_qua = tokio::runtime::Runtime::new().unwrap();
+    di_qua.block_on(async {
+        let telefono = Collegamento::apri(Arc::new(DepositoInMemoria::default()))
+            .await
+            .unwrap();
+        telefono.entra(qr, "telefono".into()).await.unwrap();
+        let (m, p, i, c) = leggi("/api/v1/io");
+        telefono.chiedi(m, p, i, c).await.unwrap();
+        ferma.send(()).unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        let prima = telefono.stato_collegamento().unwrap().collegamento_ms;
+        let inizio = std::time::Instant::now();
+        let (m, p, i, c) = leggi("/api/v1/io");
+        assert_eq!(telefono.chiedi(m, p, i, c).await.unwrap().stato, 200);
+        assert!(inizio.elapsed().as_secs() < 15);
+        // Su una connessione nuova, nata mentre la Casa era ancora ferma.
+        let dopo = telefono.stato_collegamento().unwrap().collegamento_ms;
+        assert!(dopo > 1_000 && dopo > prima, "{prima} {dopo}");
+    });
+    casa.join().unwrap();
 }

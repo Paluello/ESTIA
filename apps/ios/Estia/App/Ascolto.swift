@@ -97,7 +97,12 @@ final class Ascolto: ObservableObject {
                 // Al ritorno si riparte da capo: la prima risposta dice
                 // «tutte», e si rilegge ciò che è successo intanto.
                 cursore = nil
-                try? await Task.sleep(for: .seconds(pausa))
+                // Se intanto cambia la rete non si aspetta oltre.
+                let cambi = casa.cambiDiRete
+                let fino = ContinuousClock.now + .seconds(pausa)
+                while !Task.isCancelled, casa.cambiDiRete == cambi, ContinuousClock.now < fino {
+                    try? await Task.sleep(for: .milliseconds(500))
+                }
                 pausa = min(pausa * 2, 30)
             }
         }

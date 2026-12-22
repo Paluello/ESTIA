@@ -4,6 +4,8 @@
 package org.estia.app
 
 import android.app.Application
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -30,6 +32,7 @@ import org.estia.nucleo.Collegamento
 import org.estia.nucleo.DomandaDiEntrare
 import org.estia.nucleo.EsitoAccesso
 import org.estia.nucleo.Sessioni
+import org.estia.nucleo.StatoCollegamento
 
 /**
  * La Casa ha risposto con uno stato che non è 2xx, o non ha risposto. Il
@@ -89,6 +92,10 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
 
     /** La chiave pubblica di questo telefono e quella della Casa, per la Diagnostica. */
     fun chiavi(): Pair<String?, String?> = collegamento.let { it?.chiavePubblica() to it?.casa() }
+
+    /** Com'è adesso il collegamento con la Casa, per la Diagnostica. */
+    fun statoCollegamento(): StatoCollegamento? = collegamento?.statoCollegamento()
+
     private val serraturaSessioni = Mutex()
 
     private val _fase = MutableStateFlow<Fase>(Fase.Avvio)
@@ -156,6 +163,8 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
     /** Da `onStart` e `onStop` dell'attività. */
     fun inPrimoPiano(attivo: Boolean) {
         _primoPiano.value = attivo
+        // Tornando dopo un po' il collegamento di prima è spesso già morto.
+        if (attivo) reteCambiata()
         if (attivo) ascolto.avvia() else ascolto.ferma()
         if (attivo) inviaSveglia()
     }
@@ -175,7 +184,41 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
         }
     }
 
+    /**
+     * iroh su Android non si accorge da solo che il telefono è passato dal
+     * Wi-Fi ai dati: senza avviso le domande restano appese al collegamento
+     * di prima. E se l'ascolto si era fermato a riprovare, riparte subito.
+     */
+    private fun reteCambiata() {
+        viewModelScope.launch {
+            runCatching { collegamento?.reteCambiata() }.onFailure { annota("cambio di rete", it) }
+            if (_primoPiano.value && !ascolto.collegato.value) {
+                ascolto.ferma()
+                ascolto.avvia()
+            }
+        }
+    }
+
+    private val reti = applicazione.getSystemService(ConnectivityManager::class.java)
+    private val guardaLaRete = object : ConnectivityManager.NetworkCallback() {
+        private var attuale: Network? = null
+
+        // Arriva subito con la rete che c'è già, poi a ogni cambio.
+        override fun onAvailable(network: Network) {
+            val prima = attuale
+            attuale = network
+            if (prima != network) reteCambiata()
+        }
+    }
+
+    override fun onCleared() {
+        runCatching { reti?.unregisterNetworkCallback(guardaLaRete) }
+        super.onCleared()
+    }
+
     init {
+        runCatching { reti?.registerDefaultNetworkCallback(guardaLaRete) }
+            .onFailure { annota("cambio di rete", it) }
         viewModelScope.launch {
             try {
                 val aperta = withContext(Dispatchers.IO) { Cassaforte(getApplication()) }

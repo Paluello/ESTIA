@@ -32,6 +32,13 @@ import java.util.Locale
 import org.estia.app.BuildConfig
 import org.estia.app.Casa
 import org.estia.app.Frasi
+import org.estia.nucleo.StatoCollegamento
+
+/** Per che strada si arriva alla Casa, e quanto ci si mette. */
+private fun descrivi(s: StatoCollegamento): String {
+    val strada = if (s.diretto) "diretto" else "relay ${s.relay ?: "-"}"
+    return "$strada, ritardo ${s.ritardoMs} ms, ultima risposta ${s.rispostaMs} ms, apertura ${s.collegamentoMs} ms"
+}
 
 /** Il testo della Diagnostica, lo stesso che si vede e che si copia. */
 fun testoDiagnostica(casa: Casa): String {
@@ -44,6 +51,7 @@ fun testoDiagnostica(casa: Casa): String {
         appendLine("Utente: ${casa.utente.value?.username ?: "-"}")
         appendLine("Questo telefono: ${io ?: "-"}")
         appendLine("Casa: ${laCasa ?: "-"}")
+        appendLine("Collegamento: ${casa.statoCollegamento()?.let(::descrivi) ?: "nessuno aperto"}")
         appendLine("Adesso: ${ora.format(Date())}")
         appendLine()
         val inciampi = casa.inciampi.value
