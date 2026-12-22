@@ -45,9 +45,7 @@ scatta() {
 }
 
 xcrun simctl ui "$simulatore" appearance light
-# La prima apertura è lenta: si butta.
-# Sta fuori dalla cartella delle foto: se il giro
-# si interrompe a metà, la CI non trova un file che sparisce mentre la impacchetta.
+# La prima apertura è lenta: si fa a vuoto, senza foto.
 xcrun simctl launch "$simulatore" org.estia.app -schermata home >/dev/null
 sleep 5
 if [ "$famiglia" = iPad ]; then
