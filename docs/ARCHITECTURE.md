@@ -30,8 +30,7 @@ Il diagramma esprime dipendenze logiche, non container già autorizzati. Le due 
 │   ├── contracts/         # Schemi API e tipi condivisi
 │   └── testing/           # Fixture e helper di test
 ├── infra/
-│   ├── compose/           # Deployment di riferimento
-│   └── network-lab/       # Esperimenti ripetibili su NAT e control plane
+│   └── compose/           # Deployment di riferimento
 ├── docs/
 │   ├── adr/               # Architecture Decision Records
 │   ├── PRODUCT_VISION.md
@@ -43,7 +42,7 @@ Il diagramma esprime dipendenze logiche, non container già autorizzati. Le due 
 └── README.md
 ```
 
-`mobile` viene creata solo quando la milestone che la richiede diventa attiva. `network-lab` è materiale dello spike M0.2, ormai chiuso: va rimosso o riconvertito quando riprende il lavoro sul trasporto (M4).
+`mobile` viene creata solo quando la milestone che la richiede diventa attiva.
 
 ## 3. Core API
 
