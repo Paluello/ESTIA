@@ -111,13 +111,13 @@ struct Dentro: View {
                 Bacheca()
                     .toolbar(largo || barraSotto.nascosta ? .hidden : .automatic, for: .tabBar)
             } label: {
-                icona("house", Frasi.t("nav.home"))
+                icona("house", .home, Frasi.t("nav.home"))
             }
             Tab(value: Scheda.messaggi) {
                 Messaggi()
                     .toolbar(largo || barraSotto.nascosta ? .hidden : .automatic, for: .tabBar)
             } label: {
-                icona("paperplane", Frasi.t("nav.messaggi"))
+                icona("paperplane", .messaggi, Frasi.t("nav.messaggi"))
             }
             .badge(elenco.nonLettiTotali)
             Tab(value: Scheda.azione) {
@@ -133,14 +133,14 @@ struct Dentro: View {
                 }
                 .toolbar(largo || barraSotto.nascosta ? .hidden : .automatic, for: .tabBar)
             } label: {
-                icona("bell", Frasi.t("nav.notifiche"))
+                icona("bell", .notifiche, Frasi.t("nav.notifiche"))
             }
             .badge(attivita.nuove)
             Tab(value: Scheda.profilo) {
                 Profilo()
                     .toolbar(largo || barraSotto.nascosta ? .hidden : .automatic, for: .tabBar)
             } label: {
-                icona("person", Frasi.t("nav.profilo"))
+                icona("person", .profilo, Frasi.t("nav.profilo"))
             }
         }
         .modifier(BarraCheSiRiduce())
@@ -162,9 +162,10 @@ struct Dentro: View {
     }
     #endif
 
-    /// Solo l'icona: il nome è per VoiceOver.
-    private func icona(_ simbolo: String, _ nome: String) -> some View {
-        Image(systemName: simbolo)
+    /// Solo l'icona: il nome è per VoiceOver. Piena nella scheda in cui si è,
+    /// come nelle app dell'iPhone; le altre restano a contorno.
+    private func icona(_ simbolo: String, _ quale: Scheda, _ nome: String) -> some View {
+        Image(systemName: scheda == quale ? "\(simbolo).fill" : simbolo)
             .environment(\.symbolVariants, .none)
             .accessibilityLabel(nome)
     }

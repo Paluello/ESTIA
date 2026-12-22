@@ -159,7 +159,7 @@ struct BarraLaterale: View {
     ) -> some View {
         let accesa = scheda == quale
         return Button { scheda = quale } label: {
-            Image(systemName: simbolo)
+            Image(systemName: accesa ? "\(simbolo).fill" : simbolo)
                 .font(.system(size: 21, weight: .medium))
                 .foregroundStyle(Tema.testo)
                 .frame(width: 54, height: 54)
