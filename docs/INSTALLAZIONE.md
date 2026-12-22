@@ -25,7 +25,7 @@ Su Unraid c'è un [modello](../infra/nas/estia-unraid.xml) da caricare.
 1. Apri `http://nome-della-macchina.local:3000` da un telefono o un computer sulla stessa rete.
 2. Scrivi il **codice di configurazione**: è in cima ai log del container. Sul server lo vedi con `docker logs estia | head -20`, sul NAS nella scheda Log.
 3. Dai un nome alla Casa, decidi se accendere **EstiaNet** (serve all'app per trovare la Casa da fuori) e crea il tuo account.
-4. **Trascrivi il codice di recupero.** Compare una volta sola: senza quello e senza password la Casa non si riapre.
+4. **Trascrivi il codice del proprietario della Casa.** Compare una volta sola: senza quello e senza password la Casa non si riapre.
 
 Senza browser, sul server: `estia configura`.
 

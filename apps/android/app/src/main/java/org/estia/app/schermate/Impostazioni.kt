@@ -133,6 +133,7 @@ fun Impostazioni(
     val inAlto by casa.inAlto.collectAsState()
     val inciampi by casa.inciampi.collectAsState()
     var chiediConferma by remember { mutableStateOf(false) }
+    var cambiaPassword by remember { mutableStateOf(false) }
     var eliminaAccount by remember { mutableStateOf(false) }
     var avviso by remember { mutableStateOf<String?>(null) }
     // Gli altri dispositivi che aspettano un sì, e se questo lo aspetta ancora.
@@ -252,6 +253,13 @@ fun Impostazioni(
             }
             Divisore()
             TextButton(
+                onClick = { cambiaPassword = true },
+                modifier = Modifier.fillMaxWidth().padding(4.dp),
+            ) {
+                Text(Frasi.t("account.password.titolo"))
+            }
+            Divisore()
+            TextButton(
                 onClick = { eliminaAccount = true },
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 modifier = Modifier.fillMaxWidth().padding(4.dp),
@@ -261,6 +269,7 @@ fun Impostazioni(
         }
     }
 
+    if (cambiaPassword) CambiaPassword(casa) { cambiaPassword = false }
     if (eliminaAccount) EliminaAccount(casa) { eliminaAccount = false }
 
     avviso?.let { AvvisoSoloAdmin(it) { avviso = null } }

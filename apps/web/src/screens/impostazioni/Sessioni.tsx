@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api.js";
 import { useAvvisi } from "../../avvisi.js";
 import { AggiungiDispositivo } from "../../components/AggiungiDispositivo.js";
+import { QrDellaCasa } from "../../components/QrDellaCasa.js";
 import { t, useT } from "../../lingua.js";
 import { allineaOvunque } from "../../mls/ovunque.js";
 import { useSignedIn } from "../../state.js";
@@ -48,6 +49,7 @@ export function Sessioni(): React.ReactElement {
   return (
     <Parte>
       <AggiungiDispositivo />
+      <QrDellaCasa />
 
       <div className="card card--flush">
         <h2 className="gruppo">{t("dispositivi.da_dove")}</h2>

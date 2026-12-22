@@ -2474,6 +2474,28 @@ a.post__author:hover {
   border-block-end: 1px solid var(--border);
 }
 
+/* Il numero da toccare su un dispositivo già approvato (ADR 0054). */
+.numero-accesso {
+  margin: 0;
+  font-size: clamp(3.5rem, 16vw, 5rem);
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.scelte-accesso {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s-3);
+}
+
+.scelte-accesso .btn {
+  min-height: 4rem;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
 /**
  * Una richiesta di autorizzazione, e il codice che la identifica.
  *

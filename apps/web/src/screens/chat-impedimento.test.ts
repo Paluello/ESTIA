@@ -310,7 +310,7 @@ describe("un dispositivo che aspetta il sì", () => {
     expect(siPuoScrivere(impedimento)).toBe(false);
     const spiegazione = spiegazioneDi(impedimento)!;
     expect(spiegazione.titolo).toContain("aspetta");
-    expect(spiegazione.cosaFare).toContain("di' di sì");
+    expect(spiegazione.cosaFare).toContain("Sblocca le chat");
     // Non nomina l'altra persona: la mossa è tua, su un altro dispositivo.
     expect(spiegazione.testo).not.toContain("Lucia");
   });

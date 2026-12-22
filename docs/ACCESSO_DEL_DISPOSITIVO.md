@@ -25,9 +25,11 @@ L'endpoint esiste solo quando la rete della Casa è accesa (`local` o `internet`
 
    Il `ticket` c'è solo in `local`, dove nessuna scoperta dice dove abita la chiave. In `internet` basta la chiave. Nel database c'è solo l'impronta del codice.
 
-2. L'app legge il QR (`leggiQrDiIngresso`), si collega **a quella chiave** su `estia/ingresso/1`, apre uno stream, manda il JSON `{"codice": "...", "etichetta": "iPhone di Anna"}` e chiude il lato di scrittura.
+2. L'app legge il QR (`leggiQrDiIngresso`), si collega **a quella chiave** su `estia/ingresso/1`, apre uno stream, manda il JSON `{"codice": "...", "etichetta": "iPhone di Anna", "attesa": true}` e chiude il lato di scrittura. `attesa` dice che l'app sa mostrare un numero e aspettare.
 
-3. Se il codice è valido la Casa apre una **sessione nuova** del membro che l'ha emesso, con quell'etichetta, la lega alla chiave di rete provata dall'handshake QUIC, e risponde `{"esito": "ammesso", "utente": {...}, "sessionId": "..."}`. Poi è l'app a chiudere.
+3. Se il codice è valido e l'account ha già avuto un dispositivo approvato, la Casa risponde `{"esito": "in_attesa", "numero", "dispositivi", "recupero"}`. La chiave non apre niente finché un dispositivo approvato non tocca quel numero, come in [«Ho già un account»](#ho-già-un-account-adr-0054). Poi entra già approvata, chat comprese.
+
+   Altrimenti, per il primo dispositivo o per un'app di prima che non manda `attesa`, la Casa apre una **sessione nuova** del membro che l'ha emesso, con quell'etichetta, la lega alla chiave di rete provata dall'handshake QUIC, e risponde `{"esito": "ammesso", "utente": {...}, "sessionId": "..."}`. Poi è l'app a chiudere.
 
 4. Da lì l'app parla su `estia/dispositivo/1`, da ovunque.
 
@@ -146,6 +148,7 @@ Chi ha già un account entra da un dispositivo nuovo con la Casa, nome e passwor
 
 3. Durante l'attesa la chiave non apre niente. L'app riprova `GET /api/v1/auth/me` come dopo un invito (`controlla_richiesta`).
 4. I dispositivi approvati leggono `GET /api/v1/dispositivi/accessi`, che mostra tre `scelte` e mai il numero, e confermano con `POST /api/v1/dispositivi/accessi/:id/conferma {numero}`. Un numero sbagliato chiude la domanda. `…/rifiuta` la chiude.
+   Un dispositivo **già dentro** che aspetta il sì (un browser entrato con la password, un'app di prima) chiede il numero per sé con `POST /api/v1/dispositivi/accessi`, e riceve `{numero, scadeIl, dispositivi, recupero}`. La conferma è la stessa, e approva la sua chiave di firma senza cambiare sessione.
 5. Il codice di recupero lo genera il nucleo (`nuovo_codice_di_recupero`), e la metà pubblica va in `PUT /api/v1/dispositivi/recupero`. La firma è su `messaggioDiRecupero(chiaveDiRete, username)`.
 6. Chi amministra legge `GET /api/v1/admin/accessi` e riapre l'account con `POST /api/v1/admin/accessi/:id/riapri`: tutti i dispositivi di prima escono.
 

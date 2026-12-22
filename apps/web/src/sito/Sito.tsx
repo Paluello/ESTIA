@@ -3,6 +3,8 @@ import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-r
 import type { Location } from "react-router-dom";
 
 import { Connection } from "../components/Connection.js";
+import { PasswordProvvisoria } from "../components/PasswordProvvisoria.js";
+import { RichiesteDiAccesso } from "../components/RichiesteDiAccesso.js";
 import { t, tn, useT } from "../lingua.js";
 import { Palazzo, type Parte } from "../palazzo/Palazzo.js";
 import { crescita, finestreDi, inquadra, riquadroDi, type Vista } from "../palazzo/scena.js";
@@ -273,8 +275,10 @@ function Scena({ avviso, fase, onRestore, onSkip }: SitoProps): React.ReactEleme
             <h1 className="sito__nome">{nomeIstanza(instance)}</h1>
             <ComeSta />
             <Connection />
+            <PasswordProvvisoria />
           </header>
           <Menu ref={menu} />
+          <RichiesteDiAccesso />
         </>
       )}
 

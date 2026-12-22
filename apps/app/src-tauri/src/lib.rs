@@ -32,6 +32,9 @@ use tokio::sync::OnceCell;
 struct StatoApp {
     cassaforte: Mutex<Result<Cassaforte, String>>,
     rete: OnceCell<Rete>,
+    /// La Casa a cui si è bussato, finché non si tocca il numero. Solo in
+    /// memoria: dura dieci minuti, e chi chiude l'app riparte dal QR.
+    in_attesa: Mutex<Option<Casa>>,
 }
 
 type Esito<T> = Result<T, String>;
@@ -157,7 +160,9 @@ async fn rete_chiave(stato: State<'_, StatoApp>) -> Esito<String> {
     Ok(rete(&stato).await?.chiave_pubblica())
 }
 
-/// L'ingresso con il collegamento del QR. Se la Casa accetta, la si ricorda.
+/// L'ingresso con il collegamento del QR. Se la Casa accetta, la si ricorda;
+/// se risponde «in attesa» si aspetta che un dispositivo già dentro tocchi il
+/// numero (ADR 0054). Ritorna la risposta della Casa com'è.
 #[tauri::command]
 async fn ingresso(
     stato: State<'_, StatoApp>,
@@ -166,14 +171,43 @@ async fn ingresso(
 ) -> Esito<serde_json::Value> {
     let collegamento = CollegamentoIngresso::leggi(&collegamento).map_err(errore)?;
     let rete = rete(&stato).await?;
-    let (casa, utente) = rete
+    let (casa, risposta) = rete
         .entra(&collegamento, etichetta.trim())
         .await
         .map_err(|e| format!("{e:#}"))?;
+    if risposta.get("esito").and_then(|e| e.as_str()) == Some("in_attesa") {
+        *stato.in_attesa.lock().map_err(errore)? = Some(casa);
+        return Ok(risposta);
+    }
     let byte = serde_json::to_vec(&casa).map_err(errore)?;
     con_cassaforte(&stato, |c| c.scrivi(CASA, &byte))?;
     rete.chiudi().await;
-    Ok(utente)
+    Ok(risposta)
+}
+
+/// Se qualcuno ha toccato il numero: l'utente, e la Casa si ricorda. `None`
+/// finché la chiave non apre niente.
+#[tauri::command]
+async fn controlla_ingresso(stato: State<'_, StatoApp>) -> Esito<Option<serde_json::Value>> {
+    let casa = stato
+        .in_attesa
+        .lock()
+        .map_err(errore)?
+        .clone()
+        .ok_or("nessun ingresso in attesa")?;
+    let intestazione =
+        IntestazioneRichiesta::nuova("GET", "/api/v1/auth/me", BTreeMap::new()).map_err(errore)?;
+    let rete = rete(&stato).await?;
+    let risposta = match rete.chiedi_da_capo(&casa, intestazione).await {
+        Ok(r) if r.stato == 200 => r,
+        _ => return Ok(None),
+    };
+    rete.chiudi().await;
+    let utente = serde_json::from_slice(&risposta.corpo).map_err(errore)?;
+    let byte = serde_json::to_vec(&casa).map_err(errore)?;
+    con_cassaforte(&stato, |c| c.scrivi(CASA, &byte))?;
+    *stato.in_attesa.lock().map_err(errore)? = None;
+    Ok(Some(utente))
 }
 
 /// Il dispositivo esce dalla Casa: dimentica la Casa, non la chiave. La revoca
@@ -235,6 +269,7 @@ pub fn run() {
             app.manage(StatoApp {
                 cassaforte: Mutex::new(cassaforte),
                 rete: OnceCell::new(),
+                in_attesa: Mutex::new(None),
             });
             Ok(())
         })
@@ -245,6 +280,7 @@ pub fn run() {
             cassaforte_svuota,
             rete_chiave,
             ingresso,
+            controlla_ingresso,
             dimentica_casa,
             richiesta
         ])

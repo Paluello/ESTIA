@@ -508,6 +508,11 @@ export class IdentityService {
       throw new DomainError("device_not_approved", 403);
     }
 
+    this.revokeSessionAndKeys(userId, sessionId);
+  }
+
+  /** Una sessione tolta da fuori: porta via anche le sue chiavi dal registro. */
+  public revokeSessionAndKeys(userId: string, sessionId: string): void {
     this.revokeSession(userId, sessionId);
     this.dispositivi?.revocataDaAltri(sessionId);
   }
