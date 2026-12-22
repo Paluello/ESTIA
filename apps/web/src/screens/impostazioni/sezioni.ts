@@ -18,10 +18,17 @@ export type Chiave =
   | "casa"
   | "persone"
   | "rete"
+  | "copie"
   | "manutenzione";
 
 /** Le pagine che valgono per tutta la Casa, e non per chi guarda. */
-const DELLA_CASA: ReadonlySet<Chiave> = new Set(["casa", "persone", "rete", "manutenzione"]);
+const DELLA_CASA: ReadonlySet<Chiave> = new Set([
+  "casa",
+  "persone",
+  "rete",
+  "copie",
+  "manutenzione",
+]);
 
 export function inCasa(chiave: Chiave): boolean {
   return DELLA_CASA.has(chiave);
@@ -37,6 +44,9 @@ export const TITOLI: Readonly<Record<Chiave, string>> = {
   },
   get casa(): string {
     return t("nav.casa");
+  },
+  get copie(): string {
+    return t("sezioni.copie");
   },
   get dispositivi(): string {
     return t("sezioni.dispositivi");

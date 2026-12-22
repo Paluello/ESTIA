@@ -31,8 +31,8 @@ Senza browser, sul server: `estia configura`.
 
 ## Subito dopo
 
-- **I backup.** La Casa → Manutenzione: genera la coppia di chiavi, conserva la privata fuori da questa macchina, salva. Poi scarica un archivio e mettilo altrove.
-- **Le persone.** La Casa → Persone, oppure `estia invito`. Chi riceve l'invito chiede di entrare, e tu approvi.
+- **I backup.** Copie: genera la coppia di chiavi, conserva la privata fuori da questa macchina, salva. Poi scarica un archivio e mettilo altrove.
+- **Le persone.** Persone, oppure `estia invito`. Chi riceve l'invito chiede di entrare, e tu approvi.
 - **Il disco.** Le foto sono in chiaro se il volume della macchina non è cifrato: [che cosa scegliere](INSTALLAZIONE_DETTAGLI.md#11-la-cifratura-del-disco-e-la-scelta-che-devi-fare-tu).
 
 ## Aggiornare

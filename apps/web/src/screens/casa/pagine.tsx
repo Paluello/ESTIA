@@ -16,7 +16,7 @@ import { Registro } from "./Registro.js";
 import { Aggiornamenti, Allarmi, DettagliTecnici } from "./Stato.js";
 import { SvegliaDeiTelefoni } from "./Sveglia.js";
 
-/** Le tre pagine di «La Casa», ciascuna fatta di pezzi che lavorano da soli. */
+/** Le pagine di «La Casa», ciascuna fatta di pezzi che lavorano da soli. */
 
 export function Persone(): React.ReactElement {
   useT();
@@ -45,6 +45,16 @@ export function AltreCase(): React.ReactElement {
   );
 }
 
+export function Copie(): React.ReactElement {
+  useT();
+
+  return (
+    <Sezione chiave="copie" scopo={t("copie.scopo")}>
+      <Backup />
+    </Sezione>
+  );
+}
+
 export function Manutenzione(): React.ReactElement {
   useT();
   const { token } = useSignedIn();
@@ -61,7 +71,6 @@ export function Manutenzione(): React.ReactElement {
     <Sezione chiave="manutenzione" scopo={t("manutenzione.scopo")}>
       {errore !== undefined && <Alert tone="error">{errore}</Alert>}
       {d !== undefined && <Allarmi d={d} />}
-      <Backup />
       <Aggiornamenti />
       <SvegliaDeiTelefoni />
       <details className="card dettagli">

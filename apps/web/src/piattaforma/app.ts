@@ -20,6 +20,14 @@ export function inApp(): boolean {
   );
 }
 
+/**
+ * Vero nel sito servito dalla Casa, che è solo il posto dove la si gestisce
+ * (ADR 0057): bacheca, messaggi e profili stanno nelle app.
+ */
+export function nelSito(): boolean {
+  return typeof __ESTIA_APP__ === "undefined" || !__ESTIA_APP__;
+}
+
 /* --------------------------------- byte ---------------------------------- */
 
 export function bytesInBase64(byte: Uint8Array): string {

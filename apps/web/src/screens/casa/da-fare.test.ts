@@ -63,6 +63,6 @@ describe("chi vede che cosa", () => {
 
     expect(haLaCasa("member")).toBe(false);
     expect(vede("instance_moderator")).toEqual(["rete"]);
-    expect(vede("instance_admin")).toEqual(["persone", "rete", "manutenzione"]);
+    expect(vede("instance_admin")).toEqual(["persone", "rete", "copie", "manutenzione"]);
   });
 });

@@ -377,7 +377,7 @@ A questo punto l'istanza funziona. Ma non è finita.
 
 Un'istanza senza backup è un disco che prima o poi si rompe con dentro le fotografie di tutti.
 
-**Si fa dal browser, senza terminale** ([ADR 0016](adr/0016-backup-dal-pannello.md)). In **La Casa → Manutenzione**, riquadro **Backup**:
+**Si fa dal browser, senza terminale** ([ADR 0016](adr/0016-backup-dal-pannello.md)). In **Copie**:
 
 1. **Genera una coppia.** La chiave privata compare **una volta sola** — mettila in un gestore di password o stampala, **fuori da questa macchina**. Sull'istanza resta solo quella pubblica, ed è ciò che rende i backup davvero sicuri: **l'istanza produce archivi che non è in grado di rileggere**. Chi si porta via la macchina trova file illeggibili.
 2. **Salva.** Da quel momento i backup girano da soli, ogni tanto quanto hai scelto.
@@ -431,7 +431,7 @@ Serve saperlo per due motivi.
 mem_limit: 2g
 ```
 
-L'istanza guarda il proprio limite e i propri dati, e nella sezione **La Casa → Manutenzione** te lo dice quando il primo non basta per i secondi. Prima che succeda, non dopo.
+L'istanza guarda il proprio limite e i propri dati, e nella sezione **Copie** te lo dice quando il primo non basta per i secondi. Prima che succeda, non dopo.
 
 **E c'è un tetto pratico alla dimensione di un'istanza**: con 2 GB di fotografie servirebbero 12 GB di memoria, che su un NAS di solito non ci sono. Fino a qualche centinaio di megabyte non è un problema. Oltre, va risolto nel prodotto, e ADR 0013 dice come.
 
@@ -463,13 +463,13 @@ I valori sono `passphrase`, `automatic` o `none`. Se non lo dichiari, l'istanza 
 
 **Perché dichiararlo, se il sistema lo sa già.** Perché ESTIA verifica: guarda il volume sotto i propri dati e riconosce se è cifrato. Ma **non può vedere come viene sbloccato** — una passphrase digitata e una chiave su disco producono lo stesso dispositivo — e quella parte la sa solo chi ha configurato la macchina.
 
-Nella sezione **La Casa → Manutenzione** trovi le due cose affiancate: quello che l'istanza ha osservato e quello che tu hai dichiarato. Se dichiari una cifratura che l'istanza non vede, te lo dice in rosso e lo scrive nei log. È il caso che conta davvero: **una protezione creduta e non presente è peggio di una protezione assente e nota.**
+Nella sezione **Manutenzione** trovi le due cose affiancate: quello che l'istanza ha osservato e quello che tu hai dichiarato. Se dichiari una cifratura che l'istanza non vede, te lo dice in rosso e lo scrive nei log. È il caso che conta davvero: **una protezione creduta e non presente è peggio di una protezione assente e nota.**
 
 ## 12. Aggiornare
 
 **Aggiorni nello stesso modo in cui hai installato.** Le tre strade dell'inizio restano tre: non mescolarle. `install.sh` non prende in carico un'istanza nata da Compose, e Compose non aggiorna un container creato dallo script.
 
-Nel pannello, **La Casa → Manutenzione → Verifica aggiornamenti** confronta questa immagine con quella pubblicata: se c'è qualcosa di nuovo, mostra i comandi qui sotto. Non scarica e non riavvia da sola — quello resta un gesto sul Docker della macchina.
+Nel pannello, **Manutenzione → Verifica aggiornamenti** confronta questa immagine con quella pubblicata: se c'è qualcosa di nuovo, mostra i comandi qui sotto. Non scarica e non riavvia da sola — quello resta un gesto sul Docker della macchina.
 
 Serve ancora Docker: nessuno dei comandi sotto lo installa al posto tuo. L'ordine conta, perché le migrazioni del database sono **solo in avanti**: non si torna indietro, e il rollback è il ripristino da un backup ([`SECURITY_BASELINE.md`](SECURITY_BASELINE.md) §8).
 
@@ -495,7 +495,7 @@ Se salti i primi due, non succede niente di visibile — ed è esattamente il pr
 
 Succede, e più spesso di quanto sembri: chi installa lo fa una volta e poi non ci pensa per mesi. Due modi per uscirne, senza tirare a indovinare.
 
-**Dal pannello.** In **La Casa → Manutenzione**, «Verifica aggiornamenti» scrive i comandi giusti **per questa installazione**, con dentro l'id del container. Compaiono sempre, anche quando il confronto con il registry non riesce.
+**Dal pannello.** In **Manutenzione**, «Verifica aggiornamenti» scrive i comandi giusti **per questa installazione**, con dentro l'id del container. Compaiono sempre, anche quando il confronto con il registry non riesce.
 
 **Dal terminale.** Il container sa il proprio id, e Docker sa in quale cartella l'ha creato. Questo va nella cartella giusta da qualunque punto della macchina, se a creare l'istanza è stato Compose:
 
@@ -572,9 +572,9 @@ Ha un nome suo perché **non viene cancellato dalla rotazione dei backup notturn
 Due cose da sapere prima che succedano:
 
 - **L'avvio è più lento**, quel tanto che serve a cifrare tutto l'archivio, fotografie comprese. Succede una volta per aggiornamento, e nel frattempo la bacheca non risponde.
-- **Se i backup non sono configurati, l'istanza si aggiorna lo stesso** invece di restare ferma. Ma te lo dice, e due volte: nei log **prima** di migrare — `schema_migration_without_backup`, così la riga c'è anche se poi l'aggiornamento si pianta a metà e non arriva a registrare nulla — e nella sezione **La Casa → Manutenzione** dopo, dove resta scritto che quell'aggiornamento non ha un punto di ritorno. La seconda non sparisce al riavvio successivo, perché il fatto non sparisce. I backup si impostano da **La Casa → Manutenzione**; le variabili d'ambiente restano un'alternativa per chi le aveva già.
+- **Se i backup non sono configurati, l'istanza si aggiorna lo stesso** invece di restare ferma. Ma te lo dice, e due volte: nei log **prima** di migrare — `schema_migration_without_backup`, così la riga c'è anche se poi l'aggiornamento si pianta a metà e non arriva a registrare nulla — e nella sezione **Manutenzione** dopo, dove resta scritto che quell'aggiornamento non ha un punto di ritorno. La seconda non sparisce al riavvio successivo, perché il fatto non sparisce. I backup si impostano da **Copie**; le variabili d'ambiente restano un'alternativa per chi le aveva già.
 
-Dopo l'aggiornamento, guarda la sezione **La Casa → Manutenzione**: dice da quale versione a quale, e se il backup c'è stato. Nei log, a seconda di come hai installato:
+Dopo l'aggiornamento, guarda la sezione **Manutenzione**: dice da quale versione a quale, e se il backup c'è stato. Nei log, a seconda di come hai installato:
 
 ```sh
 docker logs estia | grep schema_
@@ -672,7 +672,7 @@ Dal pannello, apri il container in modifica e aggiungi la riga dei volumi: `/vol
 
 **Meglio ancora, passa a un Progetto Compose** — su Synology è Container Manager → Progetto → Crea, e ci incolli il file del passo 5. Da lì in avanti gli aggiornamenti sono `pull` e `up`, e non ti chiedono più dove stanno i dati perché il volume ha un nome scritto nel file.
 
-Quando l'istanza riparte, apri **La Casa → Manutenzione**: alla riga «Dove stanno i dati» deve dire che stanno su un volume, senza avvisi rossi. Da quel momento gli aggiornamenti non ti fanno rifare niente — e se qualcosa non fosse a posto, l'istanza si rifiuta di lasciarti configurare una bacheca nuova invece di lasciartelo scoprire dopo.
+Quando l'istanza riparte, apri **Manutenzione**: alla riga «Dove stanno i dati» deve dire che stanno su un volume, senza avvisi rossi. Da quel momento gli aggiornamenti non ti fanno rifare niente — e se qualcosa non fosse a posto, l'istanza si rifiuta di lasciarti configurare una bacheca nuova invece di lasciartelo scoprire dopo.
 
 ### 5. Quando puoi cancellare i volumi vecchi
 
@@ -694,7 +694,7 @@ Solo dopo aver verificato che l'istanza è tornata con dentro i tuoi contenuti, 
 | `scp` dà «Permission denied» su percorsi che esistono              | Il NAS non espone `sftp-server`. Usa la pipe del passo 4, o `scp -O`                                                                                                                                                                                                                      |
 | L'istanza parte ma dice `data_dir_permissions_loose`               | La cartella dei dati è leggibile da altri utenti della macchina, e il filesystem ha rifiutato `chmod`                                                                                                                                                                                     |
 | Il container si rifiuta di partire per `ESTIA_BACKUP_*`            | Hai messo una sola delle due variabili, o la chiave privata al posto della pubblica. Lo dice il messaggio                                                                                                                                                                                 |
-| Nei log compare `backup_not_configured`                            | Non è un errore: l'istanza ti sta dicendo che **non sta facendo backup**. Impostali da La Casa → Manutenzione                                                                                                                                                                             |
+| Nei log compare `backup_not_configured`                            | Non è un errore: l'istanza ti sta dicendo che **non sta facendo backup**. Impostali da Copie                                                                                                                                                                                              |
 | Dopo un aggiornamento l'avvio è insolitamente lento                | L'istanza sta scrivendo il backup che precede le migrazioni. Succede una volta sola, per aggiornamento                                                                                                                                                                                    |
 | Nei log compare `schema_migration_without_backup`                  | L'istanza **sta per** migrare senza backup. Se la vedi in tempo, fermala e configurali (passo 10)                                                                                                                                                                                         |
 | Nei log compare `schema_migrated_without_backup`                   | L'aggiornamento è andato senza punto di ritorno: non c'erano backup né dal pannello né dall'ambiente                                                                                                                                                                                      |

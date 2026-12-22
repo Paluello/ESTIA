@@ -8,6 +8,7 @@ import { useSignedIn } from "../../state.js";
 import { Badge, Button, Sheet, TextField } from "../../ui/index.js";
 import { quandoMedio as quando } from "../../tempo.js";
 import { Parte } from "../impostazioni/Sezione.js";
+import { useDaFare } from "./da-fare.js";
 
 const RUOLI = {
   instance_admin: "persone.ruolo.admin",
@@ -24,6 +25,7 @@ export function Abitanti(): React.ReactElement {
   useT();
   const { refreshInstance, token, user } = useSignedIn();
   const { errore: mostraErrore, successo } = useAvvisi();
+  const { aggiorna } = useDaFare();
   const [accounts, setAccounts] = useState<AccountView[]>([]);
   const [fermi, setFermi] = useState<NomeFermoView[]>([]);
   const [chi, setChi] = useState<AccountView | undefined>();
@@ -66,7 +68,7 @@ export function Abitanti(): React.ReactElement {
           : t("persone.eliminato", { nome: esito.username }),
       );
       await carica();
-      await refreshInstance();
+      await Promise.all([refreshInstance(), aggiorna()]);
     } catch (err: unknown) {
       mostraErrore(err, t("persone.errore_elimina"));
     } finally {

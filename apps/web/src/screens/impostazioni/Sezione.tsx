@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 
 import { t, useT } from "../../lingua.js";
+import { nelSito } from "../../piattaforma/app.js";
 import { Alert, IconButton, Live, type Tone } from "../../ui/index.js";
 import { inCasa, TITOLI, type Chiave } from "./sezioni.js";
 
@@ -27,7 +28,9 @@ export function Colonna(): React.ReactElement {
  * Il **titolo viene da `sezioni.ts`**, quindi non si può scrivere due volte; lo
  * **scopo** è obbligatorio, perché una pagina che non dice a che serve non deve
  * compilare. La freccia torna al posto da cui la pagina dipende: Impostazioni
- * oppure La Casa. I due elenchi stessi non hanno la freccia.
+ * oppure La Casa. I due elenchi stessi non hanno la freccia, e nel sito non ce
+ * l'hanno nemmeno le pagine della Casa: lì l'elenco è il palazzo, e ci si torna
+ * chiudendo il pannello.
  */
 export function Sezione({
   chiave,
@@ -41,12 +44,12 @@ export function Sezione({
   useT();
   const navigate = useNavigate();
   const casa = inCasa(chiave);
-  const elenco = chiave === "impostazioni" || chiave === "casa";
+  const senzaRitorno = chiave === "impostazioni" || chiave === "casa" || (casa && nelSito());
 
   return (
     <>
       <header className="screen-head split-layout__detail-head">
-        {!elenco && (
+        {!senzaRitorno && (
           <IconButton
             className="split-layout__back"
             icon="arrow-left"

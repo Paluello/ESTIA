@@ -161,6 +161,7 @@ export function EstiaNet(): React.ReactElement {
     try {
       await api.setNetworkProbe(token, modo);
       await Promise.all([caricaDiagnostica(), caricaFederazione()]);
+      void aggiorna();
       setMessaggio({
         testo: modo === "off" ? t("estianet.spento") : t("estianet.acceso_fuori"),
         tono: "ok",

@@ -2,7 +2,7 @@ import type { UserRole } from "@estia/contracts";
 
 import { t } from "../../lingua.js";
 import type { IconName } from "../../ui/index.js";
-import { AltreCase, Manutenzione, Persone } from "../casa/pagine.js";
+import { AltreCase, Copie, Manutenzione, Persone } from "../casa/pagine.js";
 import { Aspetto } from "./Aspetto.js";
 import { Dispositivi, PaginaAccount, ProfiloEVisibilita } from "./pagine.js";
 import { TITOLI, type Chiave } from "./sezioni.js";
@@ -108,6 +108,19 @@ export const CASA: readonly Voce[] = [
     to: "/casa/rete",
   },
   {
+    chiave: "copie",
+    componente: Copie,
+    icona: "download",
+    get nota(): string {
+      return t("casa.nota.copie");
+    },
+    ruoli: ["instance_admin"],
+    get titolo(): string {
+      return TITOLI.copie;
+    },
+    to: "/casa/copie",
+  },
+  {
     chiave: "manutenzione",
     componente: Manutenzione,
     icona: "settings",
@@ -138,7 +151,7 @@ export function haLaCasa(ruolo: UserRole): boolean {
 export const VECCHI_INDIRIZZI: Readonly<Record<string, string>> = {
   "/amministrazione": "/casa",
   "/dispositivi": "/impostazioni/dispositivi",
-  "/impostazioni/amministrazione/backup": "/casa/manutenzione",
+  "/impostazioni/amministrazione/backup": "/casa/copie",
   "/impostazioni/amministrazione/collegate": "/casa/rete",
   "/impostazioni/amministrazione/estianet": "/casa/rete",
   "/impostazioni/amministrazione/inviti": "/casa/persone",

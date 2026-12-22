@@ -55,14 +55,20 @@ export function faccendeDi(
   }
 
   if (d.backups.health === "missing" || d.backups.health === "stale") {
-    manutenzione("backup", t("casa.fare.backup_fermi"), t("casa.fare.backup_fermi.nota"));
+    faccende.push({
+      azione: t("casa.guarda"),
+      id: "backup",
+      nota: t("casa.fare.backup_fermi.nota"),
+      titolo: t("casa.fare.backup_fermi"),
+      to: "/casa/copie",
+    });
   } else if (d.backups.health === "not_configured") {
     faccende.push({
       azione: t("casa.accendi"),
       id: "backup",
       nota: t("casa.fare.backup_spenti.nota"),
       titolo: t("casa.fare.backup_spenti"),
-      to: "/casa/manutenzione",
+      to: "/casa/copie",
     });
   }
 
@@ -81,7 +87,15 @@ export function faccendeDi(
   return faccende;
 }
 
+/** Le risposte del server da cui escono le faccende, lette nello stesso momento. */
+export interface Risposte {
+  d: AdminDiagnostics;
+  f: FederationView;
+  richieste: readonly JoinRequestView[];
+}
+
 interface StatoDaFare extends DaFare {
+  risposte: Risposte | undefined;
   quante: number;
   caricato: boolean;
   aggiorna: () => Promise<void>;
@@ -92,6 +106,7 @@ const FUORI: StatoDaFare = {
   aggiorna: async () => undefined,
   caricato: false,
   quante: 0,
+  risposte: undefined,
 };
 
 const DaFareContext = createContext<StatoDaFare>(FUORI);
@@ -103,9 +118,7 @@ export function DaFareProvider({ children }: { children: React.ReactNode }): Rea
   const { lingua } = useT();
   const { token, user } = useApp();
   const amministra = user?.role === "instance_admin";
-  const [risposte, setRisposte] = useState<
-    { d: AdminDiagnostics; f: FederationView; richieste: readonly JoinRequestView[] } | undefined
-  >();
+  const [risposte, setRisposte] = useState<Risposte | undefined>();
 
   const aggiorna = useCallback(async (): Promise<void> => {
     if (token === undefined || !amministra) {
@@ -153,6 +166,7 @@ export function DaFareProvider({ children }: { children: React.ReactNode }): Rea
       faccende,
       quante: faccende.length + richieste.length,
       richieste,
+      risposte,
     };
     // `lingua`: i titoli si scrivono qui, e cambiano con lei.
     // eslint-disable-next-line react-hooks/exhaustive-deps

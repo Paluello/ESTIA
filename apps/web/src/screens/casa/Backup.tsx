@@ -157,6 +157,7 @@ export function Backup(): React.ReactElement {
     esegui("esegui", t("backup.scritto"), async () => {
       await api.runBackup(token);
       await carica();
+      void aggiorna();
     });
 
   const scarica = (name: string): Promise<void> =>
