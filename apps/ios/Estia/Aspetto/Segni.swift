@@ -161,56 +161,74 @@ struct PulsanteLargoTenue: ButtonStyle {
     }
 }
 
-/// I due titoli «Via Padova | Rete»: quello acceso è scuro, l'altro spento, e
-/// toccandoli si passa dall'uno all'altro.
-struct TitoliLente: View {
-    @EnvironmentObject private var casa: Casa
+/// L'interruttore Casa | Rete, scelto da Mattia il 22/12/2026 al posto dei due
+/// titoli: dice le stesse due parole ovunque, e il nome della Casa sta nella
+/// riga sotto. È di vetro e la selezione scorre da una parte all'altra; dentro
+/// il vetro non ce n'è un altro, come chiede Apple.
+struct InterruttoreLente: View {
     @Binding var lente: Lente
-    var dimensione: CGFloat = 28
-    /// Il bollino accanto al nome, dove i due mucchi vanno distinti bene.
-    var bollini = false
-    /// Sul foglio colorato di Scrivi i titoli prendono il colore del foglio.
-    var colore: Color?
+    /// Largo quanto la pagina, o quanto basta (in cima alla Home).
+    var pieno = true
+    /// Sul foglio colorato di Scrivi prende i colori del foglio.
+    var sopra: Color?
+    var fondo: Color?
+
+    @Namespace private var spazio
+    @Environment(\.accessibilityReduceMotion) private var fermo
+    @ScaledMetric(relativeTo: .headline) private var larghezza: CGFloat = 188
 
     var body: some View {
-        HStack(spacing: 16) {
-            titolo(.istanza)
-            titolo(.rete)
+        HStack(spacing: 0) {
+            ForEach(Lente.allCases) { voce($0) }
         }
+        .padding(3)
+        .frame(maxWidth: pieno ? .infinity : min(larghezza, 230))
+        .modifier(FondoInterruttore(sopra: sopra))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Frasi.t("modo.etichetta"))
+        .sensoryFeedback(.selection, trigger: lente)
     }
 
-    private func titolo(_ l: Lente) -> some View {
-        let acceso = lente == l
+    private func voce(_ l: Lente) -> some View {
+        let accesa = lente == l
         return Button {
-            withAnimation(.snappy(duration: 0.25)) { lente = l }
+            withAnimation(fermo ? nil : .snappy(duration: 0.3)) { lente = l }
         } label: {
-            HStack(spacing: 8) {
-                if bollini {
-                    Bollino(lente: l, lato: dimensione)
-                        .saturation(acceso ? 1 : 0)
-                        .opacity(acceso ? 1 : 0.5)
+            Text(l == .istanza ? Frasi.t("app_ui.casa") : Frasi.t("app_ui.rete"))
+                .font(Tema.corpo(.body, peso: accesa ? .bold : .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .foregroundStyle(tinta(accesa))
+                .frame(maxWidth: .infinity, minHeight: 38)
+                .background {
+                    if accesa {
+                        Capsule()
+                            .fill(sopra ?? Tema.testo.opacity(0.12))
+                            .matchedGeometryEffect(id: "scelta", in: spazio)
+                    }
                 }
-                Text(l == .istanza ? casa.nomeIstanza : Frasi.t("app_ui.rete"))
-                    .font(Tema.titolo(dimensione, relativo: .title))
-                    .tracking(-0.4)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .truncationMode(.tail)
-            }
-            .foregroundStyle(tinta(acceso))
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        // «Rete» è corto e resta intero: a stringersi è il nome della Casa.
-        .layoutPriority(l == .rete ? 1 : 0)
-        .accessibilityAddTraits(acceso ? .isSelected : [])
+        .accessibilityAddTraits(accesa ? .isSelected : [])
     }
 
-    private func tinta(_ acceso: Bool) -> Color {
-        if let colore { return colore.opacity(acceso ? 1 : 0.55) }
-        return acceso ? Tema.testo : Tema.spento
+    private func tinta(_ accesa: Bool) -> Color {
+        if let sopra { return accesa ? (fondo ?? Tema.sfondo) : sopra }
+        return accesa ? Tema.testo : Tema.testoTenue
+    }
+}
+
+/// Vetro sulle pagine; sul foglio colorato un velo, perché lì il vetro
+/// prenderebbe il colore del foglio e i bordi sparirebbero.
+private struct FondoInterruttore: ViewModifier {
+    let sopra: Color?
+
+    func body(content: Content) -> some View {
+        if let sopra {
+            content.background(sopra.opacity(0.14), in: Capsule())
+        } else {
+            content.modifier(Vetro(forma: Capsule()))
+        }
     }
 }

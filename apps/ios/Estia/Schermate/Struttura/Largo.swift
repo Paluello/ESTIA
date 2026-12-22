@@ -95,8 +95,7 @@ private struct ColonnaDiElenco: ViewModifier {
     }
 }
 
-/// La barra del telefono messa in piedi: le quattro icone in un vetro solo, e
-/// sotto, staccato, il pulsante tondo.
+/// La barra del telefono messa in piedi: le stesse voci, col + al centro.
 struct BarraLaterale: View {
     @Binding var scheda: Dentro.Scheda
     let messaggi: Int
@@ -109,12 +108,12 @@ struct BarraLaterale: View {
             VStack(spacing: 4) {
                 voce(.home, "house", Frasi.t("nav.home"), tasto: "1")
                 voce(.messaggi, "paperplane", Frasi.t("nav.messaggi"), segno: messaggi, tasto: "2")
+                azione
                 voce(.notifiche, "bell", Frasi.t("nav.notifiche"), segno: notifiche, tasto: "3")
                 voce(.profilo, "person", Frasi.t("nav.profilo"), tasto: "4")
             }
             .padding(5)
             .modifier(Vetro(forma: Capsule()))
-            azione
             Spacer(minLength: 0)
         }
         .frame(width: Largo.barra)
@@ -155,18 +154,16 @@ struct BarraLaterale: View {
     }
 
     private var azione: some View {
-        let chat = scheda == .messaggi
-        return Button { scheda = .azione } label: {
-            Image(systemName: chat ? "square.and.pencil" : "plus")
-                .font(.system(size: 20, weight: .bold))
-                .foregroundStyle(chat ? Tema.sfondo : Tema.sopraPieno(lente))
+        Button { scheda = .azione } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(Tema.segno(lente))
                 .frame(width: 54, height: 54)
-                .background(chat ? Tema.testo : Tema.pieno(lente), in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .hoverEffect(.lift)
+        .hoverEffect(.highlight)
         .keyboardShortcut("n", modifiers: .command)
-        .accessibilityLabel(chat ? Frasi.t("app_messaggi.nuova") : Frasi.t("nav.crea"))
+        .accessibilityLabel(Frasi.t("nav.crea"))
     }
 }

@@ -2,7 +2,7 @@
 
 L'app iPhone in SwiftUI ([ADR 0051](../../docs/adr/0051-le-app-del-telefono-sono-native.md)). Si appoggia al nucleo Rust di [`apps/nucleo`](../nucleo/README.md) per il collegamento con la Casa e per MLS. Barre, schede e fogli sono quelli di sistema, quindi su iOS 26 sono Liquid Glass senza imitazioni.
 
-Collega il telefono alla Casa con il codice del QR, inquadrato dalla fotocamera (`estia://ingresso`) o incollato. Dentro, la barra ha quattro icone, **Home**, **Messaggi**, **Notifiche** e **Profilo**, e staccato a destra il pulsante tondo: scrive un post, nel colore della Casa (ocra) o della Rete (ardesia), e in Messaggi comincia una conversazione (`Schermate/Dentro.swift`). La piastrella in alto a sinistra apre la pagina della Casa.
+Collega il telefono alla Casa con il codice del QR, inquadrato dalla fotocamera (`estia://ingresso`) o incollato. Dentro, la barra ha solo icone: **Home**, **Messaggi**, **+**, **Notifiche** e **Profilo**. Il + sta al centro, scrive un post da qualunque scheda, ed è giallo in Casa e ardesia in Rete (`Schermate/Dentro.swift`). Una conversazione nuova comincia dalla matita in cima ai Messaggi. In cima alla bacheca c'è l'interruttore **Casa / Rete**; la prima riga sotto porta alla pagina della Casa, o alle Case vicine.
 
 La parte sociale sta in `Schermate/Sociale/` ed è quella del web, rotta per rotta:
 

@@ -15,12 +15,6 @@ final class Sociale: ObservableObject {
 
     func scrivi() { compositoreAperto = true }
 
-    /// Cresce quando dalla scheda Messaggi si tocca il pulsante tondo: chi
-    /// tiene l'elenco apre una conversazione nuova.
-    @Published private(set) var nuovaChat = 0
-
-    func cominciaChat() { nuovaChat += 1 }
-
     /// Da un profilo si è chiesto di scrivere a questa persona: `Dentro` passa
     /// ai Messaggi, e l'elenco apre la conversazione o la sua bozza.
     @Published var scriviA: Destinatario?

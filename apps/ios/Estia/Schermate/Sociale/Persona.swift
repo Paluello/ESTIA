@@ -329,7 +329,7 @@ struct SchermataPersona: View {
 
     // MARK: I post
 
-    /// I due mucchi col loro bollino, la riga spessa nel colore di quello
+    /// L'interruttore Casa | Rete, la riga spessa nel colore di quello
     /// acceso, e sotto chi lo legge. L'icona a destra passa alle sole foto.
     private var schede: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -345,7 +345,7 @@ struct SchermataPersona: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isHeader)
                 } else {
-                    TitoliLente(lente: $lente, dimensione: 24, bollini: true)
+                    InterruttoreLente(lente: $lente)
                 }
                 Spacer(minLength: 0)
                 Button {

@@ -37,6 +37,11 @@ enum Tema {
     static let rosso = Color(chiaro: 0xBC3B26, scuro: 0xC74A33)
     static let bene = Color(chiaro: 0x2A6B4C, scuro: 0x84C7A0)
 
+    /// Il + della barra è solo un segno, senza cerchio: di giorno l'ocra è più
+    /// scuro di quello dei fondi, o sul vetro chiaro non arriverebbe a 3:1.
+    static let segnoCasa = Color(chiaro: 0xC68400, scuro: 0xEDB03A)
+    static func segno(_ lente: Lente) -> Color { lente == .istanza ? segnoCasa : rete }
+
     /// Il colore che dice chi legge: ocra la Casa, ardesia la Rete.
     static func pieno(_ lente: Lente) -> Color { lente == .istanza ? accento : rete }
     static func sopraPieno(_ lente: Lente) -> Color { lente == .istanza ? sopraAccento : sopraRete }

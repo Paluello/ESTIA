@@ -301,14 +301,13 @@ struct Messaggi: View {
         .navigationTitle(titolo)
         .toolbarTitleDisplayMode(.large)
         .toolbar {
-            // Scrivere a qualcuno comincia dal pulsante in basso a
-            // destra; qui resta il gruppo.
+            // Una conversazione nuova, o un gruppo: li offre lo stesso foglio.
             if io?.approvato == true {
                 ToolbarItem(placement: .primaryAction) {
-                    Button { foglio = .gruppo } label: {
-                        Image(systemName: "person.2.badge.plus")
+                    Button { foglio = .nuovo } label: {
+                        Image(systemName: "square.and.pencil")
                     }
-                    .accessibilityLabel(Frasi.t("gruppi.nuovo.voce"))
+                    .accessibilityLabel(Frasi.t("app_messaggi.nuova_o_gruppo"))
                 }
             }
         }
@@ -324,11 +323,6 @@ struct Messaggi: View {
             case .gruppo:
                 NuovoGruppo(io: io) { creato in apri(creato) }
             }
-        }
-        // Il pulsante tondo in basso a destra, che qui comincia una conversazione.
-        .onChange(of: sociale.nuovaChat) { _, _ in
-            percorso = NavigationPath()
-            if io?.approvato == true { foglio = .nuovo }
         }
         // Da un profilo: aspetta che l'elenco si sappia, o si aprirebbe la
         // bozza di una conversazione che c'è già.

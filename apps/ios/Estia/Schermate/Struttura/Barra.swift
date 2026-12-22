@@ -1,5 +1,5 @@
 // Lo scheletro comune delle schede, dal design del 22/12/2026: le pagine che
-// si aprono da ovunque, i titoli Casa/Rete, le righe delle impostazioni. La
+// si aprono da ovunque, le righe delle impostazioni. La
 // barra in basso sta in `Dentro.swift`.
 
 import CoreImage
@@ -25,17 +25,6 @@ struct CasaVicina: Hashable, Identifiable {
     init(chiave: String, nome: String) {
         self.chiave = chiave
         self.nome = nome.isEmpty ? Frasi.t("cerca.senza_nome") : nome
-    }
-}
-
-/// Casa | Rete dentro una pagina (la ricerca): gli stessi titoli della Home,
-/// più piccoli e col bollino.
-struct InterruttoreLente: View {
-    @Binding var lente: Lente
-
-    var body: some View {
-        TitoliLente(lente: $lente, dimensione: 21, bollini: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
