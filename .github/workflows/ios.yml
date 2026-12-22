@@ -75,9 +75,11 @@ jobs:
       - name: Foto delle schermate
         if: github.event_name != 'push'
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 20
         working-directory: apps/ios
-        run: ./scripts/anteprime.sh --nel-registro
+        run: |
+          ./scripts/anteprime.sh --nel-registro
+          ./scripts/anteprime.sh --ipad --nel-registro
 
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'push'

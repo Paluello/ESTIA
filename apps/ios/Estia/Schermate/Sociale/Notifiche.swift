@@ -66,6 +66,7 @@ struct SchermataNotifiche: View {
             }
             .padding(.top, 4)
             .padding(.bottom, 24)
+            .colonna()
         }
         .background(Tema.sfondo)
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -76,6 +77,7 @@ struct SchermataNotifiche: View {
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 4)
+                .colonna()
                 .background(Tema.sfondo)
                 .accessibilityAddTraits(.isHeader)
         }

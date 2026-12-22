@@ -138,6 +138,7 @@ struct PaginaPost: View {
                 }
             }
             .padding(.bottom, 16)
+            .colonna()
         }
         .background(Tema.sfondo)
         .scrollDismissesKeyboard(.interactively)
@@ -159,7 +160,7 @@ struct PaginaPost: View {
             }
         }
         .toolbar(.hidden, for: .tabBar)
-        .safeAreaInset(edge: .bottom) { campo }
+        .safeAreaInset(edge: .bottom) { campo.colonna() }
         .refreshable { await carica() }
         .task { await carica() }
         .confirmationDialog(

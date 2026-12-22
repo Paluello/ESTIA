@@ -9,7 +9,18 @@ import UIKit
 
 enum Demo {
     /// La schermata chiesta all'avvio (`-schermata rete`), se c'è.
+    /// `-orizzontale` in fondo al nome gira lo schermo (iPad).
     static let schermata: String? = UserDefaults.standard.string(forKey: "schermata")
+        .map { $0.replacingOccurrences(of: "-orizzontale", with: "") }
+
+    @MainActor
+    static func gira() {
+        guard UserDefaults.standard.string(forKey: "schermata")?.hasSuffix("-orizzontale") == true else { return }
+        for scena in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+            scena.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight))
+        }
+    }
+
     static var attiva: Bool { schermata != nil }
 
     static let utente = Utente(id: "io", username: "mattia", displayName: "Mattia", role: "instance_admin", avatarId: nil)

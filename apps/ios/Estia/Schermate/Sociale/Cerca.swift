@@ -61,6 +61,7 @@ struct SchermataCerca: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .colonnaDiElenco()
             .scrollContentBackground(.hidden)
             .background(Tema.sfondo)
             .navigationTitle(Frasi.t("nav.cerca"))

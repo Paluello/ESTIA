@@ -193,6 +193,7 @@ struct SchermataImpostazioni: View {
             .listRowBackground(Tema.rigaGruppo)
         }
         .listStyle(.insetGrouped)
+        .colonnaDiElenco()
         .scrollContentBackground(.hidden)
         .background(Tema.fondoGruppi)
         .navigationTitle(Frasi.t("nav.impostazioni"))
@@ -357,6 +358,7 @@ struct SchermataIcona: View {
         }
         .font(Tema.corpo())
         .listStyle(.insetGrouped)
+        .colonnaDiElenco()
         .scrollContentBackground(.hidden)
         .background(Tema.fondoGruppi)
         .navigationTitle(Frasi.t("app_ui.icona"))

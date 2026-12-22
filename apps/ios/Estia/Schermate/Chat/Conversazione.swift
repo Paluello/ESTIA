@@ -545,6 +545,7 @@ struct SchermataConversazione: View {
                 .padding(.horizontal, 10)
                 .padding(.top, 8)
                 .padding(.bottom, 4)
+                .colonna()
             }
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .defaultScrollAnchor((inFondo || tieniIlFondo) ? UnitPoint.bottom : UnitPoint.top, for: .sizeChanges)
@@ -578,7 +579,7 @@ struct SchermataConversazione: View {
             .task { await avvio(lettore) }
         }
         .background(Tema.sfondo)
-        .safeAreaInset(edge: .bottom, spacing: 0) { campo }
+        .safeAreaInset(edge: .bottom, spacing: 0) { campo.colonna() }
         .navigationTitle(nome)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)

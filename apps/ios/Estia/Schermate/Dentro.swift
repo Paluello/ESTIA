@@ -26,6 +26,9 @@ struct Dentro: View {
     @StateObject private var persone = PersoneDellaCasa()
     @AppStorage(Lente.chiave) private var lente: Lente = .istanza
     @State private var scheda: Scheda = .home
+    /// Su uno schermo largo la barra è in piedi, a sinistra (`Largo.swift`).
+    @Environment(\.horizontalSizeClass) private var larghezza
+    private var largo: Bool { larghezza == .regular }
 
     /// Le voci della barra. `azione` non è una scheda vera: fa la sua cosa
     /// sopra quella che si sta guardando, che resta scelta.
@@ -51,46 +54,14 @@ struct Dentro: View {
     }
 
     var body: some View {
-        TabView(selection: selezione) {
-            Tab(value: Scheda.home) {
-                Bacheca()
-            } label: {
-                icona("house", Frasi.t("nav.home"))
+        HStack(spacing: 0) {
+            if largo {
+                BarraLaterale(scheda: selezione, messaggi: elenco.nonLettiTotali, notifiche: attivita.nuove, lente: lente)
             }
-            Tab(value: Scheda.messaggi) {
-                Messaggi()
-            } label: {
-                icona("paperplane", Frasi.t("nav.messaggi"))
-            }
-            .badge(elenco.nonLettiTotali)
-            Tab(value: Scheda.notifiche) {
-                NavigationStack {
-                    SchermataNotifiche()
-                        .destinazioniEstia()
-                }
-            } label: {
-                icona("bell", Frasi.t("nav.notifiche"))
-            }
-            .badge(attivita.nuove)
-            Tab(value: Scheda.profilo) {
-                Profilo()
-            } label: {
-                icona("person", Frasi.t("nav.profilo"))
-            }
-            Tab(value: Scheda.azione, role: .search) {
-                Color.clear
-            } label: {
-                Image(uiImage: DischettoAzione.immagine(
-                    simbolo: scheda == .messaggi ? "square.and.pencil" : "plus",
-                    fondo: scheda == .messaggi ? Tema.testo : Tema.pieno(lente),
-                    segno: scheda == .messaggi ? Tema.sfondo : Tema.sopraPieno(lente),
-                    tema: tema
-                ))
-                .accessibilityLabel(scheda == .messaggi ? Frasi.t("app_messaggi.nuova") : Frasi.t("nav.crea"))
-            }
+            schede
         }
+        .background(Tema.sfondo)
         .tint(Tema.testo)
-        .modifier(BarraCheSiRiduce())
         // «Ho già un account» da un altro dispositivo (ADR 0054), e il codice
         // di recupero da salvare dopo il primo ingresso.
         .modifier(RichiesteDiAccesso())
@@ -126,6 +97,54 @@ struct Dentro: View {
             guard faseDellaScena == .active else { return }
             await attivita.segui(casa)
         }
+    }
+
+    /// Le schede restano le stesse anche quando la barra è a sinistra, così
+    /// allargando o stringendo la finestra non si perde dove si era.
+    private var schede: some View {
+        TabView(selection: selezione) {
+            Tab(value: Scheda.home) {
+                Bacheca()
+                    .toolbar(largo ? .hidden : .automatic, for: .tabBar)
+            } label: {
+                icona("house", Frasi.t("nav.home"))
+            }
+            Tab(value: Scheda.messaggi) {
+                Messaggi()
+                    .toolbar(largo ? .hidden : .automatic, for: .tabBar)
+            } label: {
+                icona("paperplane", Frasi.t("nav.messaggi"))
+            }
+            .badge(elenco.nonLettiTotali)
+            Tab(value: Scheda.notifiche) {
+                NavigationStack {
+                    SchermataNotifiche()
+                        .destinazioniEstia()
+                }
+                .toolbar(largo ? .hidden : .automatic, for: .tabBar)
+            } label: {
+                icona("bell", Frasi.t("nav.notifiche"))
+            }
+            .badge(attivita.nuove)
+            Tab(value: Scheda.profilo) {
+                Profilo()
+                    .toolbar(largo ? .hidden : .automatic, for: .tabBar)
+            } label: {
+                icona("person", Frasi.t("nav.profilo"))
+            }
+            Tab(value: Scheda.azione, role: .search) {
+                Color.clear
+            } label: {
+                Image(uiImage: DischettoAzione.immagine(
+                    simbolo: scheda == .messaggi ? "square.and.pencil" : "plus",
+                    fondo: scheda == .messaggi ? Tema.testo : Tema.pieno(lente),
+                    segno: scheda == .messaggi ? Tema.sfondo : Tema.sopraPieno(lente),
+                    tema: tema
+                ))
+                .accessibilityLabel(scheda == .messaggi ? Frasi.t("app_messaggi.nuova") : Frasi.t("nav.crea"))
+            }
+        }
+        .modifier(BarraCheSiRiduce())
     }
 
     #if DEBUG

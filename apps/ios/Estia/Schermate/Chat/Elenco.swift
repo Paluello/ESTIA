@@ -168,6 +168,8 @@ struct Messaggi: View {
     /// La pila: conversazioni e bozze (`Meta`), e da lì profili e post,
     /// come nel resto dell'app.
     @State private var percorso = NavigationPath()
+    /// La conversazione aperta accanto all'elenco, su uno schermo largo.
+    @State private var scelta: String?
     /// Il primo messaggio scritto nella bozza, che la conversazione appena
     /// creata manda appena è aperta.
     @State private var primi: [String: String] = [:]
@@ -211,99 +213,135 @@ struct Messaggi: View {
         ascolto.collegato ? Frasi.t("messaggi.titolo") : Frasi.t("app_chat.collegamento")
     }
 
+    /// Su uno schermo largo l'elenco e la conversazione stanno accanto.
+    @Environment(\.horizontalSizeClass) private var larghezza
+    private var largo: Bool { larghezza == .regular }
+
     var body: some View {
-        NavigationStack(path: $percorso) {
-            Group {
-                if let io, !io.approvato {
-                    // Finché aspetta il sì non c'è niente da elencare: si dice
-                    // perché, si mostra il codice, e dove andare a dirlo.
-                    ScrollView {
-                        AttesaDelSi(codice: io.codice, ricontrolla: { await elenco.carica() })
-                            .padding(20)
-                            .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                            .padding(16)
-                    }
-                } else if elencate.isEmpty {
-                    vuoto
-                } else {
-                    lista
-                }
-            }
-            .background(Tema.sfondo)
-            .navigationTitle(titolo)
-            .toolbarTitleDisplayMode(.large)
-            .toolbar {
-                // Scrivere a qualcuno comincia dal pulsante in basso a
-                // destra; qui resta il gruppo.
-                if io?.approvato == true {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { foglio = .gruppo } label: {
-                            Image(systemName: "person.2.badge.plus")
+        HStack(spacing: 0) {
+            if largo {
+                NavigationStack { colonnaElenco }
+                    .frame(width: Largo.elencoChat)
+                Divider().overlay(Tema.bordo).ignoresSafeArea()
+                NavigationStack(path: $percorso) {
+                    Avviso(titolo: Frasi.t("app_messaggi.scegli"), testo: "")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Tema.sfondo)
+                        .navigationDestination(for: Meta.self) { meta in
+                            // Dietro non c'è niente a cui tornare: l'elenco è
+                            // qui accanto.
+                            pagina(meta).navigationBarBackButtonHidden()
                         }
-                        .accessibilityLabel(Frasi.t("gruppi.nuovo.voce"))
-                    }
+                        // Profili e post, aperti dal titolo di una conversazione.
+                        .destinazioniEstia()
+                }
+            } else {
+                NavigationStack(path: $percorso) {
+                    colonnaElenco
+                        .navigationDestination(for: Meta.self) { pagina($0) }
+                        .destinazioniEstia()
                 }
             }
-            .navigationDestination(for: Meta.self) { meta in
-                switch meta {
-                case let .conversazione(id):
-                    if let c = elenco.conversazioni.first(where: { $0.id == id }) {
-                        SchermataConversazione(
-                            conversazione: c,
-                            io: io,
-                            primo: primi[id],
-                            cambiata: { await elenco.carica() },
-                            uscita: { esce(da: c.id) },
-                            primoMandato: { primi[id] = nil }
-                        )
+        }
+        .background(Tema.sfondo)
+    }
+
+    @ViewBuilder
+    private func pagina(_ meta: Meta) -> some View {
+        switch meta {
+        case let .conversazione(id):
+            if let c = elenco.conversazioni.first(where: { $0.id == id }) {
+                SchermataConversazione(
+                    conversazione: c,
+                    io: io,
+                    primo: primi[id],
+                    cambiata: { await elenco.carica() },
+                    uscita: { esce(da: c.id) },
+                    primoMandato: { primi[id] = nil }
+                )
+                // Ogni conversazione è una pagina nuova, col suo stato.
+                .id(id)
+            }
+        case let .bozza(destinatario):
+            BozzaConversazione(destinatario: destinatario) { creata, testo in
+                elenco.aggiungi(creata)
+                primi[creata.id] = testo
+                apriPagina(creata.id)
+            }
+        }
+    }
+
+    private var colonnaElenco: some View {
+        Group {
+            if let io, !io.approvato {
+                // Finché aspetta il sì non c'è niente da elencare: si dice
+                // perché, si mostra il codice, e dove andare a dirlo.
+                ScrollView {
+                    AttesaDelSi(codice: io.codice, ricontrolla: { await elenco.carica() })
+                        .padding(20)
+                        .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .padding(16)
+                }
+            } else if elencate.isEmpty {
+                vuoto
+            } else {
+                lista
+            }
+        }
+        .background(Tema.sfondo)
+        .navigationTitle(titolo)
+        .toolbarTitleDisplayMode(.large)
+        .toolbar {
+            // Scrivere a qualcuno comincia dal pulsante in basso a
+            // destra; qui resta il gruppo.
+            if io?.approvato == true {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { foglio = .gruppo } label: {
+                        Image(systemName: "person.2.badge.plus")
                     }
-                case let .bozza(destinatario):
-                    BozzaConversazione(destinatario: destinatario) { creata, testo in
-                        elenco.aggiungi(creata)
-                        primi[creata.id] = testo
-                        percorso = NavigationPath([Meta.conversazione(creata.id)])
-                    }
+                    .accessibilityLabel(Frasi.t("gruppi.nuovo.voce"))
                 }
             }
-            // Profili e post, aperti dal titolo di una conversazione.
-            .destinazioniEstia()
-            .sheet(item: $foglio) { quale in
-                switch quale {
-                case .nuovo:
-                    NuovoMessaggio(
-                        io: io,
-                        conversazioni: elenco.conversazioni,
-                        scegli: { scegli($0) },
-                        nuovoGruppo: { foglio = .gruppo }
-                    )
-                case .gruppo:
-                    NuovoGruppo(io: io) { creato in apri(creato) }
-                }
+        }
+        .sheet(item: $foglio) { quale in
+            switch quale {
+            case .nuovo:
+                NuovoMessaggio(
+                    io: io,
+                    conversazioni: elenco.conversazioni,
+                    scegli: { scegli($0) },
+                    nuovoGruppo: { foglio = .gruppo }
+                )
+            case .gruppo:
+                NuovoGruppo(io: io) { creato in apri(creato) }
             }
-            // Il pulsante tondo in basso a destra, che qui comincia una conversazione.
-            .onChange(of: sociale.nuovaChat) { _, _ in
-                percorso = NavigationPath()
-                if io?.approvato == true { foglio = .nuovo }
-            }
-            // Da un profilo: aspetta che l'elenco si sappia, o si aprirebbe la
-            // bozza di una conversazione che c'è già.
-            .onChange(of: sociale.scriviA, initial: true) { _, _ in scriviDalProfilo() }
-            .onChange(of: elenco.io?.id) { _, _ in scriviDalProfilo() }
-            .refreshable { await elenco.carica() }
-            .task {
-                // Di solito l'ha già collegato `Dentro`; non si sa chi parte prima.
-                elenco.collega(casa: casa, ascolto: ascolto)
+        }
+        // Il pulsante tondo in basso a destra, che qui comincia una conversazione.
+        .onChange(of: sociale.nuovaChat) { _, _ in
+            percorso = NavigationPath()
+            if io?.approvato == true { foglio = .nuovo }
+        }
+        // Da un profilo: aspetta che l'elenco si sappia, o si aprirebbe la
+        // bozza di una conversazione che c'è già.
+        .onChange(of: sociale.scriviA, initial: true) { _, _ in scriviDalProfilo() }
+        .onChange(of: elenco.io?.id) { _, _ in scriviDalProfilo() }
+        .refreshable { await elenco.carica() }
+        .task {
+            // Di solito l'ha già collegato `Dentro`; non si sa chi parte prima.
+            elenco.collega(casa: casa, ascolto: ascolto)
+            await elenco.carica()
+            // Chi aspetta il sì ricontrolla da sé ogni dieci secondi: il sì
+            // arriva da un altro dispositivo, e qui non lo annuncia nessuno.
+            while !Task.isCancelled, elenco.io?.approvato == false {
+                try? await Task.sleep(for: .seconds(10))
                 await elenco.carica()
-                // Chi aspetta il sì ricontrolla da sé ogni dieci secondi: il sì
-                // arriva da un altro dispositivo, e qui non lo annuncia nessuno.
-                while !Task.isCancelled, elenco.io?.approvato == false {
-                    try? await Task.sleep(for: .seconds(10))
-                    await elenco.carica()
-                }
             }
-            // Tornati all'elenco, l'ultima riga di quella appena lasciata.
-            .onChange(of: percorso) { _, adesso in
-                if adesso.isEmpty { Task { await elenco.carica() } }
+        }
+        // Tornati all'elenco, l'ultima riga di quella appena lasciata.
+        .onChange(of: percorso) { _, adesso in
+            if adesso.isEmpty {
+                scelta = nil
+                Task { await elenco.carica() }
             }
         }
     }
@@ -351,10 +389,11 @@ struct Messaggi: View {
             ForEach(trovate, id: \.id) { c in
                 // Un pulsante e non un collegamento: niente freccia a destra,
                 // che è il segno delle impostazioni, non delle chat.
-                Button { percorso.append(Meta.conversazione(c.id)) } label: {
+                Button { apriPagina(c.id) } label: {
                     RigaConversazione(conversazione: c, io: io, foto: fotoDi(c), casaAltrove: casaDi(c))
                 }
-                .listRowBackground(Tema.sfondo)
+                .accessibilityAddTraits(largo && scelta == c.id ? .isSelected : [])
+                .listRowBackground(largo && scelta == c.id ? Tema.superficie2 : Tema.sfondo)
                 .listRowSeparatorTint(Tema.bordo)
                 .alignmentGuide(.listRowSeparatorLeading) { d in d[.leading] + 64 }
                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
@@ -370,10 +409,15 @@ struct Messaggi: View {
         }
     }
 
+    private func apriPagina(_ id: String) {
+        scelta = id
+        percorso = NavigationPath([Meta.conversazione(id)])
+    }
+
     private func apri(_ creata: Conversazione) {
         foglio = nil
         elenco.aggiungi(creata)
-        percorso = NavigationPath([Meta.conversazione(creata.id)])
+        apriPagina(creata.id)
     }
 
     /// La foto dell'altra persona, se abita la tua Casa (di chi abita altrove
@@ -393,8 +437,9 @@ struct Messaggi: View {
     private func scegli(_ d: Destinatario) {
         foglio = nil
         if let c = d.conversazione(fra: elenco.conversazioni, io: io) {
-            percorso = NavigationPath([Meta.conversazione(c.id)])
+            apriPagina(c.id)
         } else {
+            scelta = nil
             percorso = NavigationPath([Meta.bozza(d)])
         }
     }

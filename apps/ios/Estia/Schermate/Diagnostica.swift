@@ -33,6 +33,7 @@ struct SchermataDiagnostica: View {
             .listRowBackground(Tema.rigaGruppo)
         }
         .listStyle(.insetGrouped)
+        .colonnaDiElenco()
         .scrollContentBackground(.hidden)
         .background(Tema.fondoGruppi)
         .navigationTitle(Frasi.t("app_ui.diagnostica"))

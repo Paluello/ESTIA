@@ -1388,6 +1388,7 @@
   "relay.porta.configura": "Opening a port needs a port that stays the same. Set ESTIA_UDP_PORT, for example to 41641, restart the House, then open that UDP port in your router.",
   "relay.porta.rifiutata": "UDP port {porta} is in use, so the House is using a random one. If you opened it in your router, it leads nowhere now: free the port or choose another.",
   "app_messaggi.nuova": "New chat",
+  "app_messaggi.scegli": "Pick a conversation",
   "app_messaggi.chi": "Who do you want to write to?",
   "app_messaggi.chi.aiuto": "Their username. If they live in another Home, write username@ followed by that Home's key.",
   "app_messaggi.comincia": "Start",
