@@ -295,6 +295,14 @@ export class AccessiConPassword {
       return this.#transaction(() => this.#apri(utente.id, chiave, etichetta));
     }
 
+    // Chi esce dall'app tiene la chiave di rete, e la sua sessione resta viva:
+    // senza chiuderla l'attesa si aprirebbe da sola, e il telefono sarebbe
+    // dentro senza che nessuno abbia detto di sì.
+    const precedente = this.sessioneDi(chiave);
+    if (precedente !== undefined) {
+      this.#identity.revokeSession(precedente.userId, precedente.sessionId);
+    }
+
     this.#repo.pulisci(adesso.toISOString());
     const numero = randomInt(10, 100);
     this.#repo.salva({

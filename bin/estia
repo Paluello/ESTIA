@@ -96,6 +96,8 @@ ${CCYAN}╔═══════════════════════
    ${CCYAN}├──${C0} ${C1}estia configura${C0}             Prima configurazione, senza browser
    ${CCYAN}├──${C0} ${C1}estia invito [usi] [ore]${C0}    Crea un invito e lo mostra come QR
    ${CCYAN}├──${C0} ${C1}estia richieste${C0}             Approva chi ha chiesto di entrare
+   ${CCYAN}├──${C0} ${C1}estia casa${C0}                  Collegamento e QR della Casa, senza invito
+   ${CCYAN}├──${C0} ${C1}estia accessi${C0}               Riapre l'account a chi è rimasto fuori
    ${CCYAN}├──${C0} ${C1}estia collega [chiave]${C0}      Collega questa Casa a un'altra
    ${CCYAN}├──${C0} ${C1}estia account [elimina nome]${C0} Elenca ed elimina gli account
    ${CCYAN}├──${C0} ${C1}estia ripristino-backup${C0}     Ripristina da un backup cifrato
@@ -179,6 +181,8 @@ ${CCYAN}╔═══════════════════════
    ${CCYAN}├──${C0} ${C1}estia configura${C0}             Prima configurazione: nome e amministratore
    ${CCYAN}├──${C0} ${C1}estia invito${C0}                Crea un invito, con il QR da inquadrare
    ${CCYAN}├──${C0} ${C1}estia richieste${C0}             Approva chi ha chiesto di entrare
+   ${CCYAN}├──${C0} ${C1}estia casa${C0}                  Collegamento e QR della Casa, senza invito
+   ${CCYAN}├──${C0} ${C1}estia accessi${C0}               Riapre l'account a chi è rimasto fuori
    ${CCYAN}├──${C0} ${C1}estia collega [chiave]${C0}      Collega questa Casa a un'altra
    ${CCYAN}└──${C0} ${C1}estia account${C0}               Elenca ed elimina gli account
 
@@ -717,6 +721,12 @@ case "$COMMAND" in
 		;;
 	richieste|requests)
 		cmd_admin richieste
+		;;
+	casa|home)
+		cmd_admin casa
+		;;
+	accessi|accesso)
+		cmd_admin accessi
 		;;
 	collega|connect)
 		cmd_admin collega "$@"

@@ -357,6 +357,20 @@ estia richieste
 
 te le mostra una per una, e approvi o rifiuti. Sono le stesse cose del pannello, con la stessa password: il terminale non dà nessun permesso in più. Se hai installato senza `install.sh` e `estia` non c'è, lo stesso comando funziona come `docker exec -it estia node dist/admin/cli.js invito`.
 
+Per entrare nel tuo account da un dispositivo nuovo serve il collegamento della Casa, che non è un invito:
+
+```sh
+estia casa
+```
+
+Nell'app scegli **Ho già un account**, inquadra il QR o incolla il testo, poi nome utente e password. L'app chiede una conferma: il numero da toccare su un dispositivo già dentro, oppure il codice di recupero creato nell'app (24 caratteri, 6 gruppi). **Non è il codice con i trattini della prima configurazione**, che serve a reimpostare la password dell'amministratore. Se non hai né l'uno né l'altro, lascia l'app aperta su quella schermata ed entro dieci minuti:
+
+```sh
+estia accessi
+```
+
+mostra chi sta provando a rientrare e, dopo che hai riscritto il nome, riapre l'account: escono tutti i dispositivi di prima e le chat ripartono da capo ([ADR 0054](adr/0054-ho-gia-un-account.md)). Fallo solo se sei sicuro che sia davvero quella persona.
+
 Per togliere un account, per esempio quelli di prova:
 
 ```sh
