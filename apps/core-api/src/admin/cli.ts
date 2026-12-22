@@ -653,8 +653,8 @@ async function accessi(): Promise<void> {
         "nome utente e password. Quando l'app chiede la conferma, lasciala aperta e rilancia",
         "estia accessi entro dieci minuti.",
         "",
-        "Se l'app è già dentro ma nei Messaggi aspetta il sì, e non hai un altro dispositivo",
-        "approvato: esci dall'app e rientra così.",
+        "Se l'app è già dentro ma nei Messaggi aspetta il sì, non serve uscire: apri i",
+        "Messaggi e rilancia estia accessi.",
         "",
       ].join("\n"),
     );
@@ -664,7 +664,7 @@ async function accessi(): Promise<void> {
   process.stdout.write(
     [
       "",
-      "Chi sta provando a rientrare con la password. Chi ha ancora un dispositivo dentro",
+      "Chi aspetta un sì per rientrare nel proprio account. Chi ha ancora un dispositivo dentro",
       "conferma da lì, e chi ha il codice di recupero usa quello: qui si riapre l'account",
       "solo a chi non ha più niente, e solo se sei sicuro che sia davvero quella persona.",
       "Un'app cancellata senza uscire risulta ancora fra i dispositivi, ma non può più",
@@ -680,12 +680,15 @@ async function accessi(): Promise<void> {
 
   for (const accesso of inOrdine) {
     const nome = accesso.displayName === "" ? "" : ` (${accesso.displayName})`;
-    const minuti = Math.max(1, Math.ceil((Date.parse(accesso.scadeIl) - Date.now()) / 60_000));
+    const stato =
+      accesso.scadeIl === undefined
+        ? "già dentro, aspetta il sì per le chat"
+        : `scade fra ${Math.max(1, Math.ceil((Date.parse(accesso.scadeIl) - Date.now()) / 60_000))} min`;
 
     process.stdout.write(
       [
         "",
-        `@${accesso.username}${nome}, da «${accesso.etichetta}», scade fra ${minuti} min`,
+        `@${accesso.username}${nome}, da «${accesso.etichetta}», ${stato}`,
         "  Se riapri l'account:",
         "  - escono tutti i dispositivi di prima, e si chiudono tutte le sessioni;",
         "  - le chat ripartono da capo, finché un contatto non fa rientrare questa persona.",
@@ -714,7 +717,9 @@ async function accessi(): Promise<void> {
     );
     process.stdout.write(
       [
-        `  Riaperto: «${accesso.etichetta}» entra da solo fra qualche secondo.`,
+        accesso.scadeIl === undefined
+          ? `  Riaperto: «${accesso.etichetta}» è approvato. Chiudi del tutto l'app e riaprila.`
+          : `  Riaperto: «${accesso.etichetta}» entra da solo fra qualche secondo.`,
         "  Poi, nell'app: Impostazioni → Dispositivi → Crea il codice di recupero.",
         "",
       ].join("\n"),

@@ -170,6 +170,34 @@ describe("rientrare da terminale (ADR 0054)", () => {
     });
   });
 
+  it("un'app già dentro che aspetta il sì si sblocca senza uscire, e il resto esce", async () => {
+    await conLaCasa(async (app) => {
+      const vecchio = await conUnDispositivo(app, ANNA);
+      const userId = app.identityService.authenticate(vecchio)!.user.id;
+      // L'iPhone è entrato con il QR del browser: legge la Casa, non le chat.
+      const { codice } = app.accessoDispositivi.emetti(userId, { chiave: "a".repeat(64) });
+      const chiave = randomBytes(32).toString("hex");
+      expect(app.accessoDispositivi.ammetti(chiave, codice, "iPhone")?.esito).toBe("ammesso");
+      const { sessionId } = app.accessiConPassword.sessioneDi(chiave)!;
+      const registra = (): string | null =>
+        app.dispositiviService.registerKey(userId, sessionId, {
+          algorithm: "MLS-P256-v1",
+          publicKey: "BHByb3Zh",
+        }).approvatoIl;
+      expect(registra()).toBeNull();
+
+      const { testo } = await estia(app, "accessi", ["anna"]);
+
+      expect(testo).toContain("già dentro");
+      expect(testo).toContain("è approvato");
+      expect(dentro(app, chiave)).toBe(true);
+      expect(registra()).not.toBeNull();
+      expect(app.identityService.authenticate(vecchio)).toBeUndefined();
+      expect(app.dispositiviService.listUserDevices(userId)).toHaveLength(1);
+      expect(app.accessiConPassword.daRiaprire()).toEqual([]);
+    });
+  });
+
   it("senza nessuno che bussa dice come si fa", async () => {
     await conLaCasa(async (app) => {
       const { codice, testo } = await estia(app, "accessi", []);

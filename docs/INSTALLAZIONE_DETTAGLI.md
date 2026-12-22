@@ -369,7 +369,7 @@ Nell'app scegli **Ho già un account**, inquadra il QR o incolla il testo, poi n
 estia accessi
 ```
 
-mostra chi sta provando a rientrare e, dopo che hai riscritto il nome, riapre l'account: escono tutti i dispositivi di prima e le chat ripartono da capo ([ADR 0054](adr/0054-ho-gia-un-account.md)). Fallo solo se sei sicuro che sia davvero quella persona.
+mostra chi sta provando a rientrare, comprese le app già dentro che nei Messaggi aspettano il sì, e, dopo che hai riscritto il nome, riapre l'account: escono tutti i dispositivi di prima e le chat ripartono da capo ([ADR 0054](adr/0054-ho-gia-un-account.md)). Fallo solo se sei sicuro che sia davvero quella persona.
 
 Per togliere un account, per esempio quelli di prova:
 

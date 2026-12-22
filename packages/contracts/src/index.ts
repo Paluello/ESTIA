@@ -3990,13 +3990,14 @@ export interface AccessoDaRiaprireView {
   displayName: string;
   etichetta: string;
   creatoIl: string;
-  scadeIl: string;
+  /** Assente per un'app già dentro che aspetta il sì: quella non scade. */
+  scadeIl?: string;
 }
 
 export const accessoDaRiaprireViewSchema = {
   type: "object",
   additionalProperties: false,
-  required: ["id", "username", "displayName", "etichetta", "creatoIl", "scadeIl"],
+  required: ["id", "username", "displayName", "etichetta", "creatoIl"],
   properties: {
     id: { type: "string" },
     username: { type: "string" },

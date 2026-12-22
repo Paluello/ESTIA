@@ -69,6 +69,14 @@ interface RigaAccesso {
   scade_il: string;
 }
 
+interface AppInAttesa {
+  id: string;
+  user_id: string;
+  session_id: string;
+  etichetta: string;
+  creato_il: string;
+}
+
 export class SqliteAccessiRepository {
   public constructor(private readonly db: DatabaseSync) {}
 
@@ -172,6 +180,34 @@ export class SqliteAccessiRepository {
     this.db
       .prepare(`UPDATE device_keys SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`)
       .run(adesso, userId);
+  }
+
+  /**
+   * Le app già dentro la Casa che aspettano ancora il sì per le chat: hanno
+   * una chiave di rete, una sessione viva e una chiave di firma mai approvata.
+   */
+  public appInAttesa(adesso: string): AppInAttesa[] {
+    return this.db
+      .prepare(
+        `SELECT k.id, k.user_id, k.session_id, k.created_at AS creato_il, s.device_label AS etichetta
+         FROM device_keys k
+         JOIN sessions s ON s.id = k.session_id
+         JOIN chiavi_di_rete r ON r.session_id = k.session_id
+         WHERE k.approvato_il IS NULL AND k.revoked_at IS NULL
+           AND s.revoked_at IS NULL AND s.expires_at > ?
+         ORDER BY k.created_at`,
+      )
+      .all(adesso) as unknown as AppInAttesa[];
+  }
+
+  /** Il sì di una riapertura a un'app già dentro, tolte tutte le altre chiavi. */
+  public approvaSolo(app: AppInAttesa, adesso: string): void {
+    this.db
+      .prepare(
+        `UPDATE device_keys SET revoked_at = ? WHERE user_id = ? AND id <> ? AND revoked_at IS NULL`,
+      )
+      .run(adesso, app.user_id, app.id);
+    this.db.prepare(`UPDATE device_keys SET approvato_il = ? WHERE id = ?`).run(adesso, app.id);
   }
 
   /** Ricorda la riapertura: è da lì che il punto di rientro si chiude. */
@@ -369,9 +405,18 @@ export class AccessiConPassword {
     this.#repo.chiudi(id, "rifiutato");
   }
 
-  /** Per chi amministra: chi sta bussando con la password, senza i numeri. */
+  /**
+   * Per chi amministra: chi sta bussando con la password, senza i numeri, e
+   * le app già dentro che aspettano un sì che forse nessuno può più dare.
+   */
   public daRiaprire(): AccessoDaRiaprireView[] {
-    return this.#repo.aperti(this.#now().toISOString()).flatMap((r) => {
+    const adesso = this.#now().toISOString();
+    const righe: (Omit<AppInAttesa, "session_id"> & { scade_il?: string })[] = [
+      ...this.#repo.aperti(adesso),
+      ...this.#repo.appInAttesa(adesso),
+    ];
+
+    return righe.flatMap((r) => {
       const utente = this.#identity.descrivi(r.user_id);
       return utente === undefined
         ? []
@@ -381,7 +426,7 @@ export class AccessiConPassword {
               displayName: utente.displayName,
               etichetta: r.etichetta,
               id: r.id,
-              scadeIl: r.scade_il,
+              ...(r.scade_il === undefined ? {} : { scadeIl: r.scade_il }),
               username: utente.username,
             },
           ];
@@ -399,7 +444,8 @@ export class AccessiConPassword {
     const adesso = this.#now().toISOString();
     const riga = this.#repo.aperto(id, adesso);
     if (riga === undefined) {
-      throw new DomainError("accesso_non_trovato", 404);
+      this.#riapriSu(id, adesso);
+      return;
     }
 
     this.#transaction(() => {
@@ -408,6 +454,28 @@ export class AccessiConPassword {
       this.#identity.revokeAllSessions(riga.user_id);
       this.#apri(riga.user_id, riga.chiave, riga.etichetta);
       this.#repo.chiudi(id, "approvato");
+    });
+  }
+
+  /**
+   * La stessa riapertura per un'app che è già dentro e aspetta il sì: esce
+   * tutto il resto, lei resta e viene approvata. Chi ha cancellato l'app di
+   * prima così non deve uscire e bussare di nuovo.
+   */
+  #riapriSu(id: string, adesso: string): void {
+    const app = this.#repo.appInAttesa(adesso).find((a) => a.id === id);
+    if (app === undefined) {
+      throw new DomainError("accesso_non_trovato", 404);
+    }
+
+    this.#transaction(() => {
+      this.#repo.approvaSolo(app, adesso);
+      this.#repo.segnaRiapertura(app.user_id, adesso);
+      for (const { id: sessione } of this.#identity.listSessions(app.user_id, app.session_id)) {
+        if (sessione !== app.session_id) {
+          this.#identity.revokeSession(app.user_id, sessione);
+        }
+      }
     });
   }
 
