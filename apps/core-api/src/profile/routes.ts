@@ -43,7 +43,7 @@ import type { FastifyInstance } from "fastify";
 import type { FeedService } from "../feed/service.js";
 import type { TimelineDiRete } from "../feed/rete.js";
 import { PROVA_PROFILO_PUBBLICO } from "../federation/protocol.js";
-import type { FederationService } from "../federation/service.js";
+import type { FederationService, RicercaInRete } from "../federation/service.js";
 import { requireAuth } from "../identity/auth.js";
 import type { IdentityService } from "../identity/service.js";
 
@@ -701,20 +701,50 @@ export function registerProfileRoutes(
       // Le due metà partono insieme: la ricerca in rete aspetta la più lenta
       // fra le istanze collegate, e non c'è ragione di farle aspettare anche
       // la query locale.
-      const [locali, hits] = await Promise.all([
+      const [locali, rete] = await Promise.all([
         Promise.resolve(services.profiles.searchLocalPublic(term)),
         services.federation.searchConnected(term),
       ]);
 
-      return {
-        locali,
-        remoti: hits.map((hit) => ({
-          displayName: hit.nome,
-          instanceKey: hit.istanza,
-          tramite: hit.tramite,
-          username: hit.utente,
-        })),
-      };
+      return { locali, ...nellaRete(rete) };
+    },
+  );
+
+  /**
+   * Chi si potrebbe cercare, prima di scrivere qualcosa: in casa i vicini, in
+   * rete le prime persone che hanno scelto di comparire in EstiaNet, qui e
+   * nelle Case collegate. La stessa forma di una ricerca, e lo stesso confine:
+   * in `istanza` non esce niente.
+   */
+  app.get<{ Querystring: { ambito?: SearchScope }; Reply: ProfileSearchResult }>(
+    "/api/v1/profiles/suggeriti",
+    {
+      preHandler: authenticated,
+      schema: {
+        querystring: {
+          type: "object",
+          properties: { ambito: { type: "string", enum: SEARCH_SCOPES } },
+        },
+        response: { 200: profileSearchResultSchema, 401: errorResponseSchema },
+        tags: ["profile"],
+      },
+    },
+    async (request) => {
+      const io = request.caller?.user.username;
+      const ambito = request.query.ambito ?? "istanza";
+      const nonIo = (profili: ProfileView[]): ProfileView[] =>
+        profili.filter((profilo) => profilo.username !== io);
+
+      if (ambito === "istanza") {
+        return { locali: nonIo(services.profiles.searchLocal("")), remoti: [] };
+      }
+
+      const [locali, rete] = await Promise.all([
+        Promise.resolve(nonIo(services.profiles.searchLocalPublic(""))),
+        services.federation.searchConnected(""),
+      ]);
+
+      return { locali, ...nellaRete(rete) };
     },
   );
 
@@ -854,4 +884,16 @@ export function registerProfileRoutes(
       return reply.status(201).send(comment);
     },
   );
+}
+
+function nellaRete(rete: RicercaInRete): Pick<ProfileSearchResult, "remoti" | "rete"> {
+  return {
+    remoti: rete.hits.map((hit) => ({
+      displayName: hit.nome,
+      instanceKey: hit.istanza,
+      tramite: hit.tramite,
+      username: hit.utente,
+    })),
+    rete: { collegate: rete.collegate, senzaRisposta: rete.senzaRisposta },
+  };
 }

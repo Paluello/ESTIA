@@ -42,7 +42,7 @@ struct FoglioNuovoAccesso: View {
                             .frame(maxWidth: .infinity, minHeight: 64)
                     }
                     .buttonStyle(.bordered)
-                    .tint(Tema.accento)
+                    .tint(Tema.testo)
                     .disabled(inCorso)
                 }
             }
@@ -236,8 +236,8 @@ struct FoglioCodiceNuovo: View {
                     .padding(.vertical, 6)
             }
             .buttonStyle(.borderedProminent)
-            .tint(Tema.accento)
-            .foregroundStyle(Tema.sopraAccento)
+            .tint(Tema.testo)
+            .foregroundStyle(Tema.sfondo)
         }
         .padding(24)
         .presentationDetents([.large])

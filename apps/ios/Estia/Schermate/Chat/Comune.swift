@@ -180,14 +180,14 @@ struct PulsanteTondo: ViewModifier {
             content
                 .buttonStyle(.glassProminent)
                 .buttonBorderShape(.circle)
-                .tint(Tema.accento)
-                .foregroundStyle(Tema.sopraAccento)
+                .tint(Tema.testo)
+                .foregroundStyle(Tema.sfondo)
         } else {
             content
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.circle)
-                .tint(Tema.accento)
-                .foregroundStyle(Tema.sopraAccento)
+                .tint(Tema.testo)
+                .foregroundStyle(Tema.sfondo)
         }
     }
 }

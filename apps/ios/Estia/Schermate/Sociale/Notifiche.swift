@@ -1,161 +1,153 @@
-// L'attività: chi ha messo un cuore, chi ha risposto, chi vuole seguirti. Segue
-// la stessa lente della bacheca ([ADR 0025] §4): in Casa ciò che riguarda le
-// cose scritte per casa, in Rete il resto. I filtri sono pillole in cima; i
-// cuori sullo stesso post arrivano già raccolti in una riga sola.
+// Le notifiche: chi ha messo un cuore, chi ha risposto, chi vuole seguirti, chi
+// ti tende la mano. Un elenco solo, dal più recente: la Casa tiene due conti,
+// uno per lente ([ADR 0025] §4), e qui si leggono insieme. I cuori sullo stesso
+// post arrivano già raccolti in una riga sola.
 
 import SwiftUI
 
 struct SchermataNotifiche: View {
     @EnvironmentObject private var casa: Casa
     @EnvironmentObject private var attivita: ContoNotifiche
-    @AppStorage(Lente.chiave) private var lente: Lente = .istanza
 
-    enum Filtro: String, CaseIterable, Identifiable {
-        case tutte, risposte, cuori, follow
-        var id: String { rawValue }
-        var nome: String {
-            switch self {
-            case .tutte: Frasi.t("notifiche.filtro.tutte")
-            case .risposte: Frasi.t("notifiche.filtro.risposte")
-            case .cuori: Frasi.t("notifiche.filtro.cuori")
-            case .follow: Frasi.t("notifiche.filtro.follow")
-            }
-        }
+    /// Una notifica, con la lente da cui viene: solo i post della Casa si
+    /// aprono sapendone l'id.
+    private struct Voce: Identifiable {
+        let lente: Lente
+        let notifica: Notifica
+        var id: String { "\(lente.rawValue)/\(notifica.id)" }
     }
 
-    @State private var filtro: Filtro = .tutte
-    @State private var voci: [Notifica] = []
-    @State private var altrove = 0
-    @State private var cursore: String?
+    @State private var voci: [Voce] = []
+    @State private var cursori: [Lente: String] = [:]
     @State private var carico = true
     @State private var errore: String?
     @State private var lavoro: String?
 
+    /// La mano appena tesa sta in cima, col pavimento della sua Casa.
+    private var mano: Voce? { voci.first { $0.notifica.tipo == "stretta_tesa" && $0.notifica.nuova } }
+
     var body: some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 12) {
-                    InterruttoreLente(lente: $lente)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(Filtro.allCases) { f in pillola(f) }
-                        }
-                    }
-                }
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                if altrove > 0 {
-                    Button {
-                        lente = lente == .istanza ? .rete : .istanza
-                    } label: {
-                        Nota(testo: Frasi.n(lente == .istanza ? "notifiche.altrove.rete" : "notifiche.altrove.istanza", altrove))
-                    }
-                    .buttonStyle(.plain)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                }
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 if let errore {
                     Nota(testo: errore, guasto: true)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 8)
                 }
-            }
-            if voci.isEmpty {
-                Section {
+                if voci.isEmpty {
                     if carico {
                         ProgressView(Frasi.t("notifiche.carico"))
                             .font(Tema.corpo())
                             .frame(maxWidth: .infinity)
-                            .padding(.top, 40)
-                    } else {
-                        VStack(spacing: 10) {
-                            Image(systemName: "bell")
-                                .font(.system(size: 32))
-                                .foregroundStyle(Tema.testoLente(lente))
+                            .padding(.top, 100)
+                    } else if errore == nil {
+                        VStack(alignment: .leading, spacing: 6) {
                             Text(Frasi.t("notifiche.vuoto.titolo"))
-                                .font(Tema.titolo(20, relativo: .title3))
+                                .font(Tema.misura(21, relativo: .title3, peso: .bold))
                                 .foregroundStyle(Tema.testo)
-                            Text(Frasi.t(lente == .istanza ? "notifiche.vuoto.istanza" : "notifiche.vuoto.rete"))
-                                .font(Tema.corpo(.subheadline))
+                            Text(Frasi.t("app_ui.notifiche.vuoto"))
+                                .font(Tema.corpo())
                                 .foregroundStyle(Tema.testoTenue)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 40)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 24)
                     }
                 }
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            } else {
-                Section {
-                    ForEach(voci) { n in
-                        riga(n)
-                            .listRowBackground(n.nuova ? Tema.tenue(lente).opacity(0.6) : Color.clear)
+                if let mano { cartolina(mano.notifica) }
+                ForEach(voci) { v in
+                    if v.id != mano?.id {
+                        riga(v)
                             .onAppear {
-                                if n.id == voci.last?.id { Task { await ancora() } }
+                                if v.id == voci.last?.id { Task { await ancora() } }
                             }
                     }
                 }
             }
+            .padding(.top, 4)
+            .padding(.bottom, 24)
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .sfondoLente(lente)
+        .background(Tema.sfondo)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Text(Frasi.t("nav.notifiche"))
+                .font(Tema.titolo(28, relativo: .title))
+                .tracking(-0.4)
+                .foregroundStyle(Tema.testo)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 4)
+                .background(Tema.sfondo)
+                .accessibilityAddTraits(.isHeader)
+        }
         .navigationTitle(Frasi.t("nav.notifiche"))
-        .navigationBarTitleDisplayMode(.large)
+        .toolbar(.hidden, for: .navigationBar)
         .refreshable { await carica() }
-        .task(id: "\(lente.rawValue)|\(filtro.rawValue)") { await carica() }
+        .task { await carica() }
     }
 
-    private func pillola(_ f: Filtro) -> some View {
-        let acceso = filtro == f
-        return Button {
-            filtro = f
-        } label: {
-            HStack(spacing: 5) {
-                if acceso {
-                    Image(systemName: "checkmark").font(.caption.weight(.bold))
+    /// Chi ti tende la mano: il pavimento della sua Casa e l'invito a vedere chi è.
+    @ViewBuilder
+    private func cartolina(_ n: Notifica) -> some View {
+        if let primo = n.attori.first {
+            VStack(spacing: 0) {
+                if let chiave = primo.istanza?.instanceKey ?? casa.istanza?.publicKey {
+                    Pavimento(chiave: chiave).frame(height: 84)
                 }
-                Text(f.nome)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(primo.istanza.map {
+                        Frasi.t("app_ui.notifiche.mano_da", ["nome": primo.displayName, "casa": $0.nome])
+                    } ?? Frasi.t("app_ui.notifiche.mano", ["nome": primo.displayName]))
+                        .font(Tema.corpo())
+                        .foregroundStyle(Tema.testo)
+                        .fixedSize(horizontal: false, vertical: true)
+                    NavigationLink(value: persona(primo)) {
+                        Text(Frasi.t("app_ui.notifiche.vedi_chi_e"))
+                    }
+                    .buttonStyle(PulsanteLargoScuro())
+                }
+                .padding(14)
             }
-            .font(Tema.corpo(.footnote, peso: .semibold))
-            .foregroundStyle(acceso ? Tema.sfondo : Tema.testoTenue)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 34)
-            .background(acceso ? Tema.testo : Tema.superficie, in: Capsule())
-            .overlay(Capsule().stroke(acceso ? Color.clear : Tema.bordo, lineWidth: 1))
+            .background(Tema.superficie2)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .padding(.horizontal, 16)
+            .padding(.bottom, 14)
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(acceso ? .isSelected : [])
+    }
+
+    private func persona(_ attore: Notifica.Attore) -> RiferimentoPersona {
+        RiferimentoPersona(username: attore.username, instanceKey: attore.istanza?.instanceKey)
     }
 
     @ViewBuilder
-    private func riga(_ n: Notifica) -> some View {
-        let contenuto = HStack(alignment: .top, spacing: 12) {
-            ZStack(alignment: .bottomTrailing) {
-                if let primo = n.attori.first {
-                    Avatar(nome: primo.displayName, chiave: primo.username, lato: 42)
-                }
-                segno(n.tipo)
-                    .offset(x: 4, y: 4)
+    private func riga(_ v: Voce) -> some View {
+        let n = v.notifica
+        if let postId = n.oggetto?.postId, v.lente == .istanza {
+            NavigationLink(value: PaginaEstia.post(postId)) { contenuto(n) }
+                .buttonStyle(.plain)
+        } else if let primo = n.attori.first, n.tipo != "follow_richiesta" {
+            NavigationLink(value: persona(primo)) { contenuto(n) }
+                .buttonStyle(.plain)
+        } else {
+            contenuto(n)
+        }
+    }
+
+    private func contenuto(_ n: Notifica) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            if let primo = n.attori.first {
+                AvatarConCasa(nome: primo.displayName, chiave: primo.username, lato: 44,
+                              casa: primo.istanza?.instanceKey)
             }
             VStack(alignment: .leading, spacing: 4) {
-                (Text(chi(n)).fontWeight(.semibold) + Text(" " + cosa(n)))
-                    .font(Tema.corpo(.subheadline, peso: n.nuova ? .semibold : .regular))
+                (Text(chi(n)).fontWeight(.bold) + Text(" " + cosa(n)))
+                    .font(Tema.corpo())
                     .foregroundStyle(Tema.testo)
                     .fixedSize(horizontal: false, vertical: true)
-                if let risposta = n.oggetto?.risposta, !risposta.isEmpty {
-                    Text("«\(risposta)»")
+                if let detto = n.oggetto?.risposta ?? n.oggetto?.anteprima, !detto.isEmpty {
+                    Text(detto)
                         .font(Tema.corpo(.subheadline))
-                        .foregroundStyle(Tema.testo)
-                        .lineLimit(3)
-                }
-                if let anteprima = n.oggetto?.anteprima, !anteprima.isEmpty {
-                    Text(anteprima)
-                        .font(Tema.corpo(.footnote))
                         .foregroundStyle(Tema.testoTenue)
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
                 if n.tipo == "follow_richiesta", let id = n.followerId {
                     HStack(spacing: 8) {
@@ -168,45 +160,29 @@ struct SchermataNotifiche: View {
                         }
                         .modifier(PulsanteChiaro())
                     }
-                    .font(Tema.corpo(.footnote, peso: .semibold))
-                    .controlSize(.small)
+                    .font(Tema.corpo(.subheadline, peso: .bold))
                     .disabled(lavoro != nil)
-                    .padding(.top, 2)
+                    .padding(.top, 4)
                 }
             }
             Spacer(minLength: 4)
-            Text(QuandoPost.breve(n.quando))
-                .font(Tema.corpo(.caption))
-                .foregroundStyle(Tema.testoTenue)
-        }
-        .padding(.vertical, 4)
-
-        if let postId = n.oggetto?.postId, lente == .istanza {
-            NavigationLink(value: PaginaEstia.post(postId)) { contenuto }
-        } else if let primo = n.attori.first, n.oggetto == nil, n.tipo != "follow_richiesta" {
-            NavigationLink(value: RiferimentoPersona(username: primo.username, instanceKey: primo.istanza?.instanceKey)) {
-                contenuto
+            HStack(spacing: 6) {
+                Text(QuandoPost.breve(n.quando))
+                    .font(Tema.misura(14, relativo: .subheadline))
+                    .monospacedDigit()
+                    .foregroundStyle(Tema.testoTenue)
+                if n.nuova {
+                    Circle().fill(Tema.rosso).frame(width: 8, height: 8)
+                        .accessibilityLabel(Frasi.t("app_ui.notifiche.nuova"))
+                }
             }
-        } else {
-            contenuto
+            .padding(.top, 2)
         }
-    }
-
-    /// Il tipo come segno sulla foto: cuore, fumetto, persona.
-    private func segno(_ tipo: String) -> some View {
-        let (simbolo, colore): (String, Color) = switch tipo {
-        case "cuore_post", "cuore_commento": ("heart.fill", Tema.cuore)
-        case "risposta_post", "risposta_commento": ("bubble.right.fill", Tema.accentoForte)
-        case "stretta_tesa", "stretta_fatta": ("hand.raised.fill", Tema.rete)
-        default: ("person.fill", Tema.rete)
-        }
-        return Image(systemName: simbolo)
-            .font(.system(size: 9, weight: .bold))
-            .foregroundStyle(.white)
-            .frame(width: 20, height: 20)
-            .background(colore, in: Circle())
-            .overlay(Circle().stroke(Tema.sfondo, lineWidth: 2))
-            .accessibilityHidden(true)
+        .multilineTextAlignment(.leading)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 
     private func chi(_ n: Notifica) -> String {
@@ -229,36 +205,49 @@ struct SchermataNotifiche: View {
         }
     }
 
-    private func percorso(_ cursore: String?) -> String {
-        Percorso.con("/api/v1/notifiche", [
-            ("lente", lente.ambito), ("filtro", filtro.rawValue), ("cursor", cursore),
-        ])
+    private func leggi(_ lente: Lente, dopo cursore: String? = nil) async throws -> PaginaNotifiche {
+        try await casa.chiedi(PaginaNotifiche.self, "GET", Percorso.con("/api/v1/notifiche", [
+            ("lente", lente.ambito), ("filtro", "tutte"), ("cursor", cursore),
+        ]))
+    }
+
+    private static func ordina(_ voci: [Voce]) -> [Voce] {
+        voci.sorted { $0.notifica.quando > $1.notifica.quando }
     }
 
     private func carica() async {
         carico = true
         defer { carico = false }
         do {
-            let pagina = try await casa.chiedi(PaginaNotifiche.self, "GET", percorso(nil))
-            voci = pagina.notifiche
-            altrove = pagina.altrove
-            cursore = pagina.nextCursor
+            async let inCasa = leggi(.istanza)
+            async let inRete = leggi(.rete)
+            let pagine: [(Lente, PaginaNotifiche)] = [(.istanza, try await inCasa), (.rete, try await inRete)]
+            voci = Self.ordina(pagine.flatMap { lente, pagina in
+                pagina.notifiche.map { Voce(lente: lente, notifica: $0) }
+            })
+            cursori = [:]
             errore = nil
-            if pagina.nuove > 0 {
-                try? await casa.esegui("POST", "/api/v1/notifiche/viste", corpo: NotificheViste(lente: lente.ambito))
+            for (lente, pagina) in pagine {
+                cursori[lente] = pagina.nextCursor
+                if pagina.nuove > 0 {
+                    try? await casa.esegui("POST", "/api/v1/notifiche/viste", corpo: NotificheViste(lente: lente.ambito))
+                }
             }
             await attivita.aggiorna(casa)
         } catch {
+            guard !Task.isCancelled else { return }
             errore = Frasi.errore(error, ripiego: Frasi.t("notifiche.errore"))
         }
     }
 
     private func ancora() async {
-        guard let cursore else { return }
-        guard let pagina = try? await casa.chiedi(PaginaNotifiche.self, "GET", percorso(cursore)) else { return }
-        let visti = Set(voci.map(\.id))
-        voci += pagina.notifiche.filter { !visti.contains($0.id) }
-        self.cursore = pagina.nextCursor
+        for (lente, cursore) in cursori {
+            guard let pagina = try? await leggi(lente, dopo: cursore) else { continue }
+            let visti = Set(voci.map(\.id))
+            let nuove = pagina.notifiche.map { Voce(lente: lente, notifica: $0) }.filter { !visti.contains($0.id) }
+            voci = Self.ordina(voci + nuove)
+            cursori[lente] = pagina.nextCursor
+        }
     }
 
     private func decidi(_ id: String, accetta: Bool) async {

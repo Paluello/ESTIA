@@ -72,8 +72,8 @@ struct SchermataIngresso: View {
                     .padding(.vertical, 6)
             }
             .buttonStyle(.borderedProminent)
-            .tint(Tema.accento)
-            .foregroundStyle(Tema.sopraAccento)
+            .tint(Tema.testo)
+            .foregroundStyle(Tema.sfondo)
             Button { modo = .primaVolta } label: {
                 Text(Frasi.t("ingresso_app.benvenuto.prima_volta"))
                     .font(Tema.corpo(.headline, peso: .semibold))
@@ -81,7 +81,7 @@ struct SchermataIngresso: View {
                     .padding(.vertical, 6)
             }
             .buttonStyle(.bordered)
-            .tint(Tema.accento)
+            .tint(Tema.testo)
             Text(Frasi.t("ingresso_app.benvenuto.prima_volta_nota"))
                 .font(Tema.corpo(.footnote))
                 .foregroundStyle(Tema.testoTenue)
@@ -114,7 +114,7 @@ struct SchermataIngresso: View {
                         .autocorrectionDisabled()
                         .lineLimit(1...4)
                         .padding(12)
-                        .background(Tema.superficie, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Tema.bordo))
                 }
                 campo("ingresso_app.invito.username", testo: $username)
@@ -125,7 +125,7 @@ struct SchermataIngresso: View {
                     SecureField("", text: $password)
                         .textContentType(.password)
                         .padding(12)
-                        .background(Tema.superficie, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Tema.bordo))
                 }
                 if let errore { riquadroErrore(errore) }
@@ -136,8 +136,8 @@ struct SchermataIngresso: View {
                         .padding(.vertical, 6)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(Tema.accento)
-                .foregroundStyle(Tema.sopraAccento)
+                .tint(Tema.testo)
+                .foregroundStyle(Tema.sfondo)
                 .disabled(inCorso || vuoto || username.isEmpty || password.isEmpty)
             }
             .padding(24)
@@ -217,7 +217,7 @@ struct SchermataIngresso: View {
                         .autocorrectionDisabled()
                         .lineLimit(1...4)
                         .padding(12)
-                        .background(Tema.superficie, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Tema.bordo))
                 }
 
@@ -230,7 +230,7 @@ struct SchermataIngresso: View {
                         SecureField("", text: $password)
                             .textContentType(.newPassword)
                             .padding(12)
-                            .background(Tema.superficie, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Tema.bordo))
                     }
                     campo("ingresso_app.invito.nome", testo: $nome)
@@ -286,13 +286,13 @@ struct SchermataIngresso: View {
         if vuoto {
             Button { scanner = true } label: { etichetta }
                 .buttonStyle(.borderedProminent)
-                .tint(Tema.accento)
-                .foregroundStyle(Tema.sopraAccento)
+                .tint(Tema.testo)
+                .foregroundStyle(Tema.sfondo)
                 .disabled(inCorso)
         } else {
             Button { scanner = true } label: { etichetta }
                 .buttonStyle(.bordered)
-                .tint(Tema.accento)
+                .tint(Tema.testo)
                 .disabled(inCorso)
         }
     }
@@ -306,7 +306,7 @@ struct SchermataIngresso: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .padding(12)
-                .background(Tema.superficie, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Tema.bordo))
         }
     }
@@ -326,14 +326,14 @@ struct SchermataIngresso: View {
         if #available(iOS 26, *) {
             Button(action: { _ = azione() }) { etichetta }
                 .buttonStyle(.glassProminent)
-                .tint(Tema.accento)
-                .foregroundStyle(Tema.sopraAccento)
+                .tint(Tema.testo)
+                .foregroundStyle(Tema.sfondo)
                 .disabled(spento)
         } else {
             Button(action: { _ = azione() }) { etichetta }
                 .buttonStyle(.borderedProminent)
-                .tint(Tema.accento)
-                .foregroundStyle(Tema.sopraAccento)
+                .tint(Tema.testo)
+                .foregroundStyle(Tema.sfondo)
                 .disabled(spento)
         }
     }
@@ -405,7 +405,7 @@ struct SchermataInAttesa: View {
                     Text("\(numero)")
                         .font(Tema.titolo(64, relativo: .largeTitle))
                         .monospacedDigit()
-                        .foregroundStyle(Tema.testoAccento)
+                        .foregroundStyle(Tema.testo)
                         .accessibilityLabel(Frasi.t("ingresso_app.conferma.numero", ["numero": "\(numero)"]))
                     ProgressView()
                 } else {
@@ -422,7 +422,7 @@ struct SchermataInAttesa: View {
                             .padding(.vertical, 6)
                     }
                     .buttonStyle(.bordered)
-                    .tint(Tema.accento)
+                    .tint(Tema.testo)
                 }
                 Text(Frasi.t("ingresso_app.conferma.amministratore"))
                     .font(Tema.corpo(.footnote))
@@ -470,8 +470,8 @@ struct SchermataInAttesa: View {
                     .padding(.vertical, 6)
             }
             .buttonStyle(.borderedProminent)
-            .tint(Tema.accento)
-            .foregroundStyle(Tema.sopraAccento)
+            .tint(Tema.testo)
+            .foregroundStyle(Tema.sfondo)
             .disabled(controllo)
             Button(Frasi.t("ingresso_app.attesa.annulla")) { casa.smettiDiAspettare() }
                 .font(Tema.corpo(.callout))

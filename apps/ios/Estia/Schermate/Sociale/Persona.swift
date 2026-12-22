@@ -1,8 +1,8 @@
-// Il profilo di una persona, come lo vede chi lo apre (`Profilo.tsx`), nella
-// forma dello studio del 28/11/2026: il nome grande a sinistra e la foto a
-// destra, come Threads; sotto il nome la Casa con la sua piastrella; i numeri
-// piccoli; le schede Post e Foto, con le foto a griglia come Instagram. Il
-// proprio ha in più «Modifica profilo» e le richieste di chi vuole seguirti.
+// Il profilo di una persona, come lo vede chi lo apre, nella forma del design
+// del 22/12/2026: il nome grande e la foto, la sua Casa che si apre, e sotto
+// due mucchi separati: ciò che sta in Casa e ciò che va in Rete, ognuno col suo
+// bollino e con una riga che dice chi lo legge. Le foto si guardano anche a
+// griglia. Di chi abita un'altra Casa si vede solo la Rete.
 //
 // Non c'è un conteggio dei post, ed è voluto: i post si dividono fra Casa e
 // Rete, e un numero solo mentirebbe su tutte e due (`PersonView`).
@@ -18,10 +18,7 @@ struct SchermataPersona: View {
     /// È la radice della scheda Profilo: lì sta l'ingranaggio.
     var radice = false
 
-    enum Vista: String, CaseIterable, Identifiable {
-        case post, foto
-        var id: String { rawValue }
-    }
+    enum Vista { case post, foto }
 
     @State private var persona: PersonaVista?
     @State private var post: [Post] = []
@@ -39,6 +36,8 @@ struct SchermataPersona: View {
     @State private var apertiAiFollow: Bool?
 
     private var remoto: Bool { chi.instanceKey != nil }
+    /// Il mucchio che si guarda: di chi abita altrove c'è solo la Rete.
+    private var scheda: Lente { remoto ? .rete : lente }
     private var mio: Bool { persona?.relazione == .seiTu }
 
     var body: some View {
@@ -79,10 +78,30 @@ struct SchermataPersona: View {
             }
         }
         .background(Tema.sfondo)
+        // Il nome sta già grande nella pagina: in alto resta per il pulsante
+        // che torna, e per VoiceOver.
         .navigationTitle(persona?.displayName ?? chi.username)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }
+            if radice {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink(value: PaginaEstia.impostazioni) {
+                        Image(systemName: "gearshape")
+                    }
+                    .accessibilityLabel(Frasi.t("nav.impostazioni"))
+                }
+            }
+        }
         .refreshable { await carica() }
         .task(id: "\(chi.username)|\(chi.instanceKey ?? "")|\(lente.rawValue)") { await carica() }
+        // I post dell'altro mucchio non restano sotto il titolo sbagliato.
+        .onChange(of: lente) { _, _ in
+            guard !remoto else { return }
+            post = []
+            cursore = nil
+            carico = true
+        }
         .sheet(isPresented: $modifica) {
             SchermataModificaProfilo(salvato: { Task { await carica() } })
         }
@@ -92,6 +111,7 @@ struct SchermataPersona: View {
         .fullScreenCover(isPresented: Binding(get: { visore != nil }, set: { if !$0 { visore = nil } })) {
             if let visore {
                 VisoreImmagini(post: visore.post, iniziale: visore.indice)
+                    .environmentObject(casa)
             }
         }
     }
@@ -99,174 +119,133 @@ struct SchermataPersona: View {
     // MARK: La testa
 
     private func testa(_ p: PersonaVista) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 14) {
-                VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(p.displayName)
-                        .font(Tema.titolo(28, relativo: .title))
+                        .font(Tema.titolo(31, relativo: .largeTitle))
+                        .tracking(-0.5)
                         .foregroundStyle(Tema.testo)
                         .fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 8) {
+                        .accessibilityAddTraits(.isHeader)
+                    HStack(spacing: 6) {
                         Text("@\(p.username)")
-                            .font(Tema.corpo(.subheadline))
-                            .foregroundStyle(Tema.testoTenue)
                             .lineLimit(1)
-                        pillolaCasa(p)
-                        if mio, let aperti = apertiAiFollow, !aperti {
+                        if mio, apertiAiFollow == false {
                             Image(systemName: "lock.fill")
                                 .font(.caption)
-                                .foregroundStyle(Tema.testoTenue)
                                 .accessibilityLabel(Frasi.t("app_ui.profilo.chiuso"))
                         }
                     }
+                    .font(Tema.corpo(.callout))
+                    .foregroundStyle(Tema.testoTenue)
                 }
                 Spacer(minLength: 0)
-                Avatar(nome: p.displayName, chiave: p.username, lato: 76, foto: p.avatarId)
+                Avatar(nome: p.displayName, chiave: p.username, lato: 84, foto: p.avatarId)
             }
-            if !mio, let stretta = p.stretta {
-                BloccoStretta(chi: chi, nome: p.displayName, iniziale: stretta)
-                    .id("\(chi.chiaveFollow)|\(chi.username)")
-            }
+            rigaCasa(p)
             if !p.bio.isEmpty {
                 Text(p.bio)
-                    .font(Tema.corpo())
+                    .font(Tema.misura(18))
+                    .lineSpacing(3)
                     .foregroundStyle(Tema.testo)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if !remoto {
-                HStack(spacing: 4) {
-                    conto(p.followerCount, Frasi.t("app_ios.profilo.follower")) {
-                        if mio { elenco = .follower }
-                    }
-                    Text("·").foregroundStyle(Tema.testoTenue).accessibilityHidden(true)
-                    conto(p.followingCount, Frasi.t("app_ios.profilo.seguiti")) {
-                        if mio { elenco = .seguiti }
-                    }
-                    if let quando = Quando.data(p.createdAt) {
-                        Text("· " + Frasi.t("profilo.da_quando", [
-                            "quando": quando.formatted(.dateTime.month(.wide).year().locale(Quando.luogo)),
-                        ]))
-                        .lineLimit(1)
-                    }
-                }
-                .font(Tema.corpo(.footnote))
-                .foregroundStyle(Tema.testoTenue)
+            if !remoto { conti(p) }
+            if !mio, let stretta = p.stretta {
+                BloccoStretta(chi: chi, persona: p, iniziale: stretta)
+                    .id("\(chi.chiaveFollow)|\(chi.username)")
             }
             azione(p)
         }
     }
 
-    /// La Casa da cui viene la persona: piastrella e nome. La propria si apre.
-    @ViewBuilder
-    private func pillolaCasa(_ p: PersonaVista) -> some View {
-        if let r = p.remoto {
-            HStack(spacing: 5) {
-                Piastrella(chiave: r.instanceKey, lato: 18)
-                Text(r.istanza.isEmpty ? "\(r.instanceKey.prefix(10))…" : r.istanza)
-                    .lineLimit(1)
-            }
-            .font(Tema.corpo(.caption, peso: .semibold))
-            .foregroundStyle(Tema.testo)
-            .padding(.leading, 3)
-            .padding(.trailing, 9)
-            .frame(height: 26)
-            .background(Tema.superficie2, in: Capsule())
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(Frasi.t("profilo.da_casa", ["casa": r.istanza]))
-        } else {
-            NavigationLink(value: PaginaEstia.casa) {
-                HStack(spacing: 5) {
-                    if let chiave = casa.istanza?.publicKey {
-                        Piastrella(chiave: chiave, lato: 18)
-                    }
-                    Text(casa.nomeIstanza).lineLimit(1)
+    /// La Casa da cui viene la persona: si apre, la propria come le altre.
+    private func rigaCasa(_ p: PersonaVista) -> some View {
+        let vicina = p.remoto.map { CasaVicina(chiave: $0.instanceKey, nome: $0.istanza) }
+        let chiave = vicina?.chiave ?? casa.istanza?.publicKey
+        return NavigationLink(value: vicina.map(PaginaEstia.vicina) ?? .casa) {
+            HStack(spacing: 9) {
+                if let chiave {
+                    Piastrella(chiave: chiave, lato: 26)
                 }
-                .font(Tema.corpo(.caption, peso: .semibold))
-                .foregroundStyle(Tema.testo)
-                .padding(.leading, 3)
-                .padding(.trailing, 9)
-                .frame(height: 26)
-                .background(Tema.superficie2, in: Capsule())
+                Text(vicina?.nome ?? casa.nomeIstanza)
+                    .font(Tema.corpo(.callout))
+                    .foregroundStyle(Tema.testo)
+                    .lineLimit(1)
+                Freccetta()
             }
-            .buttonStyle(.plain)
-        }
-    }
-
-    private func conto(_ n: Int, _ etichetta: String, tocca: @escaping () -> Void) -> some View {
-        Button(action: tocca) {
-            (Text("\(n) ").fontWeight(.semibold).foregroundColor(Tema.testo) + Text(etichetta))
-                .lineLimit(1)
-                .frame(minHeight: 32)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
+    }
+
+    /// Quanti ti seguono e quanti ne segui: gli elenchi si aprono solo sul
+    /// proprio profilo, e solo lì sembrano pulsanti.
+    private func conti(_ p: PersonaVista) -> some View {
+        HStack(spacing: 20) {
+            if mio {
+                Button { elenco = .follower } label: {
+                    conto(p.followerCount, Frasi.n("app_ui.ti_seguono", p.followerCount))
+                }
+                Button { elenco = .seguiti } label: {
+                    conto(p.followingCount, Frasi.t("app_ui.ne_segui"))
+                }
+            } else {
+                conto(p.followerCount, Frasi.n("app_ui.la_seguono", p.followerCount))
+                conto(p.followingCount, Frasi.t("app_ui.ne_segue"))
+            }
+        }
+        .buttonStyle(.plain)
+        .font(Tema.corpo(.callout))
+        .foregroundStyle(Tema.testo)
+    }
+
+    private func conto(_ n: Int, _ etichetta: String) -> some View {
+        (Text("\(n) ").fontWeight(.bold) + Text(etichetta))
+            .lineLimit(1)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
     }
 
     @ViewBuilder
     private func azione(_ p: PersonaVista) -> some View {
-        let occupato = lavoro != nil
-        switch p.relazione {
-        case .seiTu:
-            Button {
-                modifica = true
-            } label: {
-                Text(Frasi.t("profilo.modifica"))
-                    .font(Tema.corpo(.subheadline, peso: .semibold))
-                    .frame(maxWidth: .infinity)
-            }
-            .modifier(PulsanteChiaro())
-            .controlSize(.large)
-        case .seguito:
-            HStack(spacing: 10) {
+        Group {
+            switch p.relazione {
+            case .seiTu:
+                Button(Frasi.t("profilo.modifica")) { modifica = true }
+                    .buttonStyle(PulsanteLargoTenue())
+            case .seguito:
                 if remoto && p.leggibile == false {
-                    Button {
+                    Button(lavoro == "lettura" ? Frasi.t("profilo.attivo_lettura") : Frasi.t("profilo.attiva_lettura")) {
                         Task { await agisci("lettura", detto: Frasi.t("profilo.lettura_attivata")) {
                             _ = try await sociale.segui(chi, casa: casa)
                         } }
-                    } label: {
-                        Text(lavoro == "lettura" ? Frasi.t("profilo.attivo_lettura") : Frasi.t("profilo.attiva_lettura"))
-                            .font(Tema.corpo(.subheadline, peso: .semibold))
-                            .frame(maxWidth: .infinity)
                     }
-                    .modifier(PulsantePieno())
+                    .buttonStyle(PulsanteLargoScuro())
                 }
-                Button {
+                Button(lavoro == "smetti" ? Frasi.t("profilo.smetto_breve") : Frasi.t("profilo.smetti")) {
                     Task { await agisci("smetti", detto: Frasi.t("profilo.non_la_segui")) {
                         if sociale.relazioni == nil { await sociale.caricaRelazioni(casa) }
                         try await sociale.smetti(chi, casa: casa)
                     } }
-                } label: {
-                    Text(lavoro == "smetti" ? Frasi.t("profilo.smetto_breve") : Frasi.t("profilo.smetti"))
-                        .font(Tema.corpo(.subheadline, peso: .semibold))
-                        .frame(maxWidth: .infinity)
                 }
-                .modifier(PulsanteChiaro())
+                .buttonStyle(PulsanteLargoTenue())
+            case .inAttesa:
+                Button(Frasi.t("profilo.richiesta_in_attesa")) {}
+                    .buttonStyle(PulsanteLargoTenue())
+                    .disabled(true)
+            case .nessuna:
+                Button(lavoro == "segui" ? Frasi.t("profilo.mando_richiesta") : Frasi.t("profilo.segui")) {
+                    Task { await agisci("segui", detto: Frasi.t("profilo.richiesta_mandata")) {
+                        _ = try await sociale.segui(chi, casa: casa)
+                    } }
+                }
+                .buttonStyle(PulsanteLargoScuro())
             }
-            .controlSize(.large)
-            .disabled(occupato)
-        case .inAttesa:
-            Button {} label: {
-                Text(Frasi.t("profilo.richiesta_in_attesa"))
-                    .font(Tema.corpo(.subheadline, peso: .semibold))
-                    .frame(maxWidth: .infinity)
-            }
-            .modifier(PulsanteChiaro())
-            .controlSize(.large)
-            .disabled(true)
-        case .nessuna:
-            Button {
-                Task { await agisci("segui", detto: Frasi.t("profilo.richiesta_mandata")) {
-                    _ = try await sociale.segui(chi, casa: casa)
-                } }
-            } label: {
-                Text(lavoro == "segui" ? Frasi.t("profilo.mando_richiesta") : Frasi.t("profilo.segui"))
-                    .font(Tema.corpo(.subheadline, peso: .semibold))
-                    .frame(maxWidth: .infinity)
-            }
-            .modifier(PulsantePieno())
-            .controlSize(.large)
-            .disabled(occupato)
         }
+        .disabled(lavoro != nil)
     }
 
     /// Chi vuole seguirti, sul tuo profilo: si accetta o si rifiuta da qui.
@@ -276,7 +255,7 @@ struct SchermataPersona: View {
         if !inAttesa.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Text(Frasi.t("profilo.vogliono_seguirti"))
-                    .font(Tema.titolo(17, relativo: .headline))
+                    .font(Tema.corpo(.headline, peso: .bold))
                     .foregroundStyle(Tema.testo)
                 ForEach(inAttesa) { f in
                     HStack(spacing: 10) {
@@ -312,7 +291,7 @@ struct SchermataPersona: View {
                 }
             }
             .padding(14)
-            .background(Tema.superficie, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .padding(.horizontal, 16)
             .padding(.top, 14)
         }
@@ -320,37 +299,66 @@ struct SchermataPersona: View {
 
     // MARK: I post
 
-    /// Post o Foto con la riga sotto la scheda accesa; per chi abita qui,
-    /// sopra, in quale lente.
+    /// I due mucchi col loro bollino, la riga spessa nel colore di quello
+    /// acceso, e sotto chi lo legge. L'icona a destra passa alle sole foto.
     private var schede: some View {
-        VStack(spacing: 12) {
-            if !remoto {
-                InterruttoreLente(lente: $lente)
-                    .frame(maxWidth: .infinity)
-            }
-            HStack(spacing: 0) {
-                ForEach(Vista.allCases) { v in
-                    Button {
-                        withAnimation(.snappy(duration: 0.2)) { vista = v }
-                    } label: {
-                        Text(v == .post ? Frasi.t("app_ios.profilo.post") : Frasi.t("app_ios.profilo.foto"))
-                            .font(Tema.corpo(.subheadline, peso: .semibold))
-                            .foregroundStyle(vista == v ? Tema.testo : Tema.testoTenue)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .overlay(alignment: .bottom) {
-                                if vista == v {
-                                    Capsule().fill(Tema.testo).frame(width: 56, height: 2.5)
-                                }
-                            }
-                            .contentShape(Rectangle())
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                if remoto {
+                    HStack(spacing: 8) {
+                        Bollino(lente: .rete, lato: 24)
+                        Text(Frasi.t("app_ui.rete"))
+                            .font(Tema.titolo(24, relativo: .title2))
+                            .foregroundStyle(Tema.testo)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(vista == v ? .isSelected : [])
+                    .frame(minHeight: 44)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                } else {
+                    TitoliLente(lente: $lente, dimensione: 24, bollini: true)
                 }
+                Spacer(minLength: 0)
+                Button {
+                    vista = vista == .post ? .foto : .post
+                } label: {
+                    Image(systemName: vista == .post ? "square.grid.2x2" : "list.bullet")
+                        .font(.system(size: 20, weight: .medium))
+                        .foregroundStyle(Tema.testo)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(vista == .post ? Frasi.t("app_ios.profilo.foto") : Frasi.t("app_ios.profilo.post"))
             }
-            .overlay(alignment: .bottom) { Divider().overlay(Tema.bordo) }
+            .padding(.leading, 16)
+            .padding(.trailing, 8)
+            .padding(.bottom, 6)
+            Rectangle()
+                .fill(Tema.pieno(scheda))
+                .frame(height: 3)
+            Text(chiLegge)
+                .font(Tema.corpo(.subheadline))
+                .foregroundStyle(Tema.testoTenue)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
+                .padding(.bottom, 12)
+            Divider().overlay(Tema.bordo)
         }
-        .padding(.top, 18)
+        .padding(.top, 20)
+    }
+
+    /// Chi può leggere il mucchio che si sta guardando.
+    private var chiLegge: String {
+        let nome = persona?.displayName ?? chi.username
+        if remoto { return Frasi.t("app_ui.legge.fuori", ["nome": nome]) }
+        if scheda == .istanza {
+            return mio
+                ? Frasi.n("app_ui.legge.casa_mia", casa.istanza?.memberCount ?? 0, ["casa": casa.nomeIstanza])
+                : Frasi.t("app_ui.legge.casa", ["casa": casa.nomeIstanza])
+        }
+        return mio ? Frasi.t("app_ui.legge.rete_mia") : Frasi.t("app_ui.legge.rete", ["nome": nome])
     }
 
     @ViewBuilder
@@ -368,7 +376,8 @@ struct SchermataPersona: View {
                     cambiato: { nuovo in
                         if let i = post.firstIndex(where: { $0.id == nuovo.id }) { post[i] = nuovo }
                     },
-                    eliminato: { id in post.removeAll { $0.id == id } }
+                    eliminato: { id in post.removeAll { $0.id == id } },
+                    senzaAutore: true
                 )
                 Divider().overlay(Tema.bordo)
                     .onAppear {
@@ -384,13 +393,14 @@ struct SchermataPersona: View {
         let conFoto = post.filter { !$0.images.isEmpty }
         return Group {
             if conFoto.isEmpty {
-                Text(Frasi.t("profilo.vuoto.niente"))
-                    .font(Tema.corpo(.subheadline))
+                Text(Frasi.t("app_ui.nessuna_foto"))
+                    .font(Tema.corpo())
                     .foregroundStyle(Tema.testoTenue)
-                    .frame(maxWidth: .infinity)
-                    .padding(40)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 24)
             } else {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 2), spacing: 3) {
                     ForEach(conFoto) { item in
                         Button {
                             visore = (item, 0)
@@ -444,31 +454,25 @@ struct SchermataPersona: View {
         if remoto && chiuso { testo = Frasi.t("profilo.vuoto.privato_remoto") }
         if remoto && p.leggibile == false { testo = Frasi.t("profilo.vuoto.prova_mancante") }
         if !remoto && chiuso { testo = Frasi.t("profilo.vuoto.privato_locale") }
-        return VStack(spacing: 12) {
-            Image(systemName: chiuso ? "lock" : "text.bubble")
-                .font(.system(size: 32))
-                .foregroundStyle(Tema.testoAccento)
+        return VStack(alignment: .leading, spacing: 8) {
             Text(titolo)
-                .font(Tema.titolo(20, relativo: .title3))
+                .font(Tema.misura(21, relativo: .title3, peso: .bold))
                 .foregroundStyle(Tema.testo)
             if !testo.isEmpty {
                 Text(testo)
-                    .font(Tema.corpo(.subheadline))
+                    .font(Tema.corpo())
                     .foregroundStyle(Tema.testoTenue)
             }
             if p.relazione == .seiTu {
-                Button {
-                    sociale.scrivi()
-                } label: {
-                    Label(Frasi.t("nav.crea"), systemImage: "square.and.pencil")
-                        .font(Tema.corpo(.body, peso: .semibold))
-                }
-                .modifier(PulsantePieno())
+                Button(Frasi.t("nav.crea")) { sociale.scrivi() }
+                    .buttonStyle(PulsanteLargoScuro())
+                    .padding(.top, 8)
             }
         }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .padding(32)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 24)
     }
 
     // MARK: Le richieste
@@ -595,11 +599,10 @@ struct ElencoRelazioni: View {
                         .listRowBackground(Tema.superficie)
                 }
                 ForEach(righe) { r in
-                    NavigationLink(value: RiferimentoPersona(
-                        username: r.username, instanceKey: r.instanceKey == "locale" ? nil : r.instanceKey
-                    )) {
+                    let suo = r.instanceKey == "locale" ? nil : r.instanceKey
+                    NavigationLink(value: RiferimentoPersona(username: r.username, instanceKey: suo)) {
                         HStack(spacing: 12) {
-                            Avatar(nome: r.username, chiave: r.username, lato: 40)
+                            AvatarConCasa(nome: r.username, chiave: r.username, lato: 44, casa: suo)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("@\(r.username)")
                                     .font(Tema.corpo(.body, peso: .semibold))
@@ -613,15 +616,14 @@ struct ElencoRelazioni: View {
                     .listRowBackground(Tema.superficie)
                 }
             }
+            .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background(Tema.sfondo)
             .navigationTitle(quale == .seguiti
                 ? Frasi.n("profilo.seguiti", sociale.relazioni?.following.count ?? 0)
                 : Frasi.n("profilo.follower", righe.count))
             .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(for: RiferimentoPersona.self) { chi in
-                SchermataPersona(chi: chi)
-            }
+            .destinazioniEstia()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { chiudi() } label: { Image(systemName: "xmark") }
@@ -630,31 +632,33 @@ struct ElencoRelazioni: View {
             }
             .task { await sociale.caricaRelazioni(casa) }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
     }
 }
 
 /// La stretta di mano con questa persona (ADR 0053). Tre gradini: si segue,
 /// ci si segue a vicenda, ci si stringe la mano. Solo l'ultimo apre la chat
-/// fra Case diverse e i gruppi. Chi abita la stessa Casa ha la stretta di base.
+/// fra Case diverse e i gruppi. Chi abita la stessa Casa ha la stretta di
+/// base, e qui non c'è niente da dire. Il sì si dà in una pagina sua, dove i
+/// due pavimenti si toccano.
 struct BloccoStretta: View {
     @EnvironmentObject private var casa: Casa
     let chi: RiferimentoPersona
-    let nome: String
+    let persona: PersonaVista
     @State private var stretta: Stretta
     @State private var lavoro = false
     @State private var errore: String?
+    @State private var chiediSciogli = false
+    @State private var pagina = false
 
-    init(chi: RiferimentoPersona, nome: String, iniziale: Stretta) {
+    init(chi: RiferimentoPersona, persona: PersonaVista, iniziale: Stretta) {
         self.chi = chi
-        self.nome = nome
+        self.persona = persona
         _stretta = State(initialValue: iniziale)
     }
 
-    private var fatta: Bool { stretta.stato == "stretta" || stretta.base }
-
-    private var testo: String? {
-        let n = ["nome": nome]
+    private var testo: String {
+        let n = ["nome": persona.displayName]
         switch stretta.stato {
         case "stretta":
             if let il = stretta.il, let quando = Quando.data(il) {
@@ -665,61 +669,57 @@ struct BloccoStretta: View {
             return Frasi.t("stretta.stretta")
         case "tesa": return Frasi.t("stretta.tesa", n)
         case "ricevuta": return Frasi.t("stretta.ricevuta", n)
-        case "possibile": return stretta.base ? nil : Frasi.t("stretta.possibile")
+        case "possibile": return Frasi.t("stretta.possibile")
         default: return Frasi.t("stretta.nessuna")
         }
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Image(systemName: fatta ? "hand.raised.fill" : "hand.raised")
-                .font(.title3)
-                .foregroundStyle(fatta ? Tema.accentoForte : Tema.testoTenue)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                if stretta.base && stretta.stato != "stretta" {
-                    Text(Frasi.t("stretta.base"))
-                        .font(Tema.corpo(.subheadline, peso: .semibold))
-                        .foregroundStyle(Tema.testo)
+        if !stretta.base {
+            VStack(alignment: .leading, spacing: 8) {
+                if stretta.stato == "possibile" || stretta.stato == "ricevuta" {
+                    Button {
+                        pagina = true
+                    } label: {
+                        Label(Frasi.t("stretta.stringi"), systemImage: "hand.raised")
+                    }
+                    .buttonStyle(PulsanteLargoScuro())
                 }
-                if let testo {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text(testo)
                         .font(Tema.corpo(.subheadline))
-                        .foregroundStyle(Tema.testo)
+                        .foregroundStyle(Tema.testoTenue)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    if stretta.stato == "tesa" {
+                        Button(Frasi.t("stretta.ritira")) { fai("/api/v1/strette/sciogli") }
+                    } else if stretta.stato == "stretta" {
+                        Button(Frasi.t("stretta.sciogli")) { chiediSciogli = true }
+                    }
                 }
+                .font(Tema.corpo(.subheadline, peso: .bold))
+                .foregroundStyle(Tema.testo)
+                .buttonStyle(.plain)
                 if let errore {
                     Text(errore)
                         .font(Tema.corpo(.footnote))
                         .foregroundStyle(Tema.pericolo)
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            gesto
-                .disabled(lavoro)
-        }
-        .padding(12)
-        .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-    }
-
-    @ViewBuilder private var gesto: some View {
-        switch stretta.stato {
-        case "possibile", "ricevuta":
-            if stretta.base {
-                Button(Frasi.t("stretta.stringi")) { fai("/api/v1/strette") }
-                    .modifier(PulsanteChiaro())
-            } else {
-                Button(Frasi.t("stretta.stringi")) { fai("/api/v1/strette") }
-                    .modifier(PulsantePieno())
+            .disabled(lavoro)
+            .confirmationDialog(
+                Frasi.t("app_ui.sciogli.titolo", ["nome": persona.displayName]),
+                isPresented: $chiediSciogli, titleVisibility: .visible
+            ) {
+                Button(Frasi.t("stretta.sciogli"), role: .destructive) { fai("/api/v1/strette/sciogli") }
+                Button(Frasi.t("comune.annulla"), role: .cancel) {}
+            } message: {
+                Text(Frasi.t("app_ui.sciogli.testo"))
             }
-        case "tesa":
-            Button(Frasi.t("stretta.ritira")) { fai("/api/v1/strette/sciogli") }
-                .modifier(PulsanteChiaro())
-        case "stretta":
-            Button(Frasi.t("stretta.sciogli")) { fai("/api/v1/strette/sciogli") }
-                .font(Tema.corpo(.footnote))
-        default:
-            EmptyView()
+            .fullScreenCover(isPresented: $pagina) {
+                SchermataStretta(chi: chi, persona: persona, fatta: { stretta = $0 })
+                    .environmentObject(casa)
+            }
         }
     }
 

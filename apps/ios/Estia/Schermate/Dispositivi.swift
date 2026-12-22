@@ -67,13 +67,13 @@ private struct PulsanteDelSi: ViewModifier {
         if #available(iOS 26, *) {
             content
                 .buttonStyle(.glassProminent)
-                .tint(Tema.accento)
-                .foregroundStyle(Tema.sopraAccento)
+                .tint(Tema.testo)
+                .foregroundStyle(Tema.sfondo)
         } else {
             content
                 .buttonStyle(.borderedProminent)
-                .tint(Tema.accento)
-                .foregroundStyle(Tema.sopraAccento)
+                .tint(Tema.testo)
+                .foregroundStyle(Tema.sfondo)
         }
     }
 }
@@ -95,7 +95,7 @@ struct AttesaDelSi: View {
                     .foregroundStyle(Tema.testo)
             } icon: {
                 Image(systemName: "hourglass")
-                    .foregroundStyle(Tema.testoAccento)
+                    .foregroundStyle(Tema.testo)
             }
             SbloccaLeChat(ricontrolla: ricontrolla)
             // La strada di prima, per un dispositivo che i numeri non li mostra.
@@ -187,10 +187,10 @@ struct ElencoDispositivi: View {
                             .foregroundStyle(esito.guasto ? Tema.pericolo : Tema.testo)
                     } icon: {
                         Image(systemName: esito.guasto ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
-                            .foregroundStyle(esito.guasto ? Tema.pericolo : Tema.testoAccento)
+                            .foregroundStyle(esito.guasto ? Tema.pericolo : Tema.testo)
                     }
                 }
-                .listRowBackground(esito.guasto ? Tema.sfondoPericolo : Tema.superficie2)
+                .listRowBackground(esito.guasto ? Tema.sfondoPericolo : Tema.rigaGruppo)
             }
 
             if let io, !io.approvato {
@@ -198,7 +198,7 @@ struct ElencoDispositivi: View {
                     AttesaDelSi(codice: io.codice, ricontrolla: { await carica() })
                         .padding(.vertical, 6)
                 }
-                .listRowBackground(Tema.superficie)
+                .listRowBackground(Tema.rigaGruppo)
             }
 
             if !richieste.isEmpty {
@@ -216,7 +216,7 @@ struct ElencoDispositivi: View {
                 } footer: {
                     Text(decide ? primaDelSi : Frasi.t("app_dispositivi.solo_approvati"))
                 }
-                .listRowBackground(Tema.superficie)
+                .listRowBackground(Tema.rigaGruppo)
             }
 
             Section {
@@ -233,7 +233,7 @@ struct ElencoDispositivi: View {
             } footer: {
                 Text(Frasi.t("app_dispositivi.spiegazione"))
             }
-            .listRowBackground(Tema.superficie)
+            .listRowBackground(Tema.rigaGruppo)
 
             if !approvati.isEmpty {
                 Section {
@@ -261,15 +261,15 @@ struct ElencoDispositivi: View {
                         Text(Frasi.t("dispositivi.disconnettere"))
                     }
                 }
-                .listRowBackground(Tema.superficie)
+                .listRowBackground(Tema.rigaGruppo)
             }
 
             SezioneQRDellaCasa()
-                .listRowBackground(Tema.superficie)
+                .listRowBackground(Tema.rigaGruppo)
 
             if decide {
                 SezioneRecupero()
-                    .listRowBackground(Tema.superficie)
+                    .listRowBackground(Tema.rigaGruppo)
             }
 
             if !revocati.isEmpty {
@@ -280,11 +280,11 @@ struct ElencoDispositivi: View {
                 } header: {
                     Text(Frasi.t("app_dispositivi.revocati"))
                 }
-                .listRowBackground(Tema.superficie)
+                .listRowBackground(Tema.rigaGruppo)
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Tema.sfondo)
+        .background(Tema.fondoGruppi)
         .disabled(lavoro != nil)
         .overlay {
             if let lavoro {
@@ -401,7 +401,7 @@ private struct RichiestaDispositivo: View {
             HStack(spacing: 12) {
                 Image(systemName: iconaDi(dispositivo))
                     .font(.system(size: 20))
-                    .foregroundStyle(Tema.testoAccento)
+                    .foregroundStyle(Tema.testo)
                     .frame(width: 36, height: 36)
                     .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                     .accessibilityHidden(true)
@@ -463,7 +463,7 @@ private struct RigaDispositivo: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: iconaDi(dispositivo))
                 .font(.system(size: 18))
-                .foregroundStyle(revocato ? Tema.testoTenue : Tema.testoAccento)
+                .foregroundStyle(revocato ? Tema.testoTenue : Tema.testo)
                 .frame(width: 34, height: 34)
                 .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .accessibilityHidden(true)
@@ -477,15 +477,15 @@ private struct RigaDispositivo: View {
                     if dispositivo.questo {
                         Text(Frasi.t("dispositivi.questo"))
                             .font(Tema.corpo(.caption, peso: .semibold))
-                            .foregroundStyle(Tema.sopraAccento)
+                            .foregroundStyle(Tema.sfondo)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
-                            .background(Tema.accento, in: Capsule())
+                            .background(Tema.testo, in: Capsule())
                     }
                 }
                 Text(stato.testo)
                     .font(Tema.corpo(.footnote))
-                    .foregroundStyle(stato.accento ? Tema.testoAccento : Tema.testoTenue)
+                    .foregroundStyle(stato.accento ? Tema.testo : Tema.testoTenue)
                     .fixedSize(horizontal: false, vertical: true)
                 if let entrato = quandoRelativo(dispositivo.creatoIl) {
                     Text(Frasi.t("app_dispositivi.entrato", ["quando": entrato]))
