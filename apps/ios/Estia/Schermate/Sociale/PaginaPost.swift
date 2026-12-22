@@ -159,7 +159,7 @@ struct PaginaPost: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        .toolbar(.hidden, for: .tabBar)
+        .senzaBarraSotto()
         .safeAreaInset(edge: .bottom) { campo.colonna() }
         .refreshable { await carica() }
         .task { await carica() }

@@ -591,7 +591,7 @@ struct SchermataConversazione: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { campo.colonna() }
         .navigationTitle(nome)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
+        .senzaBarraSotto()
         .toolbar { testataDellaBarra }
         .sheet(isPresented: $info) {
             InfoGruppo(

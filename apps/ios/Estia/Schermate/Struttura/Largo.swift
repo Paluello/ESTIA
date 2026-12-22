@@ -12,7 +12,7 @@ enum Largo {
     /// Quanto si allarga una pagina da leggere.
     static let lettura: CGFloat = 660
     static let barra: CGFloat = 92
-    static let elencoChat: CGFloat = 340
+    static let elencoChat: CGFloat = 360
 }
 
 extension View {
@@ -27,6 +27,45 @@ extension View {
     /// come margine.
     func colonnaDiElenco() -> some View {
         modifier(ColonnaDiElenco())
+    }
+
+    /// Le pagine col campo per scrivere in fondo: la barra delle schede non c'è.
+    func senzaBarraSotto() -> some View {
+        modifier(SenzaBarraSotto())
+    }
+}
+
+/// Quali pagine aperte non vogliono la barra delle schede. `Dentro` la
+/// nasconde anche quando lo schermo è largo, e ciò che chiede lui da fuori
+/// vince su ciò che chiede la pagina da dentro: perciò la pagina lo dice qui.
+@MainActor
+final class BarraSotto: ObservableObject {
+    @Published private var pagine: Set<UUID> = []
+    var nascosta: Bool { !pagine.isEmpty }
+    func nascondi(_ pagina: UUID) { pagine.insert(pagina) }
+    func mostra(_ pagina: UUID) { pagine.remove(pagina) }
+}
+
+private struct ChiaveBarraSotto: EnvironmentKey {
+    static let defaultValue: BarraSotto? = nil
+}
+
+extension EnvironmentValues {
+    var barraSotto: BarraSotto? {
+        get { self[ChiaveBarraSotto.self] }
+        set { self[ChiaveBarraSotto.self] = newValue }
+    }
+}
+
+private struct SenzaBarraSotto: ViewModifier {
+    @Environment(\.barraSotto) private var barra
+    @State private var pagina = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .toolbar(.hidden, for: .tabBar)
+            .onAppear { barra?.nascondi(pagina) }
+            .onDisappear { barra?.mostra(pagina) }
     }
 }
 

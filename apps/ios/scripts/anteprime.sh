@@ -51,13 +51,8 @@ if [ "$famiglia" = iPad ]; then
   for s in home messaggi conversazione vicino notifiche profilo casa impostazioni post scrivi; do
     scatta "$s" "ipad-$s"
   done
-  # Lo schermo girato: la foto esce in piedi, e si raddrizza.
-  for s in home-orizzontale conversazione-orizzontale impostazioni-orizzontale; do
-    scatta "$s" "ipad-$s"
-    larga="$(sips -g pixelWidth "$fuori/ipad-$s.png" | awk '/pixelWidth/{print $2}')"
-    alta="$(sips -g pixelHeight "$fuori/ipad-$s.png" | awk '/pixelHeight/{print $2}')"
-    [ "$larga" -gt "$alta" ] || sips --rotate 270 "$fuori/ipad-$s.png" >/dev/null
-  done
+  # Come se fosse girato: la disposizione larga, rimpicciolita (Demo.swift).
+  for s in home conversazione impostazioni; do scatta "$s-orizzontale" "ipad-$s-orizzontale"; done
 else
   for s in home rete messaggi conversazione notifiche profilo profilo-rete persona vicino nuovo-messaggio bozza casa vicina spenta vicine post scrivi scrivi-rete impostazioni impostazioni-giu trovarti invito cerca stretta; do
     scatta "$s" "$s"

@@ -24,6 +24,7 @@ struct Dentro: View {
     @StateObject private var sociale = Sociale()
     @StateObject private var attivita = ContoNotifiche()
     @StateObject private var persone = PersoneDellaCasa()
+    @StateObject private var barraSotto = BarraSotto()
     @AppStorage(Lente.chiave) private var lente: Lente = .istanza
     @State private var scheda: Scheda = .home
     /// Su uno schermo largo la barra è in piedi, a sinistra (`Largo.swift`).
@@ -80,6 +81,7 @@ struct Dentro: View {
         .environmentObject(sociale)
         .environmentObject(attivita)
         .environmentObject(persone)
+        .environment(\.barraSotto, barraSotto)
         #if DEBUG
         .onAppear { mostraDemo() }
         #endif
@@ -105,13 +107,13 @@ struct Dentro: View {
         TabView(selection: selezione) {
             Tab(value: Scheda.home) {
                 Bacheca()
-                    .toolbar(largo ? .hidden : .automatic, for: .tabBar)
+                    .toolbar(largo || barraSotto.nascosta ? .hidden : .automatic, for: .tabBar)
             } label: {
                 icona("house", Frasi.t("nav.home"))
             }
             Tab(value: Scheda.messaggi) {
                 Messaggi()
-                    .toolbar(largo ? .hidden : .automatic, for: .tabBar)
+                    .toolbar(largo || barraSotto.nascosta ? .hidden : .automatic, for: .tabBar)
             } label: {
                 icona("paperplane", Frasi.t("nav.messaggi"))
             }
@@ -121,14 +123,14 @@ struct Dentro: View {
                     SchermataNotifiche()
                         .destinazioniEstia()
                 }
-                .toolbar(largo ? .hidden : .automatic, for: .tabBar)
+                .toolbar(largo || barraSotto.nascosta ? .hidden : .automatic, for: .tabBar)
             } label: {
                 icona("bell", Frasi.t("nav.notifiche"))
             }
             .badge(attivita.nuove)
             Tab(value: Scheda.profilo) {
                 Profilo()
-                    .toolbar(largo ? .hidden : .automatic, for: .tabBar)
+                    .toolbar(largo || barraSotto.nascosta ? .hidden : .automatic, for: .tabBar)
             } label: {
                 icona("person", Frasi.t("nav.profilo"))
             }

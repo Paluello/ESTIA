@@ -86,7 +86,6 @@ final class Casa: ObservableObject {
             utente = Demo.utente
             istanza = Demo.istanza
             fase = .dentro
-            Demo.gira()
             return
         }
         #endif

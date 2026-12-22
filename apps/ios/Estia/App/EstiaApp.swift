@@ -39,11 +39,14 @@ struct Radice: View {
             SchermataInAttesa()
         case .dentro:
             #if DEBUG
-            if Demo.ePagina {
-                DemoPagina()
-            } else {
-                Dentro()
+            Group {
+                if Demo.ePagina {
+                    DemoPagina()
+                } else {
+                    Dentro()
+                }
             }
+            .modifier(DemoOrizzontale())
             #else
             Dentro()
             #endif

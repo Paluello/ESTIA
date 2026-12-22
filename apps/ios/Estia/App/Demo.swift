@@ -9,17 +9,11 @@ import UIKit
 
 enum Demo {
     /// La schermata chiesta all'avvio (`-schermata rete`), se c'è.
-    /// `-orizzontale` in fondo al nome gira lo schermo (iPad).
+    /// `-orizzontale` in fondo al nome la disegna larga (iPad).
     static let schermata: String? = UserDefaults.standard.string(forKey: "schermata")
         .map { $0.replacingOccurrences(of: "-orizzontale", with: "") }
 
-    @MainActor
-    static func gira() {
-        guard UserDefaults.standard.string(forKey: "schermata")?.hasSuffix("-orizzontale") == true else { return }
-        for scena in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
-            scena.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight))
-        }
-    }
+    static let orizzontale = UserDefaults.standard.string(forKey: "schermata")?.hasSuffix("-orizzontale") == true
 
     static var attiva: Bool { schermata != nil }
 
@@ -261,8 +255,24 @@ extension Demo {
     }
 }
 
+/// Lo schermo girato di un iPad da 11 pollici. Il simulatore non si gira da
+/// riga di comando: la pagina si dispone larga e si rimpicciolisce.
+struct DemoOrizzontale: ViewModifier {
+    func body(content: Content) -> some View {
+        if Demo.orizzontale {
+            content
+                .frame(width: 1210, height: 834)
+                .scaleEffect(834.0 / 1210)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            content
+        }
+    }
+}
+
 /// Una pagina sola, aperta come da una scheda.
 struct DemoPagina: View {
+    @Environment(\.horizontalSizeClass) private var larghezza
     @State private var percorso = NavigationPath()
     @StateObject private var sociale = Sociale()
     @StateObject private var persone = PersoneDellaCasa()
@@ -270,6 +280,20 @@ struct DemoPagina: View {
     @StateObject private var elenco = ElencoChat()
 
     var body: some View {
+        HStack(spacing: 0) {
+            if larghezza == .regular {
+                BarraLaterale(scheda: .constant(.profilo), messaggi: 2, notifiche: 2, lente: .istanza)
+            }
+            pagina
+        }
+        .environmentObject(sociale)
+        .environmentObject(persone)
+        .environmentObject(attivita)
+        .environmentObject(elenco)
+        .onAppear { if percorso.isEmpty { Demo.apri(&percorso) } }
+    }
+
+    private var pagina: some View {
         Group {
             if Demo.schermata == "stretta", let bruno = Demo.bruno {
                 SchermataStretta(chi: RiferimentoPersona(username: "bruno", instanceKey: "officina-stadera"), persona: bruno)
@@ -291,11 +315,6 @@ struct DemoPagina: View {
         // vede dal basso.
         .frame(height: Demo.schermata?.hasSuffix("-giu") == true ? 1350 : nil)
         .frame(maxHeight: .infinity, alignment: .bottom)
-        .environmentObject(sociale)
-        .environmentObject(persone)
-        .environmentObject(attivita)
-        .environmentObject(elenco)
-        .onAppear { if percorso.isEmpty { Demo.apri(&percorso) } }
     }
 }
 #endif
