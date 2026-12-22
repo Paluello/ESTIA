@@ -52,6 +52,7 @@ import kotlinx.coroutines.launch
 import org.estia.app.AccessoInAttesa
 import org.estia.app.Casa
 import org.estia.app.ErroreCasa
+import org.estia.app.Fase
 import org.estia.app.Frasi
 import org.estia.app.QrDellaCasa
 import org.estia.app.RischioDiUscire
@@ -143,6 +144,15 @@ fun DialogoUsaCodice(casa: Casa, chiudi: () -> Unit) {
     var errore by remember { mutableStateOf<String?>(null) }
     val ambito = rememberCoroutineScope()
     val chiede = !casa.haCredenziali
+
+    // Da dentro la Casa e il nome si sanno già: resta la password.
+    LaunchedEffect(Unit) {
+        if (!chiede || casa.fase.value != Fase.Dentro) return@LaunchedEffect
+        username = casa.utente.value?.username.orEmpty()
+        collegamento = runCatching {
+            casa.chiedi(QrDellaCasa.serializer(), "GET", "/api/v1/dispositivi/casa").qr
+        }.getOrDefault("")
+    }
 
     AlertDialog(
         onDismissRequest = chiudi,

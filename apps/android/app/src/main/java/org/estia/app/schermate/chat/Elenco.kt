@@ -67,6 +67,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import org.estia.app.Casa
 import org.estia.app.Frasi
 import org.estia.app.schermate.AttesaDelSi
 import org.estia.app.schermate.Avviso
@@ -77,6 +78,7 @@ import org.estia.nucleo.StatoMessaggio
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ElencoConversazioni(
+    casa: Casa,
     conversazioni: List<Conversazione>,
     io: Io?,
     stato: StatoElenco,
@@ -206,7 +208,7 @@ internal fun ElencoConversazioni(
                             shape = RoundedCornerShape(20.dp),
                             modifier = Modifier.fillMaxWidth().padding(16.dp),
                         ) {
-                            AttesaDelSi(io.codice, onRicontrolla = onRicontrolla, modifier = Modifier.padding(20.dp))
+                            AttesaDelSi(casa, io.codice, onRicontrolla = onRicontrolla, modifier = Modifier.padding(20.dp))
                         }
                     }
                 }

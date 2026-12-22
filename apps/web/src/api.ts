@@ -1,5 +1,7 @@
 import type {
   AccessoDaRiaprireView,
+  AccessoInAttesaView,
+  AttesaDelSiView,
   AccountDeletionResult,
   AccountView,
   DeleteOwnAccountRequest,
@@ -203,6 +205,27 @@ export const api = {
   /** Un codice d'ingresso e il QR per collegare un'app nuova a questo account (ADR 0044 §5). */
   emettiIngresso: (token: string): Promise<IngressoEmessoView> =>
     request("/api/v1/dispositivi/ingressi", { method: "POST", token }),
+
+  /** Chi sta entrando nel proprio account: solo da un dispositivo approvato (ADR 0054). */
+  accessiInAttesa: (token: string): Promise<{ accessi: AccessoInAttesaView[] }> =>
+    request("/api/v1/dispositivi/accessi", { token }),
+
+  confermaAccesso: (token: string, id: string, numero: number): Promise<{ ok: true }> =>
+    request(`/api/v1/dispositivi/accessi/${encodeURIComponent(id)}/conferma`, {
+      body: { numero },
+      method: "POST",
+      token,
+    }),
+
+  rifiutaAccesso: (token: string, id: string): Promise<{ ok: true }> =>
+    request(`/api/v1/dispositivi/accessi/${encodeURIComponent(id)}/rifiuta`, {
+      method: "POST",
+      token,
+    }),
+
+  /** Il numero per questo dispositivo, che è dentro e aspetta il sì per le chat. */
+  chiediIlSi: (token: string): Promise<AttesaDelSiView> =>
+    request("/api/v1/dispositivi/accessi", { method: "POST", token }),
 
   /** Eliminare il proprio account, con la password (ADR 0056). */
   eliminaMioAccount: (

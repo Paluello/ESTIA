@@ -216,6 +216,7 @@ fun Messaggi(casa: Casa, modifier: Modifier = Modifier, onAperta: (Boolean) -> U
         if (id == null) {
             custodia.SaveableStateProvider("elenco") {
                 ElencoConversazioni(
+                    casa = casa,
                     conversazioni = conversazioni,
                     io = io,
                     stato = stato,

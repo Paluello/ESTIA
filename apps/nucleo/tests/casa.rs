@@ -69,6 +69,21 @@ impl ProtocolHandler for Ingresso {
             c.closed().await;
             return Ok(());
         }
+        // L'account ha già un dispositivo: chi sa aspettare riceve il numero.
+        if domanda["codice"] == "con-numero" && domanda["attesa"] == true {
+            let risposta = serde_json::json!({
+                "esito": "in_attesa",
+                "numero": 47,
+                "dispositivi": ["iPhone di Anna"],
+                "recupero": true,
+            });
+            let _ = invio
+                .write_all(&serde_json::to_vec(&risposta).unwrap())
+                .await;
+            let _ = invio.finish();
+            c.closed().await;
+            return Ok(());
+        }
         if domanda["codice"] != "giusto" {
             // Come la Casa vera: si chiude, senza dire perché.
             c.close(0u32.into(), b"");
@@ -177,6 +192,8 @@ async fn si_entra_col_codice_e_si_chiede_alla_casa() {
             " telefono di anna ".into(),
         )
         .await
+        .unwrap()
+        .ingresso
         .unwrap();
     assert_eq!(ingresso.casa, router.endpoint().id().to_string());
     let utente: serde_json::Value = serde_json::from_str(&ingresso.utente).unwrap();
@@ -342,6 +359,33 @@ async fn entrato(router: &Router) -> Arc<Collegamento> {
         .await
         .unwrap();
     telefono
+}
+
+/// Dopo il QR si resta fuori finché non si tocca il numero (ADR 0054).
+#[tokio::test(flavor = "multi_thread")]
+async fn dopo_il_qr_si_aspetta_il_numero() {
+    let ammessi = Ammessi::default();
+    let router = casa_finta_con(ammessi.clone()).await;
+    let deposito = Arc::new(DepositoInMemoria::default());
+    let telefono = Collegamento::apri(deposito.clone()).await.unwrap();
+    let esito = telefono
+        .entra(collegamento_qr(&router, "con-numero"), "telefono".into())
+        .await
+        .unwrap();
+    assert!(esito.ingresso.is_none());
+    let attesa = esito.attesa.unwrap();
+    assert!(!attesa.ammesso && attesa.recupero);
+    assert_eq!(attesa.numero, Some(47));
+    assert_eq!(attesa.dispositivi, ["iPhone di Anna"]);
+    assert_eq!(telefono.casa(), None);
+    assert!(telefono.controlla_richiesta().await.unwrap().is_none());
+
+    // Qualcuno tocca il numero: la stessa chiave è dentro.
+    let chiave: EndpointId = telefono.chiave_pubblica().parse().unwrap();
+    ammessi.0.lock().unwrap().insert(chiave);
+    assert!(telefono.controlla_richiesta().await.unwrap().is_some());
+    assert_eq!(telefono.casa(), Some(router.endpoint().id().to_string()));
+    router.shutdown().await.unwrap();
 }
 
 fn leggi(percorso: &str) -> (String, String, HashMap<String, String>, Vec<u8>) {

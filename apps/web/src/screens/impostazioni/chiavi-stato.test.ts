@@ -49,8 +49,8 @@ describe("in che stato sono le chiavi", () => {
     expect(racconto.tono).not.toBe("error");
   });
 
-  it("chi aspetta sa dove andare a dire di sì", () => {
-    expect(raccontoDi({ kind: "in-attesa" }).cosaFare).toContain("Impostazioni → Chat");
+  it("chi aspetta sa quale pulsante toccare", () => {
+    expect(raccontoDi({ kind: "in-attesa" }).cosaFare).toContain("Sblocca le chat");
   });
 
   it("senza chiavi è un errore, non una nota a margine", () => {

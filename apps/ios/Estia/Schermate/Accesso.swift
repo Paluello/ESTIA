@@ -149,6 +149,12 @@ struct FoglioUsaCodice: View {
                     .disabled(inCorso || codice.isEmpty)
                 }
             }
+            .task {
+                // Da dentro la Casa e il nome si sanno già: resta la password.
+                guard !casa.haCredenziali, casa.fase == .dentro else { return }
+                username = casa.utente?.username ?? ""
+                collegamento = (try? await casa.chiedi(QRDellaCasa.self, "GET", "/api/v1/dispositivi/casa"))?.qr ?? ""
+            }
             .navigationTitle(Frasi.t("recupero_chat.titolo"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

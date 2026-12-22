@@ -97,20 +97,20 @@ struct AttesaDelSi: View {
                 Image(systemName: "hourglass")
                     .foregroundStyle(Tema.testoAccento)
             }
-            Text(Frasi.t("chiavi.in_attesa.testo"))
-                .font(Tema.corpo(.callout))
-                .foregroundStyle(Tema.testoTenue)
-                .fixedSize(horizontal: false, vertical: true)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(Frasi.t("chat_chiavi.il_mio_codice"))
-                    .font(Tema.corpo(.footnote, peso: .semibold))
-                    .foregroundStyle(Tema.testoTenue)
-                CodiceDaConfrontare(codice: codice)
+            SbloccaLeChat(ricontrolla: ricontrolla)
+            // La strada di prima, per un dispositivo che i numeri non li mostra.
+            DisclosureGroup(Frasi.t("chat_chiavi.il_mio_codice")) {
+                VStack(alignment: .leading, spacing: 6) {
+                    CodiceDaConfrontare(codice: codice)
+                    Text(Frasi.t("app_dispositivi.in_attesa.cosa_fare"))
+                        .font(Tema.corpo(.footnote))
+                        .foregroundStyle(Tema.testoTenue)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.top, 8)
             }
-            Text(Frasi.t("app_dispositivi.in_attesa.cosa_fare"))
-                .font(Tema.corpo(.callout))
-                .foregroundStyle(Tema.testo)
-                .fixedSize(horizontal: false, vertical: true)
+            .font(Tema.corpo(.callout))
+            .tint(Tema.testoTenue)
             if let ricontrolla {
                 Button {
                     Task {

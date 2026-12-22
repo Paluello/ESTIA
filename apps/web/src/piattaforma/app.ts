@@ -7,6 +7,7 @@
  * del client chiama `chiedi` invece di `fetch`, e riceve un cassetto e un
  * deposito senza sapere dove stanno.
  */
+import type { AuthenticatedUser, EsitoDiAccesso } from "@estia/contracts";
 import { invoke } from "@tauri-apps/api/core";
 
 /**
@@ -110,6 +111,9 @@ export interface AmbienteApp {
   errore_cassaforte: string | null;
 }
 
+/** La risposta della Casa a un QR «Aggiungi un dispositivo». */
+export type EsitoDelQr = Exclude<EsitoDiAccesso, { esito: "rifiutata" }>;
+
 export function ambienteApp(): Promise<AmbienteApp> {
   return invoke<AmbienteApp>("ambiente");
 }
@@ -122,12 +126,18 @@ export function ambienteApp(): Promise<AmbienteApp> {
 export const TOKEN_APP = "app";
 
 /**
- * Presenta alla Casa il collegamento del QR (`estia://ingresso?...`). Ritorna
- * l'utente come la Casa lo descrive. Un rifiuto non dice perché: la Casa non
+ * Presenta alla Casa il collegamento del QR (`estia://ingresso?...`). Si è
+ * dentro subito solo con il primo dispositivo dell'account; altrimenti si
+ * aspetta che uno già approvato tocchi il numero (ADR 0054). Un rifiuto non dice perché: la Casa non
  * lo dice nemmeno a noi.
  */
-export function entraConCollegamento(collegamento: string, etichetta: string): Promise<unknown> {
+export function entraConCollegamento(collegamento: string, etichetta: string): Promise<EsitoDelQr> {
   return invoke("ingresso", { collegamento, etichetta });
+}
+
+/** L'utente, se qualcuno ha toccato il numero; `null` finché si aspetta. */
+export function controllaIngresso(): Promise<AuthenticatedUser | null> {
+  return invoke("controlla_ingresso");
 }
 
 /** Il dispositivo dimentica la Casa. La revoca vera la fa la Casa. */

@@ -1,12 +1,14 @@
 import {
   accessoDaRiaprireViewSchema,
   accessoInAttesaViewSchema,
+  attesaDelSiViewSchema,
   casaViewSchema,
   chiaveDiRecuperoViewSchema,
   formattaQrDellaCasa,
   qrDellaCasaViewSchema,
   type AccessoDaRiaprireView,
   type AccessoInAttesaView,
+  type AttesaDelSiView,
   type ChiaveDiRecuperoView,
   type QrDellaCasaView,
   chiaviDiFirmaViewSchema,
@@ -151,6 +153,17 @@ export function registerDispositiviRoutes(
       async (request) => ({
         accessi: accessi.inAttesa(request.caller!.user.id, request.caller!.sessionId),
       }),
+    );
+
+    /** Il numero per questo dispositivo, se è già dentro e aspetta il sì (ADR 0054). */
+    app.post<{ Reply: AttesaDelSiView }>(
+      "/api/v1/dispositivi/accessi",
+      {
+        preHandler: asMember,
+        config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+        schema: { response: { 200: attesaDelSiViewSchema } },
+      },
+      async (request) => accessi.chiediIlSi(request.caller!.user.id, request.caller!.sessionId),
     );
 
     app.post<{ Params: { id: string }; Body: { numero: number }; Reply: { ok: true } }>(

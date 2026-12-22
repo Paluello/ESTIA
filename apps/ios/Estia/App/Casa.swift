@@ -104,10 +104,17 @@ final class Casa: ObservableObject {
 
     func entra(_ testo: String) async throws {
         guard let collegamento else { throw ErroreCasa.irraggiungibile }
-        let ingresso = try await collegamento.entra(
+        let esito = try await collegamento.entra(
             collegamento: testo.trimmingCharacters(in: .whitespacesAndNewlines),
             etichetta: UIDevice.current.name
         )
+        // L'account ha già un dispositivo: si aspetta che tocchi il numero.
+        if let attesa = esito.attesa {
+            credenziali = nil
+            try await dopoAccesso(attesa)
+            return
+        }
+        guard let ingresso = esito.ingresso else { throw ErroreCasa.irraggiungibile }
         utente = try? JSONDecoder().decode(Utente.self, from: Data(ingresso.utente.utf8))
         fase = .dentro
         await aggiornaUtente()
@@ -166,7 +173,16 @@ final class Casa: ObservableObject {
             etichetta: UIDevice.current.name
         )
         credenziali = (testo, username, password)
+        // Chi era già dentro senza il sì apre una sessione nuova: le
+        // conversazioni si riaprono con quella.
+        sessioni = nil
         try await dopoAccesso(esito)
+    }
+
+    /// Il numero per chi è già dentro e aspetta il sì: lo si tocca su un
+    /// dispositivo che legge già le chat (ADR 0054).
+    func chiediIlSi() async throws -> AttesaDelNumero {
+        try await chiedi(AttesaDelNumero.self, "POST", "/api/v1/dispositivi/accessi")
     }
 
     private func dopoAccesso(_ esito: EsitoAccesso) async throws {
@@ -403,6 +419,14 @@ struct AccessoInAttesa: Decodable, Identifiable, Equatable {
 
 struct ElencoAccessi: Decodable {
     let accessi: [AccessoInAttesa]
+}
+
+/// Il numero di un dispositivo già dentro che aspetta il sì.
+struct AttesaDelNumero: Decodable {
+    let numero: Int
+    let scadeIl: String
+    let dispositivi: [String]
+    let recupero: Bool
 }
 
 /// Se l'account ha un codice di recupero.

@@ -245,7 +245,14 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
 
     suspend fun entra(testo: String) {
         val aperto = collegamento ?: throw ErroreCasa(null, null)
-        val ingresso = aperto.entra(testo.trim(), "${Build.MANUFACTURER} ${Build.MODEL}".trim())
+        val esito = aperto.entra(testo.trim(), etichetta)
+        // L'account ha già un dispositivo: si aspetta che tocchi il numero.
+        esito.attesa?.let {
+            credenziali = null
+            dopoAccesso(it)
+            return
+        }
+        val ingresso = esito.ingresso ?: throw ErroreCasa(null, null)
         _utente.value = runCatching { json.decodeFromString(Utente.serializer(), ingresso.utente) }.getOrNull()
         _fase.value = Fase.Dentro
         aggiornaUtente()
@@ -301,8 +308,18 @@ class Casa(applicazione: Application) : AndroidViewModel(applicazione) {
         )
         val esito = aperto.recupera(t, u, p, codice, etichetta)
         credenziali = Triple(t, u, p)
+        // Chi era già dentro senza il sì apre una sessione nuova: le
+        // conversazioni si riaprono con quella.
+        serraturaSessioni.withLock { sessioni = null }
         dopoAccesso(esito)
     }
+
+    /**
+     * Il numero per chi è già dentro e aspetta il sì: lo si tocca su un
+     * dispositivo che legge già le chat (ADR 0054).
+     */
+    suspend fun chiediIlSi(): AttesaDelNumero =
+        chiedi(AttesaDelNumero.serializer(), "POST", "/api/v1/dispositivi/accessi")
 
     private suspend fun dopoAccesso(esito: EsitoAccesso) {
         _fase.value = Fase.InAttesa

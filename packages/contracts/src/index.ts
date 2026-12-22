@@ -3832,6 +3832,12 @@ export interface DomandaDiIngresso {
   codice: string;
   /** Come il membro riconoscerà questo dispositivo nell'elenco, per esempio «iPhone di Anna». */
   etichetta: string;
+  /**
+   * L'app sa aspettare: la risposta può essere `in_attesa`, con il numero da
+   * toccare su un dispositivo già approvato (ADR 0054). Senza, è un'app di
+   * prima, che entra subito e aspetta da dentro il sì per le chat.
+   */
+  attesa?: boolean;
 }
 
 /**
@@ -3959,6 +3965,28 @@ export function messaggioDiRecupero(chiaveDiRete: string, username: string): str
 
 /** Quanto aspetta un accesso con la password prima di scadere. */
 export const ACCESSO_DURATA_MS = 10 * 60 * 1000;
+
+/** Il numero da mostrare su un dispositivo già dentro che aspetta il sì per le chat. */
+export interface AttesaDelSiView {
+  numero: number;
+  scadeIl: string;
+  /** I nomi dei dispositivi che possono toccarlo. Vuoto: non ce n'è. */
+  dispositivi: string[];
+  /** Se l'account ha un codice di recupero. */
+  recupero: boolean;
+}
+
+export const attesaDelSiViewSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["numero", "scadeIl", "dispositivi", "recupero"],
+  properties: {
+    numero: { type: "integer" },
+    scadeIl: { type: "string" },
+    dispositivi: { type: "array", items: { type: "string" } },
+    recupero: { type: "boolean" },
+  },
+} as const;
 
 /** Un accesso che aspetta la conferma, visto da un dispositivo già approvato. */
 export interface AccessoInAttesaView {
