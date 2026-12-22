@@ -211,8 +211,10 @@ struct DemoPagina: View {
                 }
             }
         }
-        // «…-giu» mostra il fondo della pagina.
-        .defaultScrollAnchor(Demo.schermata?.hasSuffix("-giu") == true ? .bottom : nil)
+        // «…-giu» mostra il fondo: la pagina è più alta dello schermo, e si
+        // vede dal basso.
+        .frame(height: Demo.schermata?.hasSuffix("-giu") == true ? 1350 : nil)
+        .frame(maxHeight: .infinity, alignment: .bottom)
         .environmentObject(sociale)
         .environmentObject(persone)
         .environmentObject(attivita)

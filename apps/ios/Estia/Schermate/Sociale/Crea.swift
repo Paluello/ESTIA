@@ -280,7 +280,7 @@ struct SchermataCrea: View {
                 }
                 .font(Tema.corpo(.body, peso: .bold))
                 // Spento resta leggibile: scritta piena su un velo.
-                .foregroundStyle(acceso ? fondo : sopra.opacity(0.75))
+                .foregroundStyle(acceso ? fondo : sopra)
                 .padding(.horizontal, 22)
                 .frame(minHeight: 48)
                 .background(acceso ? sopra : sopra.opacity(0.14), in: Capsule())
