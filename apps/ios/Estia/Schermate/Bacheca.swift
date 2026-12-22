@@ -228,6 +228,8 @@ private struct ColonnaBacheca: View {
     @EnvironmentObject private var sociale: Sociale
     let lente: Lente
     @ObservedObject var bacheca: StatoBacheca
+    /// Chi guarda si fa trovare solo dalla sua Casa: la Rete vuota lo spiega.
+    @State private var fuoriDallaRete = false
 
     var body: some View {
         ScrollView {
@@ -315,6 +317,16 @@ private struct ColonnaBacheca: View {
                     parole(Frasi.t("feed.vuoto.istanza.titolo"), Frasi.t("feed.vuoto.casa.testo"))
                     Button(Frasi.t("feed.vuoto.istanza.crea")) { sociale.scrivi() }
                         .buttonStyle(PulsanteLargoScuro())
+                } else if fuoriDallaRete {
+                    // Chi non si fa trovare dalle Case vicine non le vede: qui
+                    // si dice, e si va dove si cambia.
+                    parole(Frasi.t("app_ui.rete.spenta.titolo"), Frasi.t("app_ui.rete.spenta.testo"))
+                    NavigationLink {
+                        SchermataPresenza()
+                    } label: {
+                        Text(Frasi.t("app_ui.chi_ti_trova"))
+                    }
+                    .buttonStyle(PulsanteLargoScuro())
                 } else {
                     parole(Frasi.t("feed.vuoto.rete.titolo"), bacheca.mancanti.isEmpty
                         ? Frasi.t("feed.vuoto.rete_app.testo") : testoFine)
@@ -327,10 +339,17 @@ private struct ColonnaBacheca: View {
             .padding(.horizontal, 16)
             .padding(.top, 34)
             .padding(.bottom, 34)
+            .task { await guardaPresenza() }
             if lente == .istanza, let chiave = casa.istanza?.publicKey {
                 Pavimento(chiave: chiave).frame(height: 260)
             }
         }
+    }
+
+    private func guardaPresenza() async {
+        guard lente == .rete,
+              let mio = try? await casa.chiedi(MioProfilo.self, "GET", "/api/v1/profile") else { return }
+        fuoriDallaRete = !mio.presence.inEstiaNet
     }
 
     private func parole(_ titolo: String, _ testo: String) -> some View {

@@ -86,6 +86,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.estia.app.Casa
 import org.estia.app.Frasi
+import org.estia.app.schermate.sociale.Chi
 import org.estia.app.InUscita
 import org.estia.app.schermate.InfoGruppo
 import org.estia.nucleo.Apertura
@@ -147,6 +148,14 @@ internal fun SchermataConversazione(
     onCambiata: () -> Unit,
     onUscita: () -> Unit,
     modifier: Modifier = Modifier,
+    // Il primo messaggio, scritto nella bozza prima che la conversazione
+    // esistesse: parte appena è aperta, o resta nel campo se non si può.
+    primo: String? = null,
+    onPrimoMandato: () -> Unit = {},
+    // I nomi delle Case collegate, per dire di quale Casa è chi abita altrove.
+    nomiCase: Map<String, String> = emptyMap(),
+    // Nelle conversazioni a due, il titolo porta al profilo dell'altra persona.
+    onApriPersona: (Chi) -> Unit = {},
 ) {
     var messaggi by remember { mutableStateOf<List<Messaggio>>(emptyList()) }
     var ultimaPagina by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -378,6 +387,12 @@ internal fun SchermataConversazione(
             segnata[0] = altrui.lastOrNull()?.creatoIl
         }
         caricata = true
+        if (!primo.isNullOrBlank()) {
+            val pronta = apertura == Apertura.PRONTA && !aspettaIlSi && !senzaCronologia &&
+                estranei.isEmpty() && !conversazione.congelata
+            if (pronta) casa.posta.invia(conversazione.id, primo.trim(), null) else testo = primo
+            onPrimoMandato()
+        }
         while (isActive) {
             giro()
             val attesa = if (aspettaIlSi || apertura != Apertura.PRONTA) 15_000L else 60_000L
@@ -543,10 +558,13 @@ internal fun SchermataConversazione(
 
     val nomeMostrato = nomeConversazione(conversazione, io)
     val apreInfo = conversazione.gruppo && apertura != Apertura.TOLTO
+    val altroDiretto = altroMembro(conversazione, io)
     val sottotitolo = when {
         !collegato -> Frasi.t("app_chat.collegamento")
         conversazione.gruppo -> Frasi.t("app_chat.membri", mapOf("n" to "${conversazione.membri.size}"))
-        else -> null
+        else -> altroMembro(conversazione, io)?.let { a ->
+            if (a.casa != io?.casa) "@${a.username} · ${nomeCasa(nomiCase, a.casa)}" else "@${a.username}"
+        }
     }
 
     Scaffold(
@@ -563,13 +581,20 @@ internal fun SchermataConversazione(
                         Modifier
                             .fillMaxWidth()
                             .clickable(
-                                enabled = apreInfo,
-                                onClickLabel = Frasi.t("gruppi.membri.voce"),
+                                enabled = apreInfo || altroDiretto != null,
+                                onClickLabel = Frasi.t(if (apreInfo) "gruppi.membri.voce" else "messaggi.vedi_profilo"),
                                 role = Role.Button,
-                            ) { info = true },
+                            ) {
+                                if (apreInfo) {
+                                    info = true
+                                } else if (altroDiretto != null) {
+                                    onApriPersona(Chi(altroDiretto.username, altroDiretto.casa.takeIf { it != io?.casa }))
+                                }
+                            },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Avatar(nomeMostrato, conversazione.id, 40.dp)
+                        val altro = altroMembro(conversazione, io)
+                        Avatar(nomeMostrato, altro?.let { chiaveColore(it.username, it.casa, io) } ?: conversazione.id, 40.dp)
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(
@@ -657,7 +682,7 @@ internal fun SchermataConversazione(
                                     ultimo = riga.ultimo,
                                     gruppo = conversazione.gruppo,
                                     autore = autoreDi(m),
-                                    chiaveAutore = personaDi(conversazione, m.mittente)?.id ?: (m.mittente ?: ""),
+                                    chiaveAutore = m.mittente?.let { chiaveColore(it, io) } ?: "",
                                     ora = orologio.ora(m.creatoIl),
                                     citazione = citazioneDi(m),
                                     evidenziata = evidenziato == m.id,
@@ -674,6 +699,11 @@ internal fun SchermataConversazione(
                             }
                         }
                     }
+                }
+                // In cima alla conversazione, quando non c'è niente di più vecchio:
+                // chi può leggere questi messaggi.
+                if (prima == null && apertura == Apertura.PRONTA && righe.isNotEmpty()) {
+                    item(key = "cifrata") { RigaCifrata() }
                 }
                 if (caricoPrima) {
                     item(key = "carico-prima") {

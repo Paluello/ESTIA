@@ -339,7 +339,7 @@ fun Dentro(casa: Casa) {
                         nuove = nuove,
                         modifier = pieno,
                     )
-                    voce == Voce.Messaggi -> Messaggi(casa, pieno, onAperta = { inConversazione = it })
+                    voce == Voce.Messaggi -> Messaggi(casa, pieno, onAperta = { inConversazione = it }, onApriPersona = apriPersona)
                     voce == Voce.Quarta && inAlto == "cerca" -> SchermataNotifiche(
                         casa,
                         onApriPostId = { apri(Pagine.post(it)) },

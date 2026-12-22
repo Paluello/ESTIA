@@ -266,7 +266,7 @@ describe("le istanze collegate, viste da un membro", () => {
     ).json().token as string;
   }
 
-  it("mostra il nome dichiarato, e non la chiave", async () => {
+  it("mostra il nome dichiarato con la chiave, come fa già la ricerca", async () => {
     await withAdmin(async (app, token, dataDir) => {
       forza(dataDir, "chiave-di-la", "collegata", "Via dei Mille");
 
@@ -277,8 +277,9 @@ describe("le istanze collegate, viste da un membro", () => {
       });
 
       expect(response.statusCode).toBe(200);
-      expect(response.json()).toEqual({ instances: [{ declaredName: "Via dei Mille" }] });
-      expect(response.body).not.toContain("chiave-di-la");
+      expect(response.json()).toEqual({
+        instances: [{ declaredName: "Via dei Mille", instanceKey: "chiave-di-la" }],
+      });
     });
   });
 

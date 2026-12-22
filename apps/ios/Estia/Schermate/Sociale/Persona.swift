@@ -69,7 +69,10 @@ struct SchermataPersona: View {
                         .padding(.top, 120)
                 } else {
                     VStack(spacing: 16) {
-                        Avviso(titolo: Frasi.t("profilo.errore"), testo: "")
+                        Avviso(
+                            titolo: Frasi.t("profilo.errore"),
+                            testo: remoto ? Frasi.t("profilo.errore.remoto") : ""
+                        )
                         Button(Frasi.t("sicurezza.riprova")) { Task { await carica() } }
                             .modifier(PulsanteChiaro())
                     }
@@ -153,7 +156,7 @@ struct SchermataPersona: View {
             }
             if !remoto { conti(p) }
             if !mio, let stretta = p.stretta {
-                BloccoStretta(chi: chi, persona: p, iniziale: stretta)
+                BloccoStretta(chi: chi, persona: p, iniziale: stretta, cambiata: { Task { await carica() } })
                     .id("\(chi.chiaveFollow)|\(chi.username)")
             }
             azione(p)
@@ -212,6 +215,14 @@ struct SchermataPersona: View {
     @ViewBuilder
     private func azione(_ p: PersonaVista) -> some View {
         Group {
+            if puoScrivere(p) {
+                // Uno solo dei due è scuro: finché non la si segue, è «Segui».
+                if p.relazione == .nessuna {
+                    scriviLe(p).buttonStyle(PulsanteLargoTenue())
+                } else {
+                    scriviLe(p).buttonStyle(PulsanteLargoScuro())
+                }
+            }
             switch p.relazione {
             case .seiTu:
                 Button(Frasi.t("profilo.modifica")) { modifica = true }
@@ -246,6 +257,24 @@ struct SchermataPersona: View {
             }
         }
         .disabled(lavoro != nil)
+    }
+
+    private func scriviLe(_ p: PersonaVista) -> some View {
+        Button {
+            sociale.scriviA = Destinatario(
+                username: chi.username, casa: chi.instanceKey, nome: p.displayName,
+                foto: remoto ? nil : p.avatarId
+            )
+        } label: {
+            Label(Frasi.t("profilo.invia_messaggio"), systemImage: "paperplane")
+        }
+    }
+
+    /// Ci si può scrivere: la mano è stretta, o si abita la stessa Casa
+    /// (ADR 0053).
+    private func puoScrivere(_ p: PersonaVista) -> Bool {
+        guard p.relazione != .seiTu, let s = p.stretta else { return false }
+        return s.stato == "stretta" || s.base
     }
 
     /// Chi vuole seguirti, sul tuo profilo: si accetta o si rifiuta da qui.
@@ -645,15 +674,19 @@ struct BloccoStretta: View {
     @EnvironmentObject private var casa: Casa
     let chi: RiferimentoPersona
     let persona: PersonaVista
+    /// La stretta è cambiata: il profilo si rilegge, perché da lei dipende se
+    /// ci si può scrivere.
+    let cambiata: () -> Void
     @State private var stretta: Stretta
     @State private var lavoro = false
     @State private var errore: String?
     @State private var chiediSciogli = false
     @State private var pagina = false
 
-    init(chi: RiferimentoPersona, persona: PersonaVista, iniziale: Stretta) {
+    init(chi: RiferimentoPersona, persona: PersonaVista, iniziale: Stretta, cambiata: @escaping () -> Void) {
         self.chi = chi
         self.persona = persona
+        self.cambiata = cambiata
         _stretta = State(initialValue: iniziale)
     }
 
@@ -717,7 +750,7 @@ struct BloccoStretta: View {
                 Text(Frasi.t("app_ui.sciogli.testo"))
             }
             .fullScreenCover(isPresented: $pagina) {
-                SchermataStretta(chi: chi, persona: persona, fatta: { stretta = $0 })
+                SchermataStretta(chi: chi, persona: persona, fatta: { stretta = $0; cambiata() })
                     .environmentObject(casa)
             }
         }
@@ -734,6 +767,7 @@ struct BloccoStretta: View {
                     Stretta.self, "POST", percorso,
                     corpo: RichiestaFollow(instanceKey: chi.chiaveFollow, username: chi.username)
                 )
+                cambiata()
             } catch {
                 errore = Frasi.errore(error, ripiego: Frasi.t("comune.non_ha_funzionato"))
             }
