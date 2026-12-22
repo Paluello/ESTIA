@@ -18,7 +18,7 @@ Sono attive due milestone in parallelo, autorizzate dall'eccezione dichiarata ne
 
 ### M0.2 — Spike della rete privata
 
-L'ambiente è predisposto in `infra/network-lab/` e il protocollo sperimentale è nel suo `README.md`. Esegui gli esperimenti da E0 a E8 nell'ordine, registrando ciascuno in `infra/network-lab/results/` a partire da `results/TEMPLATE.md`.
+L'ambiente è predisposto in [`infra/network-lab/`](https://github.com/Paluello/ESTIA/tree/aaa69ed5e638c216ab15091a7a0082d5709f10e5/infra/network-lab), rimosso il 2026-12-22, e il protocollo sperimentale è nel suo `README.md`. Esegui gli esperimenti da E0 a E8 nell'ordine, registrando ciascuno in `infra/network-lab/results/` a partire da `results/TEMPLATE.md`.
 
 Vincoli:
 

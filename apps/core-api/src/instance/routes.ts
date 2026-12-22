@@ -36,7 +36,11 @@ import { contrassegnoDi } from "../dispositivi/canale.js";
 import { classifyAddress } from "./origin.js";
 import type { InstanceService } from "./service.js";
 
-export function registerInstanceRoutes(app: FastifyInstance, service: InstanceService): void {
+export function registerInstanceRoutes(
+  app: FastifyInstance,
+  service: InstanceService,
+  accendiEstiaNet: () => Promise<void>,
+): void {
   /**
    * Deliberately open to anyone who can reach it: it says nothing about the
    * instance, only something about the caller's own connection — which the
@@ -110,6 +114,20 @@ export function registerInstanceRoutes(app: FastifyInstance, service: InstanceSe
     },
     // Rejections surface as DomainError and are shaped by the central error
     // handler, which never echoes the submitted token.
-    async (request, reply) => reply.status(201).send(await service.setup(request.body)),
+    async (request, reply) => {
+      const creata = await service.setup(request.body);
+
+      // Dopo, e senza poter fallire la configurazione: il codice di recupero
+      // esce una volta sola e deve arrivare comunque.
+      if (request.body.estiaNet === true) {
+        try {
+          await accendiEstiaNet();
+        } catch (error) {
+          request.log.warn({ err: error, event: "estianet_non_acceso" });
+        }
+      }
+
+      return reply.status(201).send(creata);
+    },
   );
 }

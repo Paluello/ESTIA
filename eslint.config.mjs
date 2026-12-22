@@ -14,7 +14,7 @@ export default tseslint.config(
       ".data/**",
       ".logs/**",
       "coverage/**",
-      // Compilati di Rust (lo spike S6 in infra/spike-app).
+      // Compilati di Rust.
       "**/target/**",
       // Generati da `tauri android init` / `tauri ios init`, e la copia di un
       // crate di terzi (apps/app/patches/README.md).

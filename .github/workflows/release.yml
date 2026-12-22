@@ -160,7 +160,7 @@ jobs:
           # `latest` segue main, cosi' un'istanza sa che c'e' un aggiornamento.
           # I tag `v*` restano fissi: chi vuole aggiornare quando decide lui,
           # invece che quando decidiamo noi, si aggancia a quelli — e cosi' fa
-          # anche chi si aggancia a un `sha-`, come consiglia INSTALLAZIONE.md
+          # anche chi si aggancia a un `sha-`, come consiglia INSTALLAZIONE_DETTAGLI.md
           # a chi ospita dati veri.
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}

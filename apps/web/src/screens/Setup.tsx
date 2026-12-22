@@ -66,6 +66,7 @@ export function Setup(): React.ReactElement {
     adminPassword: "",
     adminUsername: "",
     description: "",
+    estiaNet: true,
     name: "",
     setupToken: "",
   });
@@ -313,6 +314,7 @@ export function Setup(): React.ReactElement {
         adminPassword: form.adminPassword,
         adminUsername: form.adminUsername,
         description: form.description,
+        estiaNet: form.estiaNet,
         name: form.name.trim(),
         setupToken: form.setupToken.trim(),
       });
@@ -408,6 +410,17 @@ export function Setup(): React.ReactElement {
               rows={3}
               value={form.description}
             />
+            <label className="choice">
+              <input
+                checked={form.estiaNet}
+                onChange={(event) => setForm({ ...form, estiaNet: event.target.checked })}
+                type="checkbox"
+              />
+              <span className="choice__body">
+                <span className="choice__title">{t("setup.estianet.titolo")}</span>
+                <span className="choice__note">{t("setup.estianet.testo")}</span>
+              </span>
+            </label>
             <div className="cluster">
               <Button onClick={() => vaiA("codice")} variant="secondary">
                 {t("comune.indietro")}
@@ -475,6 +488,16 @@ export function Setup(): React.ReactElement {
                   </span>
                 </div>
               )}
+              <div className="row">
+                <span className="row__body">
+                  <span className="row__note">{t("sezioni.estianet")}</span>
+                  <span className="row__title">
+                    {form.estiaNet
+                      ? t("setup.riepilogo.estianet_si")
+                      : t("setup.riepilogo.estianet_no")}
+                  </span>
+                </span>
+              </div>
               <div className="row">
                 <span className="row__body">
                   <span className="row__note">{t("setup.riepilogo.amministratore")}</span>

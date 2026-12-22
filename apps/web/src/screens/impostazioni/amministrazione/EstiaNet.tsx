@@ -148,16 +148,11 @@ export function EstiaNet(): React.ReactElement {
     }
   };
 
-  const accendi = async (modo: "off" | "local" | "internet"): Promise<void> => {
+  const accendi = async (modo: "off" | "internet"): Promise<void> => {
     const id = `accendi:${modo}`;
     setMessaggio(undefined);
     setLavoro({
-      detto:
-        modo === "off"
-          ? t("estianet.spengo_estianet")
-          : modo === "local"
-            ? t("estianet.accendo_casa")
-            : t("estianet.accendo_fuori"),
+      detto: modo === "off" ? t("estianet.spengo_estianet") : t("estianet.accendo"),
       id,
     });
 
@@ -165,12 +160,7 @@ export function EstiaNet(): React.ReactElement {
       await api.setNetworkProbe(token, modo);
       await Promise.all([caricaDiagnostica(), caricaFederazione()]);
       setMessaggio({
-        testo:
-          modo === "off"
-            ? t("estianet.spento")
-            : modo === "local"
-              ? t("estianet.acceso_casa")
-              : t("estianet.acceso_fuori"),
+        testo: modo === "off" ? t("estianet.spento") : t("estianet.acceso_fuori"),
         tono: "ok",
       });
     } catch (causa) {
@@ -468,38 +458,42 @@ export function EstiaNet(): React.ReactElement {
 
               {rete.editable ? (
                 <>
-                  <div className="cluster">
-                    <Button
-                      aria-busy={lavoro?.id === "accendi:local"}
-                      disabled={occupato}
-                      onClick={() => void accendi("local")}
-                    >
-                      {etichetta(
-                        "accendi:local",
-                        t("estianet.accendi_casa"),
-                        t("estianet.accendo"),
-                      )}
-                    </Button>
-                    <Button
-                      aria-busy={lavoro?.id === "accendi:internet"}
-                      disabled={occupato}
-                      onClick={() => void accendi("internet")}
-                      variant="secondary"
-                    >
-                      {etichetta(
-                        "accendi:internet",
-                        t("estianet.accendi_fuori"),
-                        t("estianet.accendo"),
-                      )}
-                    </Button>
-                  </div>
                   <p className="muted">{t("estianet.modi.spiegazione")}</p>
+                  <Button
+                    aria-busy={lavoro?.id === "accendi:internet"}
+                    disabled={occupato}
+                    onClick={() => void accendi("internet")}
+                  >
+                    {etichetta(
+                      "accendi:internet",
+                      t("estianet.accendi_fuori"),
+                      t("estianet.accendo"),
+                    )}
+                  </Button>
                 </>
               ) : (
                 <p className="muted">
                   {tc("estianet.da_ambiente", { variabile: <code>ESTIA_NETWORK_PROBE</code> })}
                 </p>
               )}
+            </div>
+          )}
+
+          {/*
+            «Solo rete di casa» non si sceglie più da qui (2026-12-22): resta a
+            chi l'aveva, che non deve ritrovarsi fuori senza averlo chiesto.
+          */}
+          {accesa && rete.mode === "local" && rete.editable && (
+            <div className="card">
+              <p>{t("estianet.solo_casa")}</p>
+              <p className="muted">{t("estianet.modi.spiegazione")}</p>
+              <Button
+                aria-busy={lavoro?.id === "accendi:internet"}
+                disabled={occupato}
+                onClick={() => void accendi("internet")}
+              >
+                {etichetta("accendi:internet", t("estianet.completa"), t("estianet.accendo"))}
+              </Button>
             </div>
           )}
 
@@ -648,7 +642,12 @@ export function EstiaNet(): React.ReactElement {
             I relay della comunità servono solo dove la Casa si fa trovare da
             fuori: su «local» non si usano relay (ADR 0045 §2).
           */}
-          {accesa && rete.mode === "internet" && <RelayComunita token={token} />}
+          {accesa && rete.mode === "internet" && (
+            <details>
+              <summary>{t("estianet.avanzate")}</summary>
+              <RelayComunita token={token} />
+            </details>
+          )}
 
           {/*
             In fondo, dove stanno le cose che si fanno una volta o mai: la prima

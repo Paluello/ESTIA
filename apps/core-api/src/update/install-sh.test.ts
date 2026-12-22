@@ -10,10 +10,17 @@ const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../.
 const INSTALL_SH = path.join(REPO, "install.sh");
 const CLI = path.join(REPO, "bin/estia");
 
+/**
+ * `estia aggiorna` scarica da main anche sé stesso e si sostituisce: qui
+ * sostituirebbe il `bin/estia` del repository, e i test proverebbero la
+ * versione pubblicata invece di questa. L'indirizzo che non esiste lo ferma.
+ */
+const SENZA_CLI_NUOVA = { ESTIA_CLI_URL: "file:///nessun-estia" };
+
 function sh(args: string[], env: NodeJS.ProcessEnv = {}): string {
   return execFileSync("sh", args, {
     encoding: "utf8",
-    env: { ...process.env, NO_COLOR: "1", ...env },
+    env: { ...process.env, NO_COLOR: "1", ...SENZA_CLI_NUOVA, ...env },
   });
 }
 
@@ -594,6 +601,79 @@ exit 0
     });
     const run = rigaRun(log);
     expect(run).toContain("--publish 4000:3000");
+    expect(run).toContain("--publish 4000:4000/udp");
     expect(run).not.toContain("8080");
+  });
+
+  it("dove il pannello è legato a un indirizzo solo non apre una porta nuova", () => {
+    const { bin, log } = prepara();
+    sh([CLI, "aggiorna"], { PATH: `${bin}:${process.env.PATH ?? ""}`, FINTO_LOG: log });
+    expect(rigaRun(log)).not.toContain("/udp");
+  });
+});
+
+/**
+ * La porta UDP del collegamento diretto (ADR 0045 §6) ha lo stesso numero del
+ * pannello e si apre da sola. Non deve mai impedire alla Casa di partire.
+ */
+describe("la porta UDP si apre da sola", () => {
+  function aggiorna(opzioni: { env?: string; porte?: string; occupata?: boolean }): string[] {
+    const root = mkdtempSync(path.join(tmpdir(), "estia-udp-"));
+    const log = path.join(root, "log");
+    const finto = `#!/bin/sh
+printf '%s\\n' "$*" >>"$FINTO_LOG"
+case "$1" in
+container | inspect)
+  case "$*" in
+  *compose.project*) ;;
+  *Config.Env*) printf '%s\\n' PATH=/usr/bin ESTIA_LINGUA=it $FINTO_ENV ;;
+  *PortBindings*) printf '%s\\n' $FINTO_PORTE ;;
+  *'ne .Destination'*) ;;
+  *Mounts*) printf '%s\\n' /volume1/docker/estia/data ;;
+  *NetworkSettings*) printf '%s\\n' 42633 ;;
+  esac
+  ;;
+run) case "$FINTO_OCCUPATA:$*" in 1:*/udp*) echo "listen udp4 0.0.0.0:42633: bind: address already in use" >&2; exit 125 ;; esac ;;
+esac
+exit 0
+`;
+    writeFileSync(path.join(root, "docker"), finto);
+    chmodSync(path.join(root, "docker"), 0o755);
+    sh([CLI, "aggiorna"], {
+      PATH: `${root}:${process.env.PATH ?? ""}`,
+      FINTO_ENV: opzioni.env ?? "",
+      FINTO_LOG: log,
+      FINTO_OCCUPATA: opzioni.occupata === true ? "1" : "",
+      FINTO_PORTE: opzioni.porte ?? "|42633|3000/tcp",
+    });
+
+    return readFileSync(log, "utf8")
+      .split("\n")
+      .filter((riga) => riga.startsWith("run "));
+  }
+
+  it("con il numero del pannello, dentro e fuori dal container", () => {
+    const [run] = aggiorna({});
+    expect(run).toContain("--publish 42633:3000/tcp");
+    expect(run).toContain("--publish 42633:42633/udp");
+    expect(run).toContain("--env ESTIA_UDP_PORT=42633");
+  });
+
+  it("quella già scelta resta, e non si ripete", () => {
+    const [run] = aggiorna({
+      env: "ESTIA_UDP_PORT=41641",
+      porte: "|42633|3000/tcp |41641|41641/udp",
+    });
+    expect(run?.match(/\/udp/g)).toHaveLength(1);
+    expect(run?.match(/ESTIA_UDP_PORT/g)).toHaveLength(1);
+    expect(run).toContain("--publish 41641:41641/udp");
+  });
+
+  it("se è occupata, la Casa parte senza", () => {
+    const run = aggiorna({ occupata: true });
+    expect(run).toHaveLength(2);
+    expect(run[1]).toContain("--publish 42633:3000/tcp");
+    expect(run[1]).not.toContain("udp");
+    expect(run[1]).not.toContain("ESTIA_UDP_PORT");
   });
 });

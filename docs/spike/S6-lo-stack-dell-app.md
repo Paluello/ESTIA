@@ -24,16 +24,16 @@ ADR 0044 §8 nominava un'altra ipotesi: _«un nucleo in Rust — iroh più una l
 
 ## Ambiente
 
-| Voce                   | Valore                                                                                                                                                  |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tauri                  | `tauri` 2.12.5, `tauri-build` 2.7.4, `@tauri-apps/cli` e `@tauri-apps/api` 2.12.4                                                                       |
-| iroh                   | `iroh` 1.4.1 (Rust) nel dispositivo; `@number0/iroh` 1.1.0 (Node) nella Casa, quello di `apps/core-api`                                                 |
-| MLS                    | `ts-mls` 1.6.2 da `apps/web`, ciphersuite `MLS_128_DHKEMP256_AES128GCM_SHA256_P256` ([ADR 0038](../adr/0038-mls-si-adotta-e-si-comincia-dal-web.md) §5) |
-| Cassaforte             | `keyring-core` 1.0.1 con un negozio per piattaforma (sotto); ChaCha20-Poly1305 0.10.1 per i file                                                        |
-| WebView misurate       | WebKitGTK 2.52 (l'app Tauri vera, su Linux, sotto Xvfb); Chromium 157 (Playwright)                                                                      |
-| Rust, Node             | 1.97.0, 22.23.5                                                                                                                                         |
-| Telefoni, Mac, Windows | **nessuno**                                                                                                                                             |
-| Materiale              | [`infra/spike-app/`](../../infra/spike-app/README.md), con i risultati grezzi in `risultati/`                                                           |
+| Voce                   | Valore                                                                                                                                                                  |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tauri                  | `tauri` 2.12.5, `tauri-build` 2.7.4, `@tauri-apps/cli` e `@tauri-apps/api` 2.12.4                                                                                       |
+| iroh                   | `iroh` 1.4.1 (Rust) nel dispositivo; `@number0/iroh` 1.1.0 (Node) nella Casa, quello di `apps/core-api`                                                                 |
+| MLS                    | `ts-mls` 1.6.2 da `apps/web`, ciphersuite `MLS_128_DHKEMP256_AES128GCM_SHA256_P256` ([ADR 0038](../adr/0038-mls-si-adotta-e-si-comincia-dal-web.md) §5)                 |
+| Cassaforte             | `keyring-core` 1.0.1 con un negozio per piattaforma (sotto); ChaCha20-Poly1305 0.10.1 per i file                                                                        |
+| WebView misurate       | WebKitGTK 2.52 (l'app Tauri vera, su Linux, sotto Xvfb); Chromium 157 (Playwright)                                                                                      |
+| Rust, Node             | 1.97.0, 22.23.5                                                                                                                                                         |
+| Telefoni, Mac, Windows | **nessuno**                                                                                                                                                             |
+| Materiale              | [`infra/spike-app/`](https://github.com/Paluello/ESTIA/tree/aaa69ed5e638c216ab15091a7a0082d5709f10e5/infra/spike-app/README.md), con i risultati grezzi in `risultati/` |
 
 ## Che cosa si è costruito
 
@@ -126,7 +126,7 @@ La seconda riga conta più di quanto sembri: l'app e la Casa aggiorneranno iroh 
 ## Limiti di questa prova
 
 - **Nessun telefono, nessun Mac, nessun Windows.** iOS e Android sono le due piattaforme per cui l'app esiste, e qui non c'è stata una misura su nessuna delle due. Che il codice della cassaforte compili per i loro target dice che le API sono quelle; non dice che a runtime il Keystore si inizializzi da solo dentro Tauri, come la libreria afferma.
-- **Il compilatore non ha prodotto un'app per telefono.** Il container non raggiunge l'SDK e l'NDK di Android, e Xcode esiste solo su macOS. Le istruzioni per farlo sono nel [README](../../infra/spike-app/README.md).
+- **Il compilatore non ha prodotto un'app per telefono.** Il container non raggiunge l'SDK e l'NDK di Android, e Xcode esiste solo su macOS. Le istruzioni per farlo sono nel [README](https://github.com/Paluello/ESTIA/tree/aaa69ed5e638c216ab15091a7a0082d5709f10e5/infra/spike-app/README.md).
 - **La rete vera non c'è stata.** Tutte le misure iroh sono in rete locale, dove la strada è diretta per costruzione. Il caso che decide, il telefono sui dati mobili con la Casa dietro un NAT, è la prova 4.
 - **La Casa è finta.** Risponde a `salute` e a `eco`. Portare l'API dei membri su uno stream iroh (ADR 0044 §4, _«la stessa API di oggi»_) è lavoro della milestone, e lo spike non ne misura il costo.
 - **Le notifiche non sono toccate.** ADR 0044 §7 le restringe a una scelta di fornitore; con Tauri passano da un plugin nativo, e restano da scegliere.
