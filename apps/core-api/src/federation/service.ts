@@ -4,6 +4,7 @@ import type { Frase } from "@estia/contracts";
 import { DomainError } from "../errors.js";
 import { detto, frase } from "../frasi.js";
 
+import { Connessioni, eChiusa } from "./connessioni.js";
 import type { AlpnService, InstanceEndpoint, IrohConnection } from "./endpoint.js";
 import { RemoteBudgets, type BudgetLevel } from "./limits.js";
 import { parseRelaySuggestion } from "./relays.js";
@@ -427,7 +428,57 @@ export interface InboundLimits {
   readTimeoutMs: number;
 }
 
-/** Fra `#ask` e `#chiedi`: allo scadere, chi chiede chiude la connessione. */
+/** La risposta a una domanda, e per che strada è arrivata. */
+interface Esito {
+  response: unknown;
+  via: ReachedVia;
+  remoteKey: string;
+}
+
+/** Quanto si aspetta prima di richiedere a una casa che ha detto «troppe richieste». */
+const PAUSA_SE_PIENA_MS = 1_000;
+
+/** Le letture di una chat, che hanno un budget loro dall'altra parte. */
+function eLetturaDiChat(request: ProtocolRequest): boolean {
+  switch (request.tipo) {
+    case "archivio":
+    case "chiavi-di-firma":
+    case "handshake-da":
+    case "segnaposto-da":
+      return true;
+    case "composizione":
+    case "group-info":
+    case "mazzo":
+      return request.azione === "leggi";
+    default:
+      return false;
+  }
+}
+
+/** Le domande che si possono fare due volte senza che di là cambi niente. */
+function eLettura(request: ProtocolRequest): boolean {
+  return (
+    eLetturaDiChat(request) ||
+    ["bacheca", "cerca", "immagine", "presentazione", "profilo"].includes(request.tipo)
+  );
+}
+
+/** I tipi della chat, che hanno i loro budget invece di quello ordinario. */
+const TIPI_DI_CHAT: ReadonlySet<ProtocolRequest["tipo"]> = new Set([
+  "archivio",
+  "chiavi",
+  "chiavi-di-firma",
+  "composizione",
+  "group-info",
+  "handshake",
+  "handshake-da",
+  "mazzo",
+  "membri",
+  "segnaposto",
+  "segnaposto-da",
+] as const);
+
+/** Fra `#ask` e `#chiedi`: allo scadere, chi chiede lascia la connessione. */
 interface Scadenza {
   scaduta: boolean;
   chiudi?: () => void;
@@ -491,6 +542,10 @@ export class FederationService implements AlpnService {
 
   /** Open connections by remote key, so that blocking can close them at once. */
   readonly #open = new Map<string, Set<IrohConnection>>();
+  /** Le connessioni aperte **da qui**, una per casa e riusate. */
+  readonly #connessioni: Connessioni;
+  /** Com'è andata l'ultima risposta di ciascuna casa. Solo in memoria: vale adesso. */
+  readonly #ultime = new Map<string, { via: ReachedVia; ritardoMs: number }>();
   readonly #inbound: InboundLimits;
   /** Connessioni aperte adesso da chiavi non collegate. */
   #fromStrangers = 0;
@@ -498,6 +553,7 @@ export class FederationService implements AlpnService {
   public constructor(options: FederationServiceOptions) {
     this.#remotes = options.remotes;
     this.#endpoint = options.endpoint;
+    this.#connessioni = new Connessioni((target) => this.#endpoint.connect(target, PROTOCOL_ALPN));
     this.#instanceName = options.instanceName;
     this.#budgets = options.budgets ?? new RemoteBudgets();
     this.#maxPendingIncoming = options.maxPendingIncoming ?? MAX_PENDING_INCOMING;
@@ -692,7 +748,9 @@ export class FederationService implements AlpnService {
       return errorResponse("non_collegata", "Questa istanza non risponde alle tue richieste.");
     }
 
-    if (!this.#budgets.allow(remoteKey, this.#budgetLevel(view, remoteKey))) {
+    const livello = this.#budgetLevel(view, remoteKey);
+
+    if (!this.#budgets.allowArrival(remoteKey, livello)) {
       return errorResponse(
         "troppe_richieste",
         "Troppe richieste in poco tempo. Riprova più tardi.",
@@ -722,6 +780,20 @@ export class FederationService implements AlpnService {
 
     if (request === undefined) {
       return errorResponse("interna", "Richiesta non interpretabile.");
+    }
+
+    // Il budget ordinario di una collegata, ora che si sa che cosa chiede: la
+    // chat ne ha di suoi, e una conversazione veloce non deve impedire di
+    // aprire un profilo.
+    if (
+      livello === "collegata" &&
+      !TIPI_DI_CHAT.has(request.tipo) &&
+      !this.#budgets.allow(remoteKey, livello)
+    ) {
+      return errorResponse(
+        "troppe_richieste",
+        "Troppe richieste in poco tempo. Riprova più tardi.",
+      );
     }
 
     return await this.#dispatch(remoteKey, view, request);
@@ -1297,7 +1369,7 @@ export class FederationService implements AlpnService {
       return errorResponse("richiesta_sconosciuta", "I messaggi non sono attivi.");
     }
 
-    if (!this.#budgets.allowDelivery(remoteKey)) {
+    if (!this.#budgets.allowChat(remoteKey)) {
       return errorResponse("troppe_richieste", "Troppe richieste in poco tempo.");
     }
 
@@ -1367,7 +1439,7 @@ export class FederationService implements AlpnService {
       return errorResponse("richiesta_sconosciuta", "Lo stato dei gruppi non è attivo.");
     }
 
-    if (!this.#budgets.allowDelivery(remoteKey)) {
+    if (!this.#allowStato(remoteKey, request.azione === "leggi")) {
       return errorResponse("troppe_richieste", "Troppe richieste in poco tempo.");
     }
 
@@ -1402,6 +1474,11 @@ export class FederationService implements AlpnService {
     return { ok: true, updatedAt: esito.updatedAt };
   }
 
+  /** Leggere lo stato di un gruppo è una lettura; depositarlo occupa disco. */
+  #allowStato(remoteKey: string, lettura: boolean): boolean {
+    return lettura ? this.#budgets.allowChat(remoteKey) : this.#budgets.allowDelivery(remoteKey);
+  }
+
   /** La visita all'archivio: le voci degli autori di qui, a chi partecipa. */
   #serveArchivio(
     remoteKey: string,
@@ -1411,15 +1488,22 @@ export class FederationService implements AlpnService {
       return errorResponse("richiesta_sconosciuta", "L'archivio non è attivo.");
     }
 
-    if (!this.#budgets.allowDelivery(remoteKey)) {
+    if (!this.#budgets.allowArchive(remoteKey)) {
       return errorResponse("troppe_richieste", "Troppe visite in poco tempo.");
     }
 
     const esito = this.#messaggi.vociPerCasa(request.conversazione, remoteKey, request.ids);
 
-    return esito === "rifiutato"
-      ? errorResponse("non_trovato", "Nessuna conversazione con questo nome.")
-      : { assenti: esito.assenti, ok: true, voci: esito.voci };
+    if (esito === "rifiutato") {
+      return errorResponse("non_trovato", "Nessuna conversazione con questo nome.");
+    }
+
+    this.#budgets.spendArchive(
+      remoteKey,
+      esito.voci.reduce((totale, voce) => totale + voce.busta.length, 0),
+    );
+
+    return { assenti: esito.assenti, ok: true, voci: esito.voci };
   }
 
   /**
@@ -1441,7 +1525,7 @@ export class FederationService implements AlpnService {
       return errorResponse("richiesta_sconosciuta", "I gruppi non sono attivi.");
     }
 
-    if (!this.#budgets.allowDelivery(remoteKey)) {
+    if (!this.#allowStato(remoteKey, request.azione === "leggi")) {
       return errorResponse("troppe_richieste", "Troppe richieste in poco tempo.");
     }
 
@@ -1511,7 +1595,7 @@ export class FederationService implements AlpnService {
       return errorResponse("richiesta_sconosciuta", "I segnaposto non sono attivi.");
     }
 
-    if (!this.#budgets.allowDelivery(remoteKey)) {
+    if (!this.#budgets.allowPush(remoteKey)) {
       return errorResponse("troppe_richieste", "Troppe spinte in poco tempo.");
     }
 
@@ -1538,7 +1622,7 @@ export class FederationService implements AlpnService {
       return errorResponse("richiesta_sconosciuta", "I segnaposto non sono attivi.");
     }
 
-    if (!this.#budgets.allowDelivery(remoteKey)) {
+    if (!this.#budgets.allowChat(remoteKey)) {
       return errorResponse("troppe_richieste", "Troppe richieste in poco tempo.");
     }
 
@@ -1570,7 +1654,7 @@ export class FederationService implements AlpnService {
       return errorResponse("richiesta_sconosciuta", "Gli handshake non sono attivi.");
     }
 
-    if (!this.#budgets.allowDelivery(remoteKey)) {
+    if (!this.#budgets.allowChat(remoteKey)) {
       return errorResponse("troppe_richieste", "Troppe richieste in poco tempo.");
     }
 
@@ -1631,11 +1715,7 @@ export class FederationService implements AlpnService {
     limit: number = MAX_RESPONSE_BYTES,
     /** Il tetto di **tempo**, che vale allo stesso modo per tutte (ADR 0041 §6). */
     timeoutMs?: number,
-  ): Promise<{
-    response: unknown;
-    via: ReachedVia;
-    remoteKey: string;
-  }> {
+  ): Promise<Esito> {
     const tetto = timeoutMs ?? this.#timeoutDomanda;
     const fine: Scadenza = { scaduta: false };
     const domanda = this.#chiedi(target, request, limit, fine);
@@ -1668,34 +1748,91 @@ export class FederationService implements AlpnService {
     request: ProtocolRequest,
     limit: number,
     fine: Scadenza = { scaduta: false },
-  ): Promise<{
-    response: unknown;
-    via: ReachedVia;
-    remoteKey: string;
-  }> {
-    const connection = await this.#endpoint.connect(target, PROTOCOL_ALPN);
-    fine.chiudi = () => connection.close(0n, []);
+  ): Promise<Esito> {
+    const prima = await this.#chiediUnaVolta(target, request, limit, fine);
 
-    try {
-      // Scaduta mentre ci si collegava: non si comincia nemmeno.
-      if (fine.scaduta) {
-        throw new Error("scaduta");
-      }
+    // Una casa piena si svuota in fretta: i suoi budget si ricaricano di
+    // continuo (`limits.ts`). Per una lettura di chat aspettare un attimo costa
+    // meno che dire a chi legge che non si può.
+    if (codiceDi(prima.response) !== "troppe_richieste" || !eLetturaDiChat(request)) {
+      return prima;
+    }
 
-      const stream = await connection.openBi();
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, PAUSA_SE_PIENA_MS).unref?.();
+    });
 
-      await writeMessage(stream, request);
+    return fine.scaduta ? prima : this.#chiediUnaVolta(target, request, limit, fine);
+  }
 
-      const response = await readMessage(stream, limit);
-      const selected = connection.paths().find((path) => path.isSelected);
+  /** Una domanda sulla connessione che c'è già, o su una nuova se non regge. */
+  async #chiediUnaVolta(
+    target: string,
+    request: ProtocolRequest,
+    limit: number,
+    fine: Scadenza,
+  ): Promise<Esito> {
+    const chiave = this.#endpoint.keyOf(target) ?? target.trim();
 
-      return {
-        remoteKey: connection.remoteId().toString(),
-        response,
-        via: selected?.isRelay === true ? "relay" : "diretto",
+    for (let tentativo = 0; ; tentativo++) {
+      const prestito = this.#connessioni.prendi(chiave, target);
+      fine.chiudi = () => {
+        // Chi tace si lascia: chi arriva dopo ne apre una nuova, e questa si
+        // chiude appena nessun altro la sta usando.
+        prestito.abbandona();
+        prestito.restituisci();
       };
-    } finally {
-      connection.close(0n, []);
+
+      // Finché la domanda non è partita per intero, l'altra casa non l'ha
+      // fatta: riprovare non la fa due volte.
+      let partita = false;
+      let connection: IrohConnection | undefined;
+
+      try {
+        connection = await prestito.connessa;
+
+        // Scaduta mentre ci si collegava: non si comincia nemmeno.
+        if (fine.scaduta) {
+          throw new Error("scaduta");
+        }
+
+        const stream = await connection.openBi();
+
+        await writeMessage(stream, request);
+        partita = true;
+
+        const response = await readMessage(stream, limit);
+        const selected = connection.paths().find((path) => path.isSelected);
+
+        const remoteKey = connection.remoteId().toString();
+        const via: ReachedVia = selected?.isRelay === true ? "relay" : "diretto";
+
+        if (selected !== undefined) {
+          this.#ultime.set(remoteKey, { ritardoMs: Math.round(selected.rttMs), via });
+        }
+
+        return { remoteKey, response, via };
+      } catch (error) {
+        const caduta = connection !== undefined && (!partita || eChiusa(connection));
+
+        if (caduta) {
+          prestito.abbandona();
+        }
+
+        // La connessione di prima era già morta e non lo si sapeva: capita
+        // quando l'altra casa si riavvia. Con una nuova si riprova una volta.
+        if (
+          !caduta ||
+          !prestito.riusata ||
+          tentativo > 0 ||
+          fine.scaduta ||
+          (partita && !eLettura(request))
+        ) {
+          throw error;
+        }
+      } finally {
+        prestito.restituisci();
+      }
     }
   }
 
@@ -2178,7 +2315,11 @@ export class FederationService implements AlpnService {
       // per chi scrive la conseguenza e' la stessa: nessuna chiave. Quello che
       // NON e' uguale e' la casa che non risponde affatto, ed e' il caso sotto.
       if (!isOk(response)) {
-        return { esito: "nessuna" };
+        // «Troppe richieste» non dice niente di quella persona: è una casa che
+        // adesso non può rispondere.
+        return codiceDi(response) === "troppe_richieste"
+          ? { esito: "irraggiungibile" }
+          : { esito: "nessuna" };
       }
 
       return Array.isArray(response.packages) && response.packages.length > 0
@@ -2214,6 +2355,7 @@ export class FederationService implements AlpnService {
     | { esito: "depositato" }
     | { esito: "indietro" }
     | { esito: "rifiutato" }
+    | { esito: "affollata" }
     | { esito: "irraggiungibile" }
   > {
     try {
@@ -2235,9 +2377,7 @@ export class FederationService implements AlpnService {
         return { esito: "depositato" };
       }
 
-      return codiceDi(response) === "epoch_superata"
-        ? { esito: "indietro" }
-        : { esito: "rifiutato" };
+      return codiceDi(response) === "epoch_superata" ? { esito: "indietro" } : rifiuto(response);
     } catch {
       return { esito: "irraggiungibile" };
     }
@@ -2257,6 +2397,7 @@ export class FederationService implements AlpnService {
     | { esito: "stato"; blob: string; epoch: number; updatedAt: string }
     | { esito: "assente" }
     | { esito: "rifiutato" }
+    | { esito: "affollata" }
     | { esito: "irraggiungibile" }
   > {
     try {
@@ -2267,7 +2408,7 @@ export class FederationService implements AlpnService {
       );
 
       if (!isOk(response)) {
-        return { esito: "rifiutato" };
+        return rifiuto(response);
       }
 
       if (
@@ -2299,6 +2440,7 @@ export class FederationService implements AlpnService {
     | { esito: "depositato"; updatedAt: string }
     | { esito: "indietro" }
     | { esito: "rifiutato" }
+    | { esito: "affollata" }
     | { esito: "irraggiungibile" }
   > {
     try {
@@ -2319,9 +2461,7 @@ export class FederationService implements AlpnService {
         };
       }
 
-      return codiceDi(response) === "epoch_superata"
-        ? { esito: "indietro" }
-        : { esito: "rifiutato" };
+      return codiceDi(response) === "epoch_superata" ? { esito: "indietro" } : rifiuto(response);
     } catch {
       return { esito: "irraggiungibile" };
     }
@@ -2342,6 +2482,7 @@ export class FederationService implements AlpnService {
         assenti: string[];
       }
     | { esito: "rifiutato" }
+    | { esito: "affollata" }
     | { esito: "irraggiungibile" }
   > {
     try {
@@ -2352,7 +2493,7 @@ export class FederationService implements AlpnService {
       );
 
       if (!isOk(response) || !Array.isArray(response.voci) || !Array.isArray(response.assenti)) {
-        return { esito: "rifiutato" };
+        return rifiuto(response);
       }
 
       // Si accettano solo voci chieste: una casa che rispondesse con altro
@@ -2386,6 +2527,7 @@ export class FederationService implements AlpnService {
   ): Promise<
     | { esito: "finestra"; da: number; a: number; voci: SegnapostoSulFilo[]; prossimo?: string }
     | { esito: "rifiutato" }
+    | { esito: "affollata" }
     | { esito: "irraggiungibile" }
   > {
     try {
@@ -2401,14 +2543,14 @@ export class FederationService implements AlpnService {
         typeof response.a !== "number" ||
         !Array.isArray(response.segnaposti)
       ) {
-        return { esito: "rifiutato" };
+        return rifiuto(response);
       }
 
       // Si rilegge ogni voce come se arrivasse da un'estranea: lo è. Una voce
       // malformata rende malformata la finestra, che non si applica a metà.
       const voci = response.segnaposti.map(leggiSegnaposto);
       if (voci.some((v) => v === undefined)) {
-        return { esito: "rifiutato" };
+        return rifiuto(response);
       }
 
       return {
@@ -2452,6 +2594,7 @@ export class FederationService implements AlpnService {
   ): Promise<
     | { esito: "composizione"; composizione: ComposizioneSulFilo }
     | { esito: "rifiutato" }
+    | { esito: "affollata" }
     | { esito: "irraggiungibile" }
   > {
     try {
@@ -2471,7 +2614,7 @@ export class FederationService implements AlpnService {
       const composizione = isOk(response) ? leggiComposizione(response.composizione) : undefined;
 
       return composizione === undefined
-        ? { esito: "rifiutato" }
+        ? rifiuto(response)
         : { composizione, esito: "composizione" };
     } catch {
       return { esito: "irraggiungibile" };
@@ -2506,6 +2649,7 @@ export class FederationService implements AlpnService {
     | { esito: "fatto"; composizione: ComposizioneSulFilo }
     | { esito: "negato"; motivo: string }
     | { esito: "rifiutato" }
+    | { esito: "affollata" }
     | { esito: "irraggiungibile" }
   > {
     try {
@@ -2521,7 +2665,7 @@ export class FederationService implements AlpnService {
       );
 
       if (!isOk(response)) {
-        return { esito: "rifiutato" };
+        return rifiuto(response);
       }
 
       if (response.fatto !== true) {
@@ -2531,7 +2675,7 @@ export class FederationService implements AlpnService {
       }
 
       const composizione = leggiComposizione(response.composizione);
-      return composizione === undefined ? { esito: "rifiutato" } : { composizione, esito: "fatto" };
+      return composizione === undefined ? rifiuto(response) : { composizione, esito: "fatto" };
     } catch {
       return { esito: "irraggiungibile" };
     }
@@ -2555,6 +2699,7 @@ export class FederationService implements AlpnService {
         prossimo?: string;
       }
     | { esito: "rifiutato" }
+    | { esito: "affollata" }
     | { esito: "irraggiungibile" }
   > {
     try {
@@ -2570,7 +2715,7 @@ export class FederationService implements AlpnService {
       );
 
       if (!isOk(response)) {
-        return { esito: "rifiutato" };
+        return rifiuto(response);
       }
 
       const voci = Array.isArray(response.handshake)
@@ -2616,7 +2761,11 @@ export class FederationService implements AlpnService {
       });
 
       if (!isOk(response)) {
-        return { esito: "nessuna" };
+        // «Troppe richieste» non dice niente di quella persona: è una casa che
+        // adesso non può rispondere.
+        return codiceDi(response) === "troppe_richieste"
+          ? { esito: "irraggiungibile" }
+          : { esito: "nessuna" };
       }
 
       const chiavi = Array.isArray(response.chiavi)
@@ -2892,6 +3041,8 @@ export class FederationService implements AlpnService {
     }
 
     this.#open.delete(key);
+    this.#connessioni.chiudi(key);
+    this.#ultime.delete(key);
 
     return record;
   }
@@ -2906,6 +3057,16 @@ export class FederationService implements AlpnService {
     this.#remotes.remove(key);
   }
 
+  /** La strada e il ritardo dell'ultima risposta di quella casa, da quando si è accesi. */
+  public collegamentoCon(publicKey: string): { via: ReachedVia; ritardoMs: number } | undefined {
+    return this.#ultime.get(publicKey);
+  }
+
+  /** Allo spegnimento: le connessioni aperte da qui non devono sopravvivere. */
+  public close(): void {
+    this.#connessioni.chiudiTutte();
+  }
+
   public forget(publicKey: string): boolean {
     const key = publicKey.trim();
 
@@ -2914,6 +3075,8 @@ export class FederationService implements AlpnService {
     }
 
     this.#open.delete(key);
+    this.#connessioni.chiudi(key);
+    this.#ultime.delete(key);
     this.#budgets.forget(key);
 
     return this.#remotes.remove(key);
@@ -3021,6 +3184,16 @@ function isFotoRemota(value: unknown): value is FotoRemota {
 }
 
 /** Il codice di una risposta d'errore, se ne ha uno. */
+/**
+ * Un no, distinguendo quello che vuol dire «non adesso»: chi ha fatto troppe
+ * domande non è stato messo alla porta, e non deve sentirsi dire «vietato».
+ */
+function rifiuto(response: unknown): { esito: "rifiutato" } | { esito: "affollata" } {
+  return codiceDi(response) === "troppe_richieste"
+    ? { esito: "affollata" }
+    : { esito: "rifiutato" };
+}
+
 function codiceDi(response: unknown): unknown {
   return typeof response === "object" && response !== null
     ? (response as { codice?: unknown }).codice

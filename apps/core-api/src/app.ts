@@ -901,6 +901,7 @@ export async function buildApp(
     battito.stop();
     svegliatore.chiudi();
     relayWatch.stop();
+    federation.close();
     backupSchedule.stop();
     await networkProbe.close();
     database.close();

@@ -87,6 +87,10 @@ export interface IrohConnection {
    */
   remoteId: () => { toString: () => string };
   paths: () => { isSelected: boolean; isRelay: boolean; rttMs: number }[];
+  /** Si risolve quando la connessione finisce, da qualunque parte. */
+  closed?: () => Promise<unknown>;
+  /** Perché è finita; `null` finché è aperta. */
+  closeReason?: () => string | null;
   close: (errorCode: bigint, reason: number[]) => void;
 }
 

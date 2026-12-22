@@ -10,14 +10,14 @@
 
 use std::{
     collections::BTreeMap,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::atomic::{AtomicU32, AtomicU64, Ordering},
     time::{Duration, Instant},
 };
 
 use anyhow::{anyhow, bail, Context, Result};
 use iroh::{
-    endpoint::{presets, Connection},
-    Endpoint, EndpointAddr, EndpointId, SecretKey,
+    endpoint::{presets, Connection, RecvStream},
+    Endpoint, EndpointAddr, EndpointId, SecretKey, TransportAddr,
 };
 use iroh_tickets::endpoint::EndpointTicket;
 use serde::{Deserialize, Serialize};
@@ -40,6 +40,62 @@ pub const ATTESA_STREAM: Duration = Duration::from_secs(15);
 /// ciascuna per [`ATTESA_COLLEGAMENTO`]: con la Casa spenta l'app non resta
 /// minuti a caricare.
 pub const PAUSA_DOPO_GUASTO: Duration = Duration::from_secs(10);
+
+/// Appena mandata una domanda, da una connessione viva torna subito almeno la
+/// conferma di QUIC, anche se la Casa ci pensa a lungo. Se in questo tempo non
+/// arriva **nessun** pacchetto, la connessione è morta: è il caso del telefono
+/// passato dal Wi-Fi ai dati.
+pub const SILENZIO_DOPO_LA_DOMANDA: Duration = Duration::from_secs(5);
+/// Dopo la prima conferma iroh si fa sentire ogni cinque secondi: tre battiti
+/// persi di fila e la connessione è morta.
+pub const SILENZIO_NELL_ATTESA: Duration = Duration::from_secs(15);
+/// Quanto si aspetta prima di rifare una lettura che la Casa ha rifiutato
+/// perché le domande erano troppe.
+const PAUSA_SE_PIENA: Duration = Duration::from_secs(2);
+
+/// Com'è adesso il collegamento con la Casa, per la Diagnostica.
+#[derive(uniffi::Record, Debug, Clone, PartialEq, Eq)]
+pub struct StatoCollegamento {
+    /// Senza passare da un relay.
+    pub diretto: bool,
+    /// Il relay da cui si passa, quando non è diretto.
+    pub relay: Option<String>,
+    /// Andata e ritorno sulla strada scelta, in millisecondi.
+    pub ritardo_ms: u32,
+    /// Quanto è costato l'ultimo collegamento, in millisecondi.
+    pub collegamento_ms: u32,
+    /// Quanto ha impiegato l'ultima risposta, attese lunghe escluse.
+    pub risposta_ms: u32,
+}
+
+fn millisecondi(d: Duration) -> u32 {
+    u32::try_from(d.as_millis()).unwrap_or(u32::MAX)
+}
+
+/// Finisce quando la connessione tace: vedi [`SILENZIO_DOPO_LA_DOMANDA`].
+async fn silenzio(connessione: &Connection) {
+    let mut ricevuti = connessione.stats().udp_rx.datagrams;
+    let mut sentito = Instant::now();
+    let mut soglia = SILENZIO_DOPO_LA_DOMANDA;
+    loop {
+        tokio::time::sleep(Duration::from_millis(250)).await;
+        let adesso = connessione.stats().udp_rx.datagrams;
+        if adesso != ricevuti {
+            ricevuti = adesso;
+            sentito = Instant::now();
+            soglia = SILENZIO_NELL_ATTESA;
+        } else if sentito.elapsed() >= soglia {
+            return;
+        }
+    }
+}
+
+/// Com'è finita una domanda già partita.
+enum Finita {
+    Risposta(Risposta),
+    /// Una lettura su una connessione morta: si può rifare.
+    Muta,
+}
 
 /// La Casa di questo dispositivo, come la si ricorda fra un avvio e l'altro.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -95,6 +151,10 @@ pub struct Rete {
     generazione: AtomicU64,
     /// L'ultimo collegamento fallito, per [`PAUSA_DOPO_GUASTO`].
     fallito: std::sync::Mutex<Option<(Casa, Instant)>>,
+    /// Per la Diagnostica: quanto sono durati l'ultimo collegamento e
+    /// l'ultima risposta, in millisecondi.
+    collegamento_ms: AtomicU32,
+    risposta_ms: AtomicU32,
 }
 
 impl Rete {
@@ -112,6 +172,8 @@ impl Rete {
             connessione: Mutex::new(None),
             generazione: AtomicU64::new(0),
             fallito: std::sync::Mutex::new(None),
+            collegamento_ms: AtomicU32::new(0),
+            risposta_ms: AtomicU32::new(0),
         })
     }
 
@@ -231,9 +293,42 @@ impl Rete {
         serde_json::from_slice(&grezzo).map_err(|_| anyhow!("accesso non accettato"))
     }
 
+    /// Il telefono è passato da una rete a un'altra, o l'app è tornata in
+    /// primo piano. iroh su Android non se ne accorge da solo e va avvisato;
+    /// e un collegamento fallito sulla rete di prima non dice niente di quella
+    /// di adesso.
+    pub async fn rete_cambiata(&self) {
+        *self.fallito.lock().unwrap() = None;
+        self.endpoint.network_change().await;
+    }
+
+    /// Com'è il collegamento adesso. `None` se non ce n'è uno aperto.
+    pub fn stato(&self) -> Option<StatoCollegamento> {
+        // Se qualcuno si sta collegando non lo si aspetta: per ora non c'è.
+        let guardia = self.connessione.try_lock().ok()?;
+        let (_, connessione) = guardia.as_ref()?;
+        if connessione.close_reason().is_some() {
+            return None;
+        }
+        let strade = connessione.paths();
+        let scelta = strade.iter().find(|s| s.is_selected())?;
+        Some(StatoCollegamento {
+            diretto: !scelta.is_relay(),
+            relay: match scelta.remote_addr() {
+                TransportAddr::Relay(url) => Some(url.to_string()),
+                _ => None,
+            },
+            ritardo_ms: millisecondi(scelta.rtt()),
+            collegamento_ms: self.collegamento_ms.load(Ordering::Relaxed),
+            risposta_ms: self.risposta_ms.load(Ordering::Relaxed),
+        })
+    }
+
     /// Una richiesta dell'API dei membri. Riusa la connessione; se è caduta ne
     /// apre una nuova e riprova **una volta**, e solo se la richiesta non era
-    /// partita (altrimenti un POST si farebbe due volte).
+    /// partita (altrimenti un POST si farebbe due volte). Una lettura invece
+    /// si può sempre rifare: se la connessione muore mentre aspetta, o la Casa
+    /// dice «troppe richieste», si riprova una volta.
     pub async fn chiedi(
         &self,
         casa: &Casa,
@@ -244,7 +339,53 @@ impl Rete {
             bail!("corpo oltre il tetto di {TETTO_CORPO_RICHIESTA} byte");
         }
         let cornice = incornicia(&intestazione)?;
+        let lettura = intestazione.metodo == "GET";
+        // L'attesa lunga delle novità dura quanto deve: non è un tempo di
+        // risposta da mostrare.
+        let attesa_lunga = intestazione
+            .percorso
+            .starts_with("/api/v1/conversazioni/novita");
 
+        for tentativo in 0..2 {
+            let ultima = tentativo == 1;
+            let (connessione, ricezione, partita) = self.manda(casa, &cornice, &corpo).await?;
+            match Self::aspetta(&connessione, ricezione, lettura && !ultima).await? {
+                Finita::Risposta(r) if r.stato == 429 && lettura && !ultima => {
+                    tokio::time::sleep(PAUSA_SE_PIENA).await;
+                }
+                Finita::Risposta(r) => {
+                    if !attesa_lunga {
+                        self.risposta_ms
+                            .store(millisecondi(partita.elapsed()), Ordering::Relaxed);
+                    }
+                    return Ok(r);
+                }
+                Finita::Muta => self.lascia(&connessione).await,
+            }
+        }
+        bail!("la Casa non risponde")
+    }
+
+    /// Smette di usare una connessione morta per le domande nuove, **senza
+    /// chiuderla**: un messaggio che ci sta sopra può ancora farcela se la rete
+    /// torna, e si chiude da sola quando nessuno la tiene più.
+    async fn lascia(&self, morta: &Connection) {
+        let mut guardia = self.connessione.lock().await;
+        if guardia
+            .as_ref()
+            .is_some_and(|(_, c)| c.stable_id() == morta.stable_id())
+        {
+            *guardia = None;
+        }
+    }
+
+    /// Apre lo stream e manda la richiesta, su una connessione buona.
+    async fn manda(
+        &self,
+        casa: &Casa,
+        cornice: &[u8],
+        corpo: &[u8],
+    ) -> Result<(Connection, RecvStream, Instant)> {
         let generazione = self.generazione.load(Ordering::SeqCst);
         let mut guardia = self.connessione.lock().await;
         if self.generazione.load(Ordering::SeqCst) != generazione {
@@ -264,8 +405,13 @@ impl Rete {
                     if appena {
                         bail!("la Casa non risponde");
                     }
+                    let inizio = Instant::now();
                     let c = match self.collega(casa, ALPN_DISPOSITIVO).await {
-                        Ok(c) => c,
+                        Ok(c) => {
+                            self.collegamento_ms
+                                .store(millisecondi(inizio.elapsed()), Ordering::Relaxed);
+                            c
+                        }
                         Err(e) => {
                             *self.fallito.lock().unwrap() = Some((casa.clone(), Instant::now()));
                             return Err(e);
@@ -281,7 +427,7 @@ impl Rete {
             // serratura per sempre, e ogni altra domanda dietro di lui: l'app
             // resterebbe a caricare all'infinito.
             let aperto = tokio::time::timeout(ATTESA_STREAM, connessione.open_bi()).await;
-            let (mut invio, mut ricezione) = match aperto {
+            let (mut invio, ricezione) = match aperto {
                 Ok(Ok(stream)) => stream,
                 Ok(Err(_)) | Err(_) if tentativo == 0 => {
                     connessione.close(0u32.into(), b"");
@@ -297,29 +443,48 @@ impl Rete {
             };
             // Da qui la richiesta è partita: niente più tentativi.
             drop(guardia);
+            let partita = Instant::now();
             tokio::time::timeout(ATTESA_RISPOSTA, async {
-                invio.write_all(&cornice).await?;
-                invio.write_all(&corpo).await?;
+                invio.write_all(cornice).await?;
+                invio.write_all(corpo).await?;
                 invio.finish()?;
                 anyhow::Ok(())
             })
             .await
             .map_err(|_| anyhow!("la Casa non riceve la richiesta"))??;
-            let grezzo = tokio::time::timeout(
-                ATTESA_RISPOSTA,
-                ricezione.read_to_end(4 + TETTO_INTESTAZIONE + TETTO_CORPO_RISPOSTA),
-            )
-            .await
-            .map_err(|_| anyhow!("la Casa non ha risposto entro il tempo"))?
-            .context("risposta interrotta")?;
-            let (testa, corpo): (IntestazioneRisposta, _) = scomponi(&grezzo)?;
-            return Ok(Risposta {
-                stato: testa.stato,
-                intestazioni: testa.intestazioni,
-                corpo: corpo.to_vec(),
-            });
+            return Ok((connessione, ricezione, partita));
         }
         bail!("la Casa non accetta la connessione")
+    }
+
+    /// Aspetta la risposta. Con `si_rifa` una connessione morta non fa
+    /// aspettare fino in fondo: si torna indietro e si riprova.
+    async fn aspetta(
+        connessione: &Connection,
+        mut ricezione: RecvStream,
+        si_rifa: bool,
+    ) -> Result<Finita> {
+        let leggi = tokio::time::timeout(
+            ATTESA_RISPOSTA,
+            ricezione.read_to_end(4 + TETTO_INTESTAZIONE + TETTO_CORPO_RISPOSTA),
+        );
+        let grezzo = tokio::select! {
+            letto = leggi => letto.map_err(|_| anyhow!("la Casa non ha risposto entro il tempo"))?,
+            () = silenzio(connessione), if si_rifa => return Ok(Finita::Muta),
+        };
+        let grezzo = match grezzo {
+            Ok(grezzo) => grezzo,
+            // Caduta mentre si aspettava: la Casa si è riavviata, o la rete è
+            // cambiata.
+            Err(_) if si_rifa && connessione.close_reason().is_some() => return Ok(Finita::Muta),
+            Err(e) => return Err(e).context("risposta interrotta"),
+        };
+        let (testa, corpo): (IntestazioneRisposta, _) = scomponi(&grezzo)?;
+        Ok(Finita::Risposta(Risposta {
+            stato: testa.stato,
+            intestazioni: testa.intestazioni,
+            corpo: corpo.to_vec(),
+        }))
     }
 
     /// Una domanda su una connessione nuova, chiusa subito dopo: per chi

@@ -171,6 +171,8 @@ export interface ReteFraCase {
     /** Un altro commit ha già creato quell'epoch: si rifà sull'epoch nuova (§3). */
     | { esito: "indietro" }
     | { esito: "rifiutato" }
+    /** Ha risposto «troppe richieste»: non è un no, è un «non adesso». */
+    | { esito: "affollata" }
     | { esito: "irraggiungibile" }
   >;
   coda: (
@@ -183,6 +185,8 @@ export interface ReteFraCase {
     // niente qui.
     | { esito: "coda"; handshake: Omit<HandshakeRecord, "seq">[]; prossimo?: string }
     | { esito: "rifiutato" }
+    /** Ha risposto «troppe richieste»: non è un no, è un «non adesso». */
+    | { esito: "affollata" }
     | { esito: "irraggiungibile" }
   >;
   /** `GroupInfo` o mazzo, letti presso chi ordina e **non conservati qui**. */
@@ -194,6 +198,8 @@ export interface ReteFraCase {
     | { esito: "stato"; blob: string; epoch: number; updatedAt: string }
     | { esito: "assente" }
     | { esito: "rifiutato" }
+    /** Ha risposto «troppe richieste»: non è un no, è un «non adesso». */
+    | { esito: "affollata" }
     | { esito: "irraggiungibile" }
   >;
   depositaStato: (
@@ -205,6 +211,8 @@ export interface ReteFraCase {
     | { esito: "depositato"; updatedAt: string }
     | { esito: "indietro" }
     | { esito: "rifiutato" }
+    /** Ha risposto «troppe richieste»: non è un no, è un «non adesso». */
+    | { esito: "affollata" }
     | { esito: "irraggiungibile" }
   >;
   /**
@@ -224,6 +232,8 @@ export interface ReteFraCase {
         assenti: string[];
       }
     | { esito: "rifiutato" }
+    /** Ha risposto «troppe richieste»: non è un no, è un «non adesso». */
+    | { esito: "affollata" }
     | { esito: "irraggiungibile" }
   >;
   /** I segnaposto dopo un cursore, chiesti alla casa custode (`segnaposto-da`). */
@@ -234,6 +244,8 @@ export interface ReteFraCase {
   ) => Promise<
     | ({ esito: "finestra" } & FinestraSegnaposti)
     | { esito: "rifiutato" }
+    /** Ha risposto «troppe richieste»: non è un no, è un «non adesso». */
+    | { esito: "affollata" }
     | { esito: "irraggiungibile" }
   >;
   /**
@@ -266,6 +278,8 @@ export interface ReteFraCase {
   ) => Promise<
     | { esito: "composizione"; composizione: Composizione }
     | { esito: "rifiutato" }
+    /** Ha risposto «troppe richieste»: non è un no, è un «non adesso». */
+    | { esito: "affollata" }
     | { esito: "irraggiungibile" }
   >;
   /** La composizione, detta da chi ordina a una casa che custodisce. Best effort. */
@@ -287,6 +301,8 @@ export interface ReteFraCase {
     | { esito: "fatto"; composizione: Composizione }
     | { esito: "negato"; motivo: MotivoDiRifiuto }
     | { esito: "rifiutato" }
+    /** Ha risposto «troppe richieste»: non è un no, è un «non adesso». */
+    | { esito: "affollata" }
     | { esito: "irraggiungibile" }
   >;
   /**
@@ -1082,6 +1098,10 @@ export class MessaggiService {
 
     if (esito.esito === "irraggiungibile") {
       throw casaCheOrdinaSpenta();
+    }
+
+    if (esito.esito === "affollata") {
+      throw new DomainError("troppe_richieste", 429);
     }
 
     if (esito.esito === "rifiutato") {
@@ -1972,7 +1992,7 @@ export class MessaggiService {
       for (;;) {
         const esito = await rete.segnapostiDa(casa, conversazioneId, dopo);
 
-        if (esito.esito === "irraggiungibile") {
+        if (esito.esito === "irraggiungibile" || esito.esito === "affollata") {
           irraggiungibili.push(casa);
           break;
         }
@@ -2138,7 +2158,7 @@ export class MessaggiService {
         const esito = await this.rete.visitaArchivio(casa, conversazioneId, lotto);
 
         if (esito.esito !== "voci") {
-          if (esito.esito === "irraggiungibile") {
+          if (esito.esito === "irraggiungibile" || esito.esito === "affollata") {
             nonRispondono.add(casa);
           }
           lotto.forEach((id) => nonDisponibili.add(`${casa}/${id}`));
@@ -2297,6 +2317,10 @@ export class MessaggiService {
         throw commitSuperato();
       }
 
+      if (esito.esito === "affollata") {
+        throw new DomainError("troppe_richieste", 429);
+      }
+
       if (esito.esito === "rifiutato") {
         throw new DomainError("forbidden", 403);
       }
@@ -2361,6 +2385,10 @@ export class MessaggiService {
         throw casaCheOrdinaSpenta();
       }
 
+      if (esito.esito === "affollata") {
+        throw new DomainError("troppe_richieste", 429);
+      }
+
       if (esito.esito === "rifiutato") {
         throw new DomainError("forbidden", 403);
       }
@@ -2420,6 +2448,10 @@ export class MessaggiService {
       throw casaCheOrdinaSpenta();
     }
 
+    if (esito.esito === "affollata") {
+      throw new DomainError("troppe_richieste", 429);
+    }
+
     if (esito.esito === "rifiutato") {
       throw new DomainError("forbidden", 403);
     }
@@ -2448,6 +2480,10 @@ export class MessaggiService {
 
     if (esito.esito === "indietro") {
       throw new DomainError("conflict", 409);
+    }
+
+    if (esito.esito === "affollata") {
+      throw new DomainError("troppe_richieste", 429);
     }
 
     if (esito.esito === "rifiutato") {
