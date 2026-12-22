@@ -38,7 +38,7 @@ scatta() {
 xcrun simctl ui "$simulatore" appearance light
 # La prima apertura è lenta: si butta.
 scatta home prima && rm -f "$fuori/prima.png"
-for s in home rete messaggi notifiche profilo profilo-rete persona casa vicina spenta vicine post scrivi scrivi-rete impostazioni invito cerca stretta; do
+for s in home rete messaggi notifiche profilo profilo-rete persona casa vicina spenta vicine post scrivi scrivi-rete impostazioni impostazioni-giu trovarti invito cerca stretta; do
   scatta "$s" "$s"
 done
 xcrun simctl ui "$simulatore" appearance dark

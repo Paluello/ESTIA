@@ -14,6 +14,10 @@ enum Tema {
     static let superficie = Color(chiaro: 0xFFFFFF, scuro: 0x0C1210)
     /// Il grigio tenue di riquadri, campi e pulsanti quieti.
     static let superficie2 = Color(chiaro: 0xEEF1EF, scuro: 0x1C2521)
+    /// Le pagine fatte come le Impostazioni dell'iPhone: fondo grigio, gruppi
+    /// di righe bianche. Al buio è il contrario: gruppi più chiari del fondo.
+    static let fondoGruppi = Color(chiaro: 0xF0F3F1, scuro: 0x0C1210)
+    static let rigaGruppo = Color(chiaro: 0xFFFFFF, scuro: 0x1C2521)
     /// Un titolo che c'è ma non è quello acceso («Rete» mentre guardi la Casa).
     static let spento = Color(chiaro: 0x6F7A75, scuro: 0x7C8983)
     static let bordo = Color(chiaro: 0xE1E6E3, scuro: 0x232D29)

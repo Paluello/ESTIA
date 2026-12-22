@@ -117,16 +117,44 @@ final class PersoneDellaCasa: ObservableObject {
     }
 }
 
-/// Una riga d'impostazione: il nome, e a destra il valore di adesso. La
-/// freccetta la mette la navigazione, quindi c'è solo dove si apre qualcosa.
-/// `spenta` aggiunge il lucchetto.
+/// I fondi delle icone nelle impostazioni: i colori dell'app, abbastanza scuri
+/// da reggere il segno bianco di giorno e di notte.
+enum ColoreIcona {
+    case ardesia, bosco, ocra, terracotta, notte, grigio, rosso
+
+    var colore: Color {
+        switch self {
+        case .ardesia: Color(chiaro: 0x2F6480, scuro: 0x2F6480)
+        case .bosco: Color(chiaro: 0x2A6B4C, scuro: 0x2A6B4C)
+        case .ocra: Color(chiaro: 0xB37A0E, scuro: 0xB37A0E)
+        case .terracotta: Color(chiaro: 0xA8502F, scuro: 0xA8502F)
+        case .notte: Color(chiaro: 0x2B3A4A, scuro: 0x43566A)
+        case .grigio: Color(chiaro: 0x6F7A75, scuro: 0x6F7A75)
+        case .rosso: Color(chiaro: 0xBC3B26, scuro: 0xBC3B26)
+        }
+    }
+}
+
+/// Una riga d'impostazione come nelle Impostazioni dell'iPhone: l'icona nel suo
+/// quadratino, il nome, e a destra il valore di adesso. La freccetta la mette
+/// la navigazione, quindi c'è solo dove si apre qualcosa. `spenta` aggiunge il
+/// lucchetto.
 struct RigaImpostazione: View {
     let titolo: String
     var valore: String?
+    let simbolo: String
+    let colore: ColoreIcona
     var spenta = false
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 14) {
+            Image(systemName: simbolo)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(colore.colore, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .opacity(spenta ? 0.5 : 1)
+                .accessibilityHidden(true)
             Text(titolo)
                 .font(Tema.corpo())
                 .foregroundStyle(spenta ? Tema.testoTenue : Tema.testo)
@@ -138,12 +166,11 @@ struct RigaImpostazione: View {
                     .accessibilityLabel(Frasi.t("app_ui.solo_admin.etichetta"))
             } else if let valore {
                 Text(valore)
-                    .font(Tema.corpo(.callout))
+                    .font(Tema.corpo())
                     .foregroundStyle(Tema.testoTenue)
                     .lineLimit(1)
             }
         }
-        .frame(minHeight: 38)
         .contentShape(Rectangle())
     }
 }

@@ -19,19 +19,19 @@ struct SchermataEliminaAccount: View {
                     .font(Tema.corpo())
                     .foregroundStyle(Tema.testo)
             }
-            .listRowBackground(Tema.superficie)
+            .listRowBackground(Tema.rigaGruppo)
 
             Section {
                 SecureField(Frasi.t("account.elimina.password"), text: $password)
                     .textContentType(.password)
             }
-            .listRowBackground(Tema.superficie)
+            .listRowBackground(Tema.rigaGruppo)
 
             if let errore {
                 Section {
                     Text(errore).foregroundStyle(Tema.pericolo)
                 }
-                .listRowBackground(Tema.superficie)
+                .listRowBackground(Tema.rigaGruppo)
             }
 
             Section {
@@ -46,10 +46,10 @@ struct SchermataEliminaAccount: View {
                 }
                 .disabled(password.isEmpty || lavoro)
             }
-            .listRowBackground(Tema.superficie)
+            .listRowBackground(Tema.rigaGruppo)
         }
         .scrollContentBackground(.hidden)
-        .background(Tema.sfondo)
+        .background(Tema.fondoGruppi)
         .navigationTitle(Frasi.t("account.elimina.titolo"))
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(

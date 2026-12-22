@@ -42,8 +42,8 @@ struct Profilo: View {
     }
 }
 
-/// Le impostazioni: righe piane, senza icone, col valore attuale a destra. La
-/// freccetta dice che si apre una pagina.
+/// Le impostazioni, fatte come quelle dell'iPhone: in cima chi sei, poi gruppi
+/// di righe con l'icona colorata, il valore di adesso e la freccetta.
 struct SchermataImpostazioni: View {
     @EnvironmentObject private var casa: Casa
     @EnvironmentObject private var persone: PersoneDellaCasa
@@ -61,105 +61,142 @@ struct SchermataImpostazioni: View {
 
     var body: some View {
         List {
-            Section {
-                Button {
-                    modifica = true
-                } label: {
-                    HStack {
-                        RigaImpostazione(titolo: Frasi.t("app_ui.profilo_e_foto"))
-                        // Come quella che l'elenco mette alle altre righe.
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.tertiary)
-                            .accessibilityHidden(true)
+            if let utente = casa.utente {
+                Section {
+                    Button {
+                        modifica = true
+                    } label: {
+                        HStack(spacing: 14) {
+                            Avatar(nome: utente.displayName, chiave: utente.username, lato: 60, foto: utente.avatarId)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(utente.displayName)
+                                    .font(Tema.misura(21, relativo: .title3, peso: .semibold))
+                                    .foregroundStyle(Tema.testo)
+                                Text(Frasi.t("app_ui.impostazioni.profilo"))
+                                    .font(Tema.corpo(.footnote))
+                                    .foregroundStyle(Tema.testoTenue)
+                            }
+                            Spacer(minLength: 0)
+                            // Come quella che l'elenco mette alle altre righe.
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(.tertiary)
+                                .accessibilityHidden(true)
+                        }
+                        .padding(.vertical, 4)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
+                .listRowBackground(Tema.rigaGruppo)
+            }
+
+            Section {
                 NavigationLink {
                     SchermataPresenza()
                 } label: {
-                    RigaImpostazione(titolo: Frasi.t("app_ui.chi_ti_trova"), valore: profilo?.presence.corta)
+                    RigaImpostazione(titolo: Frasi.t("app_ui.chi_ti_trova"), valore: profilo?.presence.corta,
+                                     simbolo: "eye.fill", colore: .ardesia)
                 }
                 NavigationLink {
                     ElencoDispositivi(cambiato: { conta($0) })
                 } label: {
                     RigaImpostazione(titolo: Frasi.t("app_dispositivi.titolo"),
                                      valore: inAttesa ? Frasi.t("chiavi.in_attesa.titolo")
-                                         : richieste > 0 ? Frasi.n("app_ui.da_approvare", richieste) : nil)
+                                         : richieste > 0 ? Frasi.n("app_ui.da_approvare", richieste) : nil,
+                                     simbolo: "iphone", colore: .bosco)
                 }
-            } header: {
-                testa(Frasi.t("app_ui.impostazioni.tu"))
             }
+            .listRowBackground(Tema.rigaGruppo)
 
             Section {
                 NavigationLink(value: PaginaEstia.casa) {
-                    RigaImpostazione(titolo: Frasi.t("app_ui.casa.chi_abita"),
-                                     valore: casa.istanza.map { "\($0.memberCount)" })
+                    HStack(spacing: 14) {
+                        if let chiave = casa.istanza?.publicKey {
+                            Piastrella(chiave: chiave, lato: 30)
+                        }
+                        Text(casa.nomeIstanza)
+                            .font(Tema.corpo())
+                            .foregroundStyle(Tema.testo)
+                        Spacer(minLength: 8)
+                        if let n = casa.istanza?.memberCount {
+                            Text(Frasi.n("app_ui.persone", n))
+                                .font(Tema.corpo())
+                                .foregroundStyle(Tema.testoTenue)
+                                .lineLimit(1)
+                        }
+                    }
                 }
                 NavigationLink(value: PaginaEstia.caseVicine) {
-                    RigaImpostazione(titolo: Frasi.t("app_ui.case_vicine"))
+                    RigaImpostazione(titolo: Frasi.t("app_ui.case_vicine"), simbolo: "house.fill", colore: .ocra)
                 }
-                rigaAmministrazione(titolo: Frasi.t("app_ui.invita"), azione: Frasi.t("app_ui.solo_admin.invitare")) {
+                rigaAmministrazione(titolo: Frasi.t("app_ui.invita"), simbolo: "person.fill.badge.plus", colore: .bosco,
+                                    azione: Frasi.t("app_ui.solo_admin.invitare")) {
                     SchermataInvito()
                 }
-                rigaAmministrazione(titolo: Frasi.t("inviti.chi_ha_chiesto"), azione: Frasi.t("app_ui.solo_admin.accogliere")) {
+                rigaAmministrazione(titolo: Frasi.t("inviti.chi_ha_chiesto"), simbolo: "hand.raised.fill", colore: .terracotta,
+                                    azione: Frasi.t("app_ui.solo_admin.accogliere")) {
                     SchermataRichieste()
                 }
-                rigaAmministrazione(titolo: Frasi.t("app_ui.rete_estia"), azione: Frasi.t("app_ui.solo_admin.rete")) {
+                rigaAmministrazione(titolo: Frasi.t("app_ui.rete_estia"), simbolo: "globe", colore: .ardesia,
+                                    azione: Frasi.t("app_ui.solo_admin.rete")) {
                     PaginaDalPannello(titolo: Frasi.t("app_ui.rete_estia"))
                 }
-                rigaAmministrazione(titolo: Frasi.t("app_ui.copie"), azione: Frasi.t("app_ui.solo_admin.backup")) {
+                rigaAmministrazione(titolo: Frasi.t("app_ui.copie"), simbolo: "externaldrive.fill", colore: .grigio,
+                                    azione: Frasi.t("app_ui.solo_admin.backup")) {
                     PaginaDalPannello(titolo: Frasi.t("app_ui.copie"))
                 }
-            } header: {
-                testa(casa.nomeIstanza)
             }
+            .listRowBackground(Tema.rigaGruppo)
 
             Section {
-                Picker(Frasi.t("menu.aspetto"), selection: $aspetto) {
+                Picker(selection: $aspetto) {
                     ForEach(Aspetto.allCases) { a in
                         Text(a.nome).tag(a)
                     }
+                } label: {
+                    RigaImpostazione(titolo: Frasi.t("menu.aspetto"), simbolo: "circle.lefthalf.filled", colore: .notte)
                 }
-                .pickerStyle(.segmented)
-                .listRowSeparator(.hidden)
+                .pickerStyle(.menu)
+                .font(Tema.corpo())
+                .tint(Tema.testoTenue)
                 NavigationLink(value: PaginaEstia.icona) {
-                    RigaImpostazione(titolo: Frasi.t("app_ui.icona"), valore: IconaApp.attuale.nome)
+                    RigaImpostazione(titolo: Frasi.t("app_ui.icona"), valore: IconaApp.attuale.nome,
+                                     simbolo: "app.fill", colore: .terracotta)
                 }
-            } header: {
-                testa(Frasi.t("menu.aspetto"))
             }
+            .listRowBackground(Tema.rigaGruppo)
 
             Section {
                 NavigationLink(destination: SchermataDiagnostica()) {
-                    RigaImpostazione(titolo: Frasi.t("app_ui.diagnostica"))
+                    RigaImpostazione(titolo: Frasi.t("app_ui.diagnostica"), simbolo: "stethoscope", colore: .grigio)
                 }
                 NavigationLink(destination: SchermataEliminaAccount()) {
-                    RigaImpostazione(titolo: Frasi.t("account.elimina.titolo"))
+                    RigaImpostazione(titolo: Frasi.t("account.elimina.titolo"), simbolo: "trash.fill", colore: .rosso)
                 }
-            } header: {
-                testa(Frasi.t("nav.altro"))
             }
+            .listRowBackground(Tema.rigaGruppo)
 
             Section {
-                Button(Frasi.t("dispositivi.esci_da_questo"), role: .destructive) {
+                Button(role: .destructive) {
                     Task {
                         rischio = await casa.rischioDiUscire()
                         chiediConferma = true
                     }
+                } label: {
+                    Text(Frasi.t("dispositivi.esci_da_questo"))
+                        .font(Tema.corpo())
+                        .foregroundStyle(Tema.pericolo)
+                        .frame(maxWidth: .infinity, minHeight: 30)
                 }
-                .font(Tema.corpo(.body, peso: .bold))
-                .foregroundStyle(Tema.pericolo)
-                .frame(maxWidth: .infinity, minHeight: 38)
-                .listRowSeparator(.hidden)
             }
+            .listRowBackground(Tema.rigaGruppo)
         }
-        .listStyle(.plain)
-        .listSectionSpacing(18)
+        .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .background(Tema.sfondo)
+        .background(Tema.fondoGruppi)
         .navigationTitle(Frasi.t("nav.impostazioni"))
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
         .refreshable { await leggi() }
         .task { await leggi() }
         .sheet(isPresented: $modifica) {
@@ -201,30 +238,22 @@ struct SchermataImpostazioni: View {
     /// gli altri resta visibile, spenta, e dice a chi chiedere.
     @ViewBuilder
     private func rigaAmministrazione<Destinazione: View>(
-        titolo: String, azione: String,
+        titolo: String, simbolo: String, colore: ColoreIcona, azione: String,
         @ViewBuilder destinazione: @escaping () -> Destinazione
     ) -> some View {
         if casa.amministra {
             NavigationLink(destination: destinazione) {
-                RigaImpostazione(titolo: titolo)
+                RigaImpostazione(titolo: titolo, simbolo: simbolo, colore: colore)
             }
         } else {
             Button {
                 avviso = AvvisoAmministrazione(azione: azione)
             } label: {
-                RigaImpostazione(titolo: titolo, spenta: true)
+                RigaImpostazione(titolo: titolo, simbolo: simbolo, colore: colore, spenta: true)
             }
             .buttonStyle(.plain)
             .accessibilityHint(persone.avviso(azione))
         }
-    }
-
-    private func testa(_ testo: String) -> some View {
-        TitoloSezione(testo)
-            .textCase(nil)
-            .padding(.vertical, 4)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Tema.sfondo)
     }
 
     private func leggi() async {
@@ -324,11 +353,12 @@ struct SchermataIcona: View {
             } footer: {
                 Text(Frasi.t("app_ui.icona.nota"))
             }
+            .listRowBackground(Tema.rigaGruppo)
         }
         .font(Tema.corpo())
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .background(Tema.sfondo)
+        .background(Tema.fondoGruppi)
         .navigationTitle(Frasi.t("app_ui.icona"))
         .navigationBarTitleDisplayMode(.inline)
         .alert(Frasi.t("app_ui.icona.errore"), isPresented: $errore) {

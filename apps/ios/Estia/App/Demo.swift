@@ -170,7 +170,7 @@ enum Demo {
         case "vicina": percorso.append(PaginaEstia.vicina(CasaVicina(chiave: "officina-stadera", nome: "Officina Stadera")))
         case "spenta": percorso.append(PaginaEstia.vicina(CasaVicina(chiave: "casa-lume", nome: "Casa Lume")))
         case "vicine": percorso.append(PaginaEstia.caseVicine)
-        case "impostazioni": percorso.append(PaginaEstia.impostazioni)
+        case "impostazioni", "impostazioni-giu": percorso.append(PaginaEstia.impostazioni)
         case "invito": percorso.append(PaginaEstia.invito)
         case "cerca": percorso.append(PaginaEstia.cerca)
         case "persona": percorso.append(RiferimentoPersona(username: "bruno", instanceKey: "officina-stadera"))
@@ -203,12 +203,16 @@ struct DemoPagina: View {
         Group {
             if Demo.schermata == "stretta", let bruno = Demo.bruno {
                 SchermataStretta(chi: RiferimentoPersona(username: "bruno", instanceKey: "officina-stadera"), persona: bruno)
+            } else if Demo.schermata == "trovarti" {
+                NavigationStack { SchermataPresenza() }
             } else {
                 NavigationStack(path: $percorso) {
                     Tema.sfondo.destinazioniEstia()
                 }
             }
         }
+        // «…-giu» mostra il fondo della pagina.
+        .defaultScrollAnchor(Demo.schermata?.hasSuffix("-giu") == true ? .bottom : nil)
         .environmentObject(sociale)
         .environmentObject(persone)
         .environmentObject(attivita)
