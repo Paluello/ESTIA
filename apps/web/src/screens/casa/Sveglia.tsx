@@ -1,11 +1,11 @@
 import type { StatoSvegliaView } from "@estia/contracts";
 import { useEffect, useState } from "react";
 
-import { api } from "../../../api.js";
-import { spiega } from "../../../errori.js";
-import { t, useT } from "../../../lingua.js";
-import { useSignedIn } from "../../../state.js";
-import { Alert, Choice } from "../../../ui/index.js";
+import { api } from "../../api.js";
+import { spiega } from "../../errori.js";
+import { t, useT } from "../../lingua.js";
+import { useSignedIn } from "../../state.js";
+import { Alert, Choice } from "../../ui/index.js";
 
 /**
  * L'interruttore delle notifiche sui telefoni (ADR 0048 §5): spento all'inizio,

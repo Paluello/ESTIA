@@ -278,7 +278,7 @@ Il backup non ferma l'istanza: lo snapshot del database si prende con `VACUUM IN
 anche mentre qualcuno sta pubblicando.
 
 **Dal pannello, senza terminale** ([ADR 0016](docs/adr/0016-backup-dal-pannello.md)). In
-**Amministrazione → Backup** si genera la coppia di chiavi — la privata compare una volta sola e
+**La Casa → Manutenzione** si genera la coppia di chiavi — la privata compare una volta sola e
 non viene conservata — si attivano i backup periodici, se ne fa uno subito, e soprattutto **si
 scaricano**: un archivio che resta sul NAS non è ancora un backup, e portarselo via non deve
 richiedere `scp`.

@@ -148,7 +148,7 @@ export function PannelloSicurezza({
           <p className="chiavi__testo">{t("sicurezza.non_approvato")}</p>
         </Alert>
         <p className="chiavi__testo">
-          <Link to="/impostazioni/chat">{t("sicurezza.non_approvato.vai")}</Link>
+          <Link to="/impostazioni/dispositivi#chiavi">{t("sicurezza.non_approvato.vai")}</Link>
         </p>
       </div>
     );

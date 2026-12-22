@@ -5,10 +5,9 @@ import { api } from "../../api.js";
 import { spiega } from "../../errori.js";
 import { t, useT } from "../../lingua.js";
 import { useSignedIn } from "../../state.js";
-import { Alert, Button, TextAreaField } from "../../ui/index.js";
 import { meseEAnno } from "../../tempo.js";
-
-import { Sezione } from "./Sezione.js";
+import { Button, TextAreaField, type Tone } from "../../ui/index.js";
+import { Parte } from "./Sezione.js";
 
 /** Quanto è lunga la replica, come lo dice il servizio. */
 const MAX_REPLICA = 1000;
@@ -23,46 +22,14 @@ function categoria(segnalazione: SegnalazioneView): string {
     : t("avviso.non_gradita.scelta");
 }
 
-/**
- * Le segnalazioni scritte qui ([ADR 0047] Decisione 1 e 6).
- *
- * Tre cerchi, in quest'ordine: le **proprie**, che chiunque rilegge e ritira;
- * quelle di **tutta la casa**, che vede soltanto chi modera, perché ne
- * risponde; e la **replica** di questa istanza alle segnalazioni su di sé,
- * che scrive chi amministra. Le segnalazioni delle altre case non stanno qui:
- * si visitano sul profilo di chi è di là.
- */
-export function Segnalazioni(): React.ReactElement {
-  useT();
-  const { token, user } = useSignedIn();
-  const modera = user.role === "instance_admin" || user.role === "instance_moderator";
-  const amministra = user.role === "instance_admin";
-
-  const [mie, setMie] = useState<SegnalazioneView[]>([]);
-  const [diQui, setDiQui] = useState<SegnalazioneView[]>([]);
-  const [replica, setReplica] = useState<ReplicaView | null>(null);
-  const [testo, setTesto] = useState("");
-  const [caricato, setCaricato] = useState(false);
+/** Fare un gesto, rileggere, e dire com'è andata. */
+function useGesti(carica: () => Promise<void>): {
+  agisci: (durante: string, azione: () => Promise<unknown>, detto: string) => Promise<void>;
+  avviso: { testo: string; tono: Tone } | undefined;
+  lavoro: string | undefined;
+} {
   const [lavoro, setLavoro] = useState<string | undefined>();
-  const [avviso, setAvviso] = useState<{ testo: string; tono: "error" | "ok" } | undefined>();
-
-  const carica = useCallback(async () => {
-    const [proprie, tutte, sua] = await Promise.all([
-      api.mieSegnalazioni(token),
-      modera ? api.segnalazioniDiQui(token) : Promise.resolve({ segnalazioni: [] }),
-      modera ? api.replicaSegnalazioni(token) : Promise.resolve({ replica: null }),
-    ]);
-
-    setMie(proprie.segnalazioni);
-    setDiQui(tutte.segnalazioni);
-    setReplica(sua.replica);
-    setTesto(sua.replica?.testo ?? "");
-    setCaricato(true);
-  }, [modera, token]);
-
-  useEffect(() => {
-    void carica();
-  }, [carica]);
+  const [avviso, setAvviso] = useState<{ testo: string; tono: Tone } | undefined>();
 
   const agisci = async (
     durante: string,
@@ -83,16 +50,30 @@ export function Segnalazioni(): React.ReactElement {
     }
   };
 
+  return { agisci, avviso, lavoro };
+}
+
+/** Le proprie segnalazioni ([ADR 0047] Decisione 1): chiunque le rilegge e le ritira. */
+export function SegnalazioniMie(): React.ReactElement {
+  useT();
+  const { token } = useSignedIn();
+  const [mie, setMie] = useState<SegnalazioneView[] | undefined>();
+  const carica = useCallback(async () => {
+    setMie((await api.mieSegnalazioni(token)).segnalazioni);
+  }, [token]);
+  const { agisci, avviso, lavoro } = useGesti(carica);
   const occupato = lavoro !== undefined;
 
+  useEffect(() => {
+    void carica();
+  }, [carica]);
+
+  if (mie === undefined) {
+    return <Parte caricamento />;
+  }
+
   return (
-    <Sezione
-      avviso={avviso}
-      caricamento={!caricato}
-      chiave="segnalazioni"
-      lavoro={lavoro}
-      scopo={t("segnalazioni.scopo")}
-    >
+    <Parte avviso={avviso} lavoro={lavoro}>
       <div className="card card--flush">
         <h2 className="gruppo">{t("segnalazioni.tue")}</h2>
         <p className="empty-inline">
@@ -125,99 +106,128 @@ export function Segnalazioni(): React.ReactElement {
           </div>
         ))}
       </div>
+    </Parte>
+  );
+}
 
-      {modera && (
-        <div className="card card--flush">
-          <h2 className="gruppo">{t("segnalazioni.di_qui")}</h2>
-          <p className="empty-inline">
-            {diQui.length === 0
-              ? t("segnalazioni.nessuna_di_qui")
-              : t("segnalazioni.di_qui.spiega")}
-          </p>
-          {diQui.map((segnalazione) => (
-            <div className="row row--stack" key={segnalazione.id}>
-              <span className="row__body">
-                <span className="row__title">
-                  {nomeIstanza(segnalazione)} · {categoria(segnalazione)}
-                </span>
-                <span className="row__note">«{segnalazione.motivo}»</span>
-                <span className="row__note">
-                  {t("segnalazioni.scritta_da", {
-                    chi: segnalazione.autore ?? "",
-                    quando: meseEAnno(segnalazione.creataIl),
-                  })}
-                </span>
+/**
+ * Le segnalazioni scritte in tutta la Casa, che vede chi modera perché ne
+ * risponde, e la replica a quelle ricevute, che scrive chi amministra
+ * ([ADR 0047] Decisione 6).
+ */
+export function SegnalazioniDellaCasa(): React.ReactElement {
+  useT();
+  const { token, user } = useSignedIn();
+  const amministra = user.role === "instance_admin";
+  const [diQui, setDiQui] = useState<SegnalazioneView[] | undefined>();
+  const [replica, setReplica] = useState<ReplicaView | null>(null);
+  const [testo, setTesto] = useState("");
+  const carica = useCallback(async () => {
+    const [tutte, sua] = await Promise.all([
+      api.segnalazioniDiQui(token),
+      api.replicaSegnalazioni(token),
+    ]);
+
+    setDiQui(tutte.segnalazioni);
+    setReplica(sua.replica);
+    setTesto(sua.replica?.testo ?? "");
+  }, [token]);
+  const { agisci, avviso, lavoro } = useGesti(carica);
+  const occupato = lavoro !== undefined;
+
+  useEffect(() => {
+    void carica();
+  }, [carica]);
+
+  if (diQui === undefined) {
+    return <Parte caricamento />;
+  }
+
+  return (
+    <Parte avviso={avviso} lavoro={lavoro}>
+      <div className="card card--flush">
+        <h2 className="gruppo">{t("segnalazioni.di_qui")}</h2>
+        <p className="empty-inline">
+          {diQui.length === 0 ? t("segnalazioni.nessuna_di_qui") : t("segnalazioni.di_qui.spiega")}
+        </p>
+        {diQui.map((segnalazione) => (
+          <div className="row row--stack" key={segnalazione.id}>
+            <span className="row__body">
+              <span className="row__title">
+                {nomeIstanza(segnalazione)} · {categoria(segnalazione)}
               </span>
-              <span className="row__end row__end--actions">
+              <span className="row__note">«{segnalazione.motivo}»</span>
+              <span className="row__note">
+                {t("segnalazioni.scritta_da", {
+                  chi: segnalazione.autore ?? "",
+                  quando: meseEAnno(segnalazione.creataIl),
+                })}
+              </span>
+            </span>
+            <span className="row__end row__end--actions">
+              <Button
+                disabled={occupato}
+                onClick={() =>
+                  void agisci(
+                    t("segnalazioni.ritiro"),
+                    () => api.ritiraSegnalazione(token, segnalazione.id),
+                    t("segnalazioni.rimossa"),
+                  )
+                }
+                variant="secondary"
+              >
+                {t("segnalazioni.rimuovi")}
+              </Button>
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="card">
+        <h2 className="gruppo">{t("segnalazioni.replica")}</h2>
+        <p className="muted">{t("segnalazioni.replica.spiega")}</p>
+        {amministra ? (
+          <div className="stack">
+            <TextAreaField
+              hint={t("segnalazioni.replica.aiuto", { max: MAX_REPLICA })}
+              label={t("segnalazioni.replica.campo")}
+              maxLength={MAX_REPLICA}
+              onChange={(evento) => setTesto(evento.target.value)}
+              value={testo}
+            />
+            <div className="cluster">
+              <Button
+                disabled={occupato || testo.trim() === ""}
+                onClick={() =>
+                  void agisci(
+                    t("segnalazioni.salvo"),
+                    () => api.scriviReplica(token, testo),
+                    t("segnalazioni.replica.salvata"),
+                  )
+                }
+              >
+                {t("segnalazioni.replica.salva")}
+              </Button>
+              {replica !== null && (
                 <Button
                   disabled={occupato}
                   onClick={() =>
                     void agisci(
-                      t("segnalazioni.ritiro"),
-                      () => api.ritiraSegnalazione(token, segnalazione.id),
-                      t("segnalazioni.rimossa"),
-                    )
-                  }
-                  variant="secondary"
-                >
-                  {t("segnalazioni.rimuovi")}
-                </Button>
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {modera && (
-        <div className="card">
-          <h2 className="gruppo">{t("segnalazioni.replica")}</h2>
-          <p className="muted">{t("segnalazioni.replica.spiega")}</p>
-          {amministra ? (
-            <div className="stack">
-              <TextAreaField
-                hint={t("segnalazioni.replica.aiuto", { max: MAX_REPLICA })}
-                label={t("segnalazioni.replica.campo")}
-                maxLength={MAX_REPLICA}
-                onChange={(evento) => setTesto(evento.target.value)}
-                value={testo}
-              />
-              <div className="cluster">
-                <Button
-                  disabled={occupato || testo.trim() === ""}
-                  onClick={() =>
-                    void agisci(
                       t("segnalazioni.salvo"),
-                      () => api.scriviReplica(token, testo),
-                      t("segnalazioni.replica.salvata"),
+                      () => api.togliReplica(token),
+                      t("segnalazioni.replica.tolta"),
                     )
                   }
+                  variant="quiet"
                 >
-                  {t("segnalazioni.replica.salva")}
+                  {t("segnalazioni.replica.togli")}
                 </Button>
-                {replica !== null && (
-                  <Button
-                    disabled={occupato}
-                    onClick={() =>
-                      void agisci(
-                        t("segnalazioni.salvo"),
-                        () => api.togliReplica(token),
-                        t("segnalazioni.replica.tolta"),
-                      )
-                    }
-                    variant="quiet"
-                  >
-                    {t("segnalazioni.replica.togli")}
-                  </Button>
-                )}
-              </div>
+              )}
             </div>
-          ) : (
-            <p>{replica?.testo ?? t("segnalazioni.replica.nessuna")}</p>
-          )}
-        </div>
-      )}
-
-      {!modera && <Alert>{t("segnalazioni.altre_case")}</Alert>}
-    </Sezione>
+          </div>
+        ) : (
+          <p>{replica?.testo ?? t("segnalazioni.replica.nessuna")}</p>
+        )}
+      </div>
+    </Parte>
   );
 }

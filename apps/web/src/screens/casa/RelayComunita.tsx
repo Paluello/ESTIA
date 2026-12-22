@@ -5,10 +5,10 @@ import type {
 } from "@estia/contracts";
 import { useCallback, useEffect, useState } from "react";
 
-import { api } from "../../../api.js";
-import { spiega } from "../../../errori.js";
-import { t, tc } from "../../../lingua.js";
-import { Alert, Button, ListRow, TextField, type Tone } from "../../../ui/index.js";
+import { api } from "../../api.js";
+import { spiega } from "../../errori.js";
+import { t, tc } from "../../lingua.js";
+import { Alert, Button, ListRow, TextField, type Tone } from "../../ui/index.js";
 
 /**
  * I relay della comunità, nella pagina EstiaNet (ADR 0045 §2-3).

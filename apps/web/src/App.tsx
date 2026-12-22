@@ -19,8 +19,16 @@ import { ModificaProfilo } from "./screens/ModificaProfilo.js";
 import { Notifiche } from "./screens/Notifiche.js";
 import { PostDetail } from "./screens/PostDetail.js";
 import { Scrivi } from "./screens/Scrivi.js";
-import { ImpostazioniLayout } from "./screens/impostazioni/Layout.js";
-import { rottaDi, VOCI } from "./screens/impostazioni/registro.js";
+import { LaCasa } from "./screens/casa/LaCasa.js";
+import { Impostazioni } from "./screens/impostazioni/Hub.js";
+import {
+  CASA,
+  haLaCasa,
+  IMPOSTAZIONI,
+  puoVedere,
+  VECCHI_INDIRIZZI,
+} from "./screens/impostazioni/registro.js";
+import { Colonna } from "./screens/impostazioni/Sezione.js";
 import { Join } from "./screens/Join.js";
 import { Login } from "./screens/Login.js";
 import { Profilo } from "./screens/Profilo.js";
@@ -290,14 +298,6 @@ export function App(): React.ReactElement {
   const riservata = (schermata: React.ReactElement): React.ReactElement =>
     user === undefined ? <Navigate replace to="/accedi" /> : schermata;
 
-  /**
-   * E una che non esiste per chi non amministra: torna all'hub e non
-   * all'accesso, perché chi è qui una sessione ce l'ha — semplicemente quella
-   * pagina non è sua.
-   */
-  const amministra = (schermata: React.ReactElement): React.ReactElement =>
-    user?.role === "instance_admin" ? schermata : <Navigate replace to="/impostazioni" />;
-
   return (
     <AppProvider value={state}>
       <AvvisiProvider>
@@ -342,56 +342,31 @@ export function App(): React.ReactElement {
               }
             />
             <Route path="r/:instanceKey/:username" element={riservata(<Profilo />)} />
-            <Route path="impostazioni" element={riservata(<ImpostazioniLayout />)}>
-              {/* Le sezioni non si scrivono qui: escono dal registro, insieme
-                  alla nav e al filtro che le cerca. `soloAdmin` decide da solo
-                  che cosa va protetto — una voce non può essere di
-                  amministrazione nella lista e aperta nella rotta. */}
-              {VOCI.map((voce) => {
-                const Schermata = voce.componente;
-
-                return (
-                  <Route
-                    element={voce.soloAdmin === true ? amministra(<Schermata />) : <Schermata />}
-                    key={voce.chiave}
-                    path={rottaDi(voce)}
-                  />
-                );
-              })}
-
-              {/* I nomi di prima, che restano validi. */}
-              <Route path="profilo" element={<Navigate replace to="/modifica-profilo" />} />
-              <Route
-                path="istanza"
-                element={<Navigate replace to="/impostazioni/informazioni" />}
-              />
-              <Route
-                path="amministrazione/persone"
-                element={<Navigate replace to="/impostazioni/amministrazione/inviti" />}
-              />
-              <Route
-                path="amministrazione/rete"
-                element={<Navigate replace to="/impostazioni/amministrazione/estianet" />}
-              />
-              <Route
-                path="amministrazione/collegate"
-                element={<Navigate replace to="/impostazioni/amministrazione/estianet" />}
-              />
+            {/* Pagine, elenchi e permessi escono dal registro: una voce non può
+                mancare dall'elenco ed essere aperta nella rotta. */}
+            <Route element={riservata(<Colonna />)}>
+              <Route path="impostazioni" element={<Impostazioni />} />
+              {user !== undefined && haLaCasa(user.role) && (
+                <Route path="casa" element={<LaCasa />} />
+              )}
+              {[...IMPOSTAZIONI, ...CASA]
+                .filter((voce) => user !== undefined && puoVedere(voce, user.role))
+                .map(({ chiave, componente: Pagina, to }) => (
+                  <Route element={<Pagina />} key={chiave} path={to} />
+                ))}
+              {/* Chi non ha il ruolo torna alle proprie impostazioni. */}
+              <Route path="casa/*" element={<Navigate replace to="/impostazioni" />} />
+              <Route path="impostazioni/*" element={<Navigate replace to="/impostazioni" />} />
             </Route>
+            {Object.entries(VECCHI_INDIRIZZI).map(([prima, adesso]) => (
+              <Route element={<Navigate replace to={adesso} />} key={prima} path={prima} />
+            ))}
             <Route path=":handle" element={riservata(<Profilo />)} />
           </Route>
 
           {/* I vecchi indirizzi restano validi: un segnalibro non deve rompersi
               perché l'interfaccia è cambiata. */}
           <Route path="/esplora" element={<Navigate replace to="/cerca" />} />
-          <Route
-            path="/dispositivi"
-            element={<Navigate replace to="/impostazioni/dispositivi" />}
-          />
-          <Route
-            path="/amministrazione"
-            element={<Navigate replace to="/impostazioni/amministrazione/inviti" />}
-          />
 
           <Route
             path="/accedi"

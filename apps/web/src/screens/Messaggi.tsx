@@ -1305,7 +1305,7 @@ export function Messaggi(): React.ReactElement {
                       id: "chiavi",
                       note: t("messaggi.chiavi.nota"),
                       title: t("messaggi.chiavi.titolo"),
-                      to: "/impostazioni/chat",
+                      to: "/impostazioni/dispositivi#chiavi",
                     },
                     {
                       icon: "download" as const,

@@ -4,7 +4,7 @@ Da fuori casa si entra **con l'app**, sul telefono o sul PC. Non serve altro: ni
 
 ## Come si fa
 
-1. Chi amministra tiene **EstiaNet acceso**. Lo chiede la prima configurazione; dopo, sta in Impostazioni → EstiaNet.
+1. Chi amministra tiene **EstiaNet acceso**. Lo chiede la prima configurazione; dopo, sta in La Casa → Altre Case.
 2. Dal pannello, in Impostazioni → Dispositivi, premi **Aggiungi un dispositivo**: compare un QR.
 3. Dall'app lo inquadri. Da quel momento l'app trova la Casa da sola, in casa e fuori.
 

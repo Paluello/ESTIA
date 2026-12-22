@@ -9,7 +9,7 @@ export interface Destinazione {
   esatta: boolean;
   /**
    * Dove compare. La barra in basso ha cinque posti fissi (stile Threads);
-   * la sidebar desktop ne mostra di più (cerca, altro).
+   * la sidebar desktop ne mostra di più (cerca, La Casa, impostazioni).
    */
   dove: "primaria" | "desktop";
 }
@@ -18,14 +18,14 @@ export interface Destinazione {
  * Le destinazioni di navigazione, in un posto solo.
  *
  * Mobile: cinque voci in basso — home, messaggi, crea, notifiche, profilo —
- * più cerca e impostazioni in alto (cerca a destra, menù a sinistra).
- * Desktop: le stesse voci, espanse nella sidebar, con cerca e impostazioni
- * insieme a loro.
+ * più cerca in alto a destra, e in alto a sinistra impostazioni e La Casa.
+ * Desktop: le stesse voci, espanse nella sidebar, con cerca, La Casa (solo per
+ * chi amministra) e impostazioni.
  *
  * Messaggi e notifiche esistono come destinazione anche se la funzione non c'è
  * ancora: una voce che dice onestamente «non ancora» batte nasconderla.
  */
-export function destinazioni(username: string): readonly Destinazione[] {
+export function destinazioni(username: string, conCasa = false): readonly Destinazione[] {
   return [
     { dove: "primaria", esatta: true, etichetta: t("nav.home"), icona: "home", to: "/" },
     { dove: "desktop", esatta: false, etichetta: t("nav.cerca"), icona: "search", to: "/cerca" },
@@ -51,6 +51,18 @@ export function destinazioni(username: string): readonly Destinazione[] {
       icona: "user",
       to: `/@${username}`,
     },
+    // Solo per chi ha qualcosa da decidere per tutti.
+    ...(conCasa
+      ? [
+          {
+            dove: "desktop" as const,
+            esatta: false,
+            etichetta: t("nav.casa"),
+            icona: "instance" as const,
+            to: "/casa",
+          },
+        ]
+      : []),
     {
       dove: "desktop",
       esatta: false,
@@ -63,4 +75,9 @@ export function destinazioni(username: string): readonly Destinazione[] {
 
 export function destinazioniPrimarie(username: string): readonly Destinazione[] {
   return destinazioni(username).filter((d) => d.dove === "primaria");
+}
+
+/** Impostazioni e La Casa: lì la lente Casa/Rete non decide niente. */
+export function inSistema(pathname: string): boolean {
+  return /^\/(impostazioni|casa)(\/|$)/.test(pathname);
 }

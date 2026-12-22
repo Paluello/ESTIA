@@ -1,268 +1,154 @@
+import type { UserRole } from "@estia/contracts";
+
 import { t } from "../../lingua.js";
 import type { IconName } from "../../ui/index.js";
-
-import { TITOLI, type Chiave } from "./sezioni.js";
-import { Chat } from "./Chat.js";
-import { Dispositivi } from "./Dispositivi.js";
-import { Account } from "./Account.js";
+import { AltreCase, Manutenzione, Persone } from "../casa/pagine.js";
 import { Aspetto } from "./Aspetto.js";
-import { Informazioni } from "./Informazioni.js";
-import { Presenza } from "./Presenza.js";
-import { Segnalazioni } from "./Segnalazioni.js";
-import { Backup } from "./amministrazione/Backup.js";
-import { EstiaNet } from "./amministrazione/EstiaNet.js";
-import { Inviti } from "./amministrazione/Inviti.js";
-import { Persone } from "./amministrazione/Persone.js";
-import { Registro } from "./amministrazione/Registro.js";
-import { Stato } from "./amministrazione/Stato.js";
+import { Dispositivi, PaginaAccount, ProfiloEVisibilita } from "./pagine.js";
+import { TITOLI, type Chiave } from "./sezioni.js";
 
 /**
- * Le sezioni delle impostazioni, dichiarate una volta sola.
+ * Le pagine di Impostazioni e di La Casa, dichiarate una volta sola.
  *
- * L'elenco della nav, il filtro che lo cerca e **le rotte** escono tutti da
- * qui: aggiungere una sezione è aggiungere una riga, e non ci sono tre posti
- * da tenere allineati. `App.tsx` le monta scorrendo questo elenco, e da
- * `soloAdmin` decide da solo che cosa proteggere — così una sezione non può
- * dichiararsi di amministrazione nella nav ed essere aperta nella rotta.
- *
- * `chiave` non è solo un identificatore: è il nome con cui una sezione può
- * accendere il proprio segnale di allarme dalla nav, senza che la nav sappia
- * niente di quello che quella sezione contiene.
+ * Due posti e non uno (22/12/2026): in **Impostazioni** sta ciò che riguarda
+ * chi guarda, ed è uguale per tutti; in **La Casa** ciò che si decide per
+ * tutti, e lo vede solo chi ne ha il ruolo. Elenchi e rotte escono da qui, e
+ * `ruoli` protegge entrambi: una voce non può mancare dall'elenco ed essere
+ * aperta nella rotta.
  */
-export type { Chiave };
-
 export interface Voce {
   chiave: Chiave;
-  /** Da `sezioni.ts`: il nome di una sezione si scrive in un posto solo. */
   titolo: string;
-  /** Che cosa ci si trova. Serve all'elenco e alla ricerca. */
+  /** Che cosa ci si trova. */
   nota: string;
   icona: IconName;
   to: string;
-  /** Le sezioni di chi amministra l'istanza. */
-  soloAdmin?: boolean;
-  /** Che cosa si vede aprendola. È da qui che nasce la rotta. */
+  /** Chi la vede. Senza, la vedono tutti. */
+  ruoli?: readonly UserRole[];
   componente: React.ComponentType;
 }
 
-export interface Gruppo {
-  titolo: string;
-  voci: readonly Voce[];
-}
-
-export const GRUPPI: readonly Gruppo[] = [
+export const IMPOSTAZIONI: readonly Voce[] = [
   {
-    get titolo(): string {
-      return t("impostazioni.gruppo.tu");
+    chiave: "profilo",
+    componente: ProfiloEVisibilita,
+    icona: "user",
+    get nota(): string {
+      return t("impostazioni.nota.profilo_visibilita");
     },
-    voci: [
-      {
-        chiave: "aspetto",
-        componente: Aspetto,
-        icona: "settings",
-        get nota(): string {
-          return t("impostazioni.nota.aspetto");
-        },
-        get titolo(): string {
-          return TITOLI.aspetto;
-        },
-        to: "/impostazioni/aspetto",
-      },
-      {
-        chiave: "presenza",
-        componente: Presenza,
-        icona: "globe",
-        get nota(): string {
-          return t("impostazioni.nota.presenza");
-        },
-        get titolo(): string {
-          return TITOLI.presenza;
-        },
-        to: "/impostazioni/presenza",
-      },
-      {
-        chiave: "chat",
-        componente: Chat,
-        icona: "key",
-        get nota(): string {
-          return t("impostazioni.nota.chat");
-        },
-        get titolo(): string {
-          return TITOLI.chat;
-        },
-        to: "/impostazioni/chat",
-      },
-      {
-        chiave: "dispositivi",
-        componente: Dispositivi,
-        icona: "shield",
-        get nota(): string {
-          return t("impostazioni.nota.dispositivi");
-        },
-        get titolo(): string {
-          return TITOLI.dispositivi;
-        },
-        to: "/impostazioni/dispositivi",
-      },
-      {
-        chiave: "segnalazioni",
-        componente: Segnalazioni,
-        icona: "shield",
-        get nota(): string {
-          return t("impostazioni.nota.segnalazioni");
-        },
-        get titolo(): string {
-          return TITOLI.segnalazioni;
-        },
-        to: "/impostazioni/segnalazioni",
-      },
-      {
-        chiave: "account",
-        componente: Account,
-        icona: "user",
-        get nota(): string {
-          return t("impostazioni.nota.account");
-        },
-        get titolo(): string {
-          return TITOLI.account;
-        },
-        to: "/impostazioni/account",
-      },
-    ],
+    get titolo(): string {
+      return TITOLI.profilo;
+    },
+    to: "/impostazioni/profilo",
   },
   {
-    get titolo(): string {
-      return t("impostazioni.gruppo.istanza");
+    chiave: "dispositivi",
+    componente: Dispositivi,
+    icona: "key",
+    get nota(): string {
+      return t("impostazioni.nota.dispositivi");
     },
-    voci: [
-      {
-        chiave: "informazioni",
-        componente: Informazioni,
-        icona: "link",
-        get nota(): string {
-          return t("impostazioni.nota.informazioni");
-        },
-        get titolo(): string {
-          return TITOLI.informazioni;
-        },
-        to: "/impostazioni/informazioni",
-      },
-    ],
+    get titolo(): string {
+      return TITOLI.dispositivi;
+    },
+    to: "/impostazioni/dispositivi",
   },
   {
-    get titolo(): string {
-      return t("impostazioni.gruppo.amministrazione");
+    chiave: "aspetto",
+    componente: Aspetto,
+    icona: "eye",
+    get nota(): string {
+      return t("impostazioni.nota.aspetto");
     },
-    voci: [
-      {
-        chiave: "inviti",
-        componente: Inviti,
-        icona: "key",
-        get nota(): string {
-          return t("impostazioni.nota.inviti");
-        },
-        soloAdmin: true,
-        get titolo(): string {
-          return TITOLI.inviti;
-        },
-        to: "/impostazioni/amministrazione/inviti",
-      },
-      {
-        chiave: "persone",
-        componente: Persone,
-        icona: "users",
-        get nota(): string {
-          return t("impostazioni.nota.persone");
-        },
-        soloAdmin: true,
-        get titolo(): string {
-          return TITOLI.persone;
-        },
-        to: "/impostazioni/amministrazione/persone",
-      },
-      {
-        chiave: "estianet",
-        componente: EstiaNet,
-        icona: "globe",
-        get nota(): string {
-          return t("impostazioni.nota.estianet");
-        },
-        soloAdmin: true,
-        get titolo(): string {
-          return TITOLI.estianet;
-        },
-        to: "/impostazioni/amministrazione/estianet",
-      },
-      {
-        chiave: "backup",
-        componente: Backup,
-        icona: "download",
-        get nota(): string {
-          return t("impostazioni.nota.backup");
-        },
-        soloAdmin: true,
-        get titolo(): string {
-          return TITOLI.backup;
-        },
-        to: "/impostazioni/amministrazione/backup",
-      },
-      {
-        chiave: "stato",
-        componente: Stato,
-        icona: "alert",
-        get nota(): string {
-          return t("impostazioni.nota.stato");
-        },
-        soloAdmin: true,
-        get titolo(): string {
-          return TITOLI.stato;
-        },
-        to: "/impostazioni/amministrazione/stato",
-      },
-      {
-        chiave: "registro",
-        componente: Registro,
-        icona: "instance",
-        get nota(): string {
-          return t("impostazioni.nota.registro");
-        },
-        soloAdmin: true,
-        get titolo(): string {
-          return TITOLI.registro;
-        },
-        to: "/impostazioni/amministrazione/registro",
-      },
-    ],
+    get titolo(): string {
+      return TITOLI.aspetto;
+    },
+    to: "/impostazioni/aspetto",
+  },
+  {
+    chiave: "account",
+    componente: PaginaAccount,
+    icona: "shield",
+    get nota(): string {
+      return t("impostazioni.nota.account");
+    },
+    get titolo(): string {
+      return TITOLI.account;
+    },
+    to: "/impostazioni/account",
   },
 ];
 
-/** Ogni voce in fila, senza i gruppi: è la forma che serve alle rotte. */
-export const VOCI: readonly Voce[] = GRUPPI.flatMap((gruppo) => gruppo.voci);
+export const CASA: readonly Voce[] = [
+  {
+    chiave: "persone",
+    componente: Persone,
+    icona: "users",
+    get nota(): string {
+      return t("casa.nota.persone");
+    },
+    ruoli: ["instance_admin"],
+    get titolo(): string {
+      return TITOLI.persone;
+    },
+    to: "/casa/persone",
+  },
+  {
+    chiave: "rete",
+    componente: AltreCase,
+    icona: "globe",
+    get nota(): string {
+      return t("casa.nota.rete");
+    },
+    // Chi modera ci arriva per le segnalazioni, che è il suo lavoro.
+    ruoli: ["instance_admin", "instance_moderator"],
+    get titolo(): string {
+      return TITOLI.rete;
+    },
+    to: "/casa/rete",
+  },
+  {
+    chiave: "manutenzione",
+    componente: Manutenzione,
+    icona: "settings",
+    get nota(): string {
+      return t("casa.nota.manutenzione");
+    },
+    ruoli: ["instance_admin"],
+    get titolo(): string {
+      return TITOLI.manutenzione;
+    },
+    to: "/casa/manutenzione",
+  },
+];
+
+export function puoVedere(voce: Voce, ruolo: UserRole): boolean {
+  return voce.ruoli === undefined || voce.ruoli.includes(ruolo);
+}
+
+/** Se per questo ruolo «La Casa» esiste. */
+export function haLaCasa(ruolo: UserRole): boolean {
+  return CASA.some((voce) => puoVedere(voce, ruolo));
+}
 
 /**
- * L'indirizzo di una sezione, relativo alla rotta `impostazioni`.
- *
- * `to` resta assoluto perché è quello che serve ai link; qui si toglie il
- * prefisso, che è l'unica cosa che React Router non vuole.
+ * Gli indirizzi di prima. Un segnalibro non deve rompersi perché le pagine si
+ * sono unite.
  */
-export function rottaDi(voce: Voce): string {
-  return voce.to.slice("/impostazioni/".length);
-}
-
-/** Filtra per testo, su titolo e nota: una sezione si cerca come la si nomina. */
-export function filtra(gruppi: readonly Gruppo[], termine: string): readonly Gruppo[] {
-  const cercato = termine.trim().toLowerCase();
-
-  if (cercato === "") {
-    return gruppi;
-  }
-
-  return gruppi
-    .map((gruppo) => ({
-      ...gruppo,
-      voci: gruppo.voci.filter((voce) =>
-        `${voce.titolo} ${voce.nota}`.toLowerCase().includes(cercato),
-      ),
-    }))
-    .filter((gruppo) => gruppo.voci.length > 0);
-}
+export const VECCHI_INDIRIZZI: Readonly<Record<string, string>> = {
+  "/amministrazione": "/casa",
+  "/dispositivi": "/impostazioni/dispositivi",
+  "/impostazioni/amministrazione/backup": "/casa/manutenzione",
+  "/impostazioni/amministrazione/collegate": "/casa/rete",
+  "/impostazioni/amministrazione/estianet": "/casa/rete",
+  "/impostazioni/amministrazione/inviti": "/casa/persone",
+  "/impostazioni/amministrazione/persone": "/casa/persone",
+  "/impostazioni/amministrazione/registro": "/casa/manutenzione",
+  "/impostazioni/amministrazione/rete": "/casa/rete",
+  "/impostazioni/amministrazione/stato": "/casa/manutenzione",
+  "/impostazioni/chat": "/impostazioni/dispositivi#chiavi",
+  "/impostazioni/informazioni": "/impostazioni/account",
+  "/impostazioni/istanza": "/impostazioni/account",
+  "/impostazioni/presenza": "/impostazioni/profilo",
+  "/impostazioni/segnalazioni": "/impostazioni/account",
+};

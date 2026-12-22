@@ -65,7 +65,7 @@ describe("la lingua dell'interfaccia (ADR 0046)", () => {
 
     expect(screen.getByText("Italiano").tagName).toBe("STRONG");
     expect(screen.getByText("Italiano").parentElement?.textContent).toBe(
-      "Italiano, scelta quando questa istanza è stata installata.",
+      "Italiano, scelta quando questa Casa è stata installata.",
     );
   });
 });

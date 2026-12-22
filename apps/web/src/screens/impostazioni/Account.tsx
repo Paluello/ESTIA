@@ -5,7 +5,7 @@ import { useAvvisi } from "../../avvisi.js";
 import { t, useT } from "../../lingua.js";
 import { useSignedIn } from "../../state.js";
 import { Button, Sheet, TextField } from "../../ui/index.js";
-import { Sezione } from "./Sezione.js";
+import { Parte } from "./Sezione.js";
 
 /**
  * Il proprio account, e come lo si elimina (ADR 0056).
@@ -16,7 +16,7 @@ import { Sezione } from "./Sezione.js";
  */
 export function Account(): React.ReactElement {
   useT();
-  const { signOut, token, user } = useSignedIn();
+  const { signOut, token } = useSignedIn();
   const { errore: mostraErrore } = useAvvisi();
   const [password, setPassword] = useState("");
   const [conferma, setConferma] = useState(false);
@@ -37,15 +37,7 @@ export function Account(): React.ReactElement {
   };
 
   return (
-    <Sezione chiave="account" scopo={t("account.scopo")}>
-      <div className="card">
-        <h2 className="gruppo">{t("account.chi_sei")}</h2>
-        <p className="chiavi__testo">
-          @{user.username}
-          {user.displayName !== user.username && <> · {user.displayName}</>}
-        </p>
-      </div>
-
+    <Parte>
       <div className="card stack">
         <h2 className="gruppo">{t("account.elimina.titolo")}</h2>
         <p className="muted chiavi__testo">{t("account.elimina.testo")}</p>
@@ -82,6 +74,6 @@ export function Account(): React.ReactElement {
           </Button>
         </div>
       </Sheet>
-    </Sezione>
+    </Parte>
   );
 }

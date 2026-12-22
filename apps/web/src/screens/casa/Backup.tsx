@@ -7,13 +7,14 @@ import type {
 import type { Chiave } from "@estia/lingue";
 import { useCallback, useEffect, useState } from "react";
 
-import { api } from "../../../api.js";
-import { spiega } from "../../../errori.js";
-import { t, tc, tf, useT } from "../../../lingua.js";
-import { useSignedIn } from "../../../state.js";
-import { Alert, Badge, Button, Live, TextField } from "../../../ui/index.js";
-import { Sezione } from "../Sezione.js";
-import { quandoMedio as quando } from "../../../tempo.js";
+import { api } from "../../api.js";
+import { spiega } from "../../errori.js";
+import { t, tc, tf, useT } from "../../lingua.js";
+import { useSignedIn } from "../../state.js";
+import { Alert, Badge, Button, Live, TextField } from "../../ui/index.js";
+import { Parte } from "../impostazioni/Sezione.js";
+import { useDaFare } from "./da-fare.js";
+import { quandoMedio as quando } from "../../tempo.js";
 
 /**
  * Backup dal pannello, senza terminale (ADR 0016).
@@ -74,6 +75,7 @@ function tonoSalute(health: BackupReport["health"]): "on" | "error" | "neutral" 
 export function Backup(): React.ReactElement {
   useT();
   const { token } = useSignedIn();
+  const { aggiorna } = useDaFare();
   const [diagnostica, setDiagnostica] = useState<AdminDiagnostics | undefined>();
   const [settings, setSettings] = useState<BackupSettingsView | undefined>();
   const [archives, setArchives] = useState<BackupArchiveView[]>([]);
@@ -148,6 +150,7 @@ export function Backup(): React.ReactElement {
       setModificaChiave(false);
       setPassword("");
       await carica();
+      void aggiorna();
     });
 
   const eseguiOra = (): Promise<void> =>
@@ -169,11 +172,7 @@ export function Backup(): React.ReactElement {
     });
 
   if (settings === undefined || report === undefined) {
-    return (
-      <Sezione titolo={t("sezioni.backup")}>
-        <p className="muted">{t("comune.carico")}</p>
-      </Sezione>
-    );
+    return <Parte caricamento />;
   }
 
   const configurati = settings.configured;
@@ -182,7 +181,7 @@ export function Backup(): React.ReactElement {
   const chiaveInVista = !configurati || modificaChiave;
 
   return (
-    <Sezione titolo={t("sezioni.backup")}>
+    <Parte>
       {/*
         `Live` c'è sempre e porta lavoro ed esito; l'errore lo annuncia il
         `role="alert"` del suo tono. Un `aria-live` sull'`Alert` non
@@ -198,7 +197,7 @@ export function Backup(): React.ReactElement {
       <div className="card card--flush">
         <div className="row">
           <span className="row__body">
-            <span className="row__title">{t("backup.stato")}</span>
+            <span className="row__title">{t("sezioni.backup")}</span>
             <span className="row__note">{tf(report.detailFrasi, report.detail)}</span>
           </span>
           <span className="row__end">
@@ -422,6 +421,6 @@ export function Backup(): React.ReactElement {
           })}
         </p>
       </div>
-    </Sezione>
+    </Parte>
   );
 }

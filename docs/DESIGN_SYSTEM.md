@@ -101,7 +101,7 @@ la sidebar è in modalità compatta (rail da 56px, solo icone, giustificata a si
 dai 1200px (desktop) si espande a 240px con le etichette di testo visibili.
 
 Gli altri due sono locali e si dichiarano qui perché non se ne inventino altri:
-`840` apre il doppio riquadro delle impostazioni (lista a sinistra, dettaglio a
+`840` apre il doppio riquadro dei messaggi (lista a sinistra, dettaglio a
 destra) e `480` manda la griglia delle palette su due colonne. Nel CSS non
 esistono altre larghezze.
 
@@ -189,8 +189,9 @@ ruolo senza il comportamento è dire una cosa non vera.
 
 **Il burger è uno solo, e i due usi si distinguono per posto e per nome.** Non
 esistono i «tre puntini»: `more` è uscita dal set apposta, così `icon="more"`
-non compila più. Il burger **globale** sta all'inizio della barra in alto o in
-fondo alla sidebar e si chiama «Altro»; il burger **di un oggetto** sta sempre
+non compila più. Il burger **globale** sta all'inizio della barra in alto del
+telefono, si chiama «Altro» e c'è solo per chi amministra, che ha due posti fra
+cui scegliere (chi non amministra trova lì l'ingranaggio); il burger **di un oggetto** sta sempre
 in coda a quell'oggetto — una riga, l'intestazione di un post — e la sua
 etichetta **lo nomina**: «Azioni su Via Milano», mai «Menu». È quella coppia,
 posizione più nome, a tenerli distinti: il disegno da solo non lo fa, e un
@@ -261,7 +262,7 @@ ogni voce di menu per chi ascolta la pagina.
 - **Scheletro, non rotella,** dove la struttura è nota.
 - **Stato federato esplicito (`FeedProgress`).** Nella lente «Rete», la provenienza dei contenuti dalle varie case collegate e lo stato della connessione (in contatto, pronta o spenta/irraggiungibile) è visibile permanentemente in cima al feed, e i cambi di stato passano sempre dal componente `Live` per gli screen reader.
 
-## Come è fatta una pagina di impostazioni
+## Come è fatta una pagina di Impostazioni e di La Casa
 
 Dieci sezioni, dieci forme. Due schermate mescolavano `<h2>` nudo e
 `<h2 class="gruppo">` **nella stessa pagina**; quattro forme diverse di
@@ -270,7 +271,7 @@ solo per scrivere «Carico…», e in quella copia il titolo era una stringa
 battuta a mano. Nessuna di quelle differenze voleva dire niente: erano dieci
 volte la stessa decisione presa da capo. Qui si prende una volta.
 
-**Il titolo viene dal registro, non dalla pagina.** `<Sezione chiave="estianet">`
+**Il titolo viene dal registro, non dalla pagina.** `<Sezione chiave="rete">`
 lo va a prendere da `sezioni.ts`. Una schermata che scrive il proprio titolo a
 mano lo scrive due volte — una nella nav, una nella pagina — e il giorno che
 cambia ne cambia una sola. Vale già per le rotte e per gli allarmi: il titolo
@@ -308,15 +309,15 @@ della scheda.** `empty-inline` è la riga che dice che un elenco è vuoto, non
 un'introduzione; `chiavi__testo` è una misura di riga e non un ruolo. Se
 servissero tutti e due, servivano due schede.
 
-**`Live` per primo, poi `Alert`, e li mette `Sezione`.** Le props sono `lavoro`
+**`Live` per primo, poi `Alert`, e li mette `Parte`.** Le props sono `lavoro`
 — un'operazione in corso — e `avviso` — com'è andata. Finché `lavoro` c'è vince
 lui: un esito vecchio accanto a un'operazione in corso è la cosa che confonde
 di più. I toast di `useAvvisi` restano fuori dalle impostazioni: un messaggio
 che sparisce da solo va bene per un cuore, non per «la chiave non è stata
 accettata».
 
-**L'attesa non duplica la cornice.** `<Sezione caricamento>` tiene titolo,
-scopo e ritorno, e sostituisce il solo corpo. Scrivere un secondo `<Sezione>`
+**L'attesa non duplica la cornice.** `<Parte caricamento>` sostituisce il solo pezzo che
+aspetta: titolo, scopo e ritorno restano nella `Sezione`. Scrivere un secondo `<Sezione>`
 per l'attesa significa scrivere il titolo due volte nello stesso file, ed è la
 copia che diverge per prima.
 
@@ -448,32 +449,30 @@ per i coding agent; questa sezione è il testo normativo.
 
 ## Le schermate, e dove stanno
 
-| Percorso                               | Che cos'è                                                                                                                         |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                                    | La bacheca, nella lente corrente                                                                                                  |
-| `/cerca`                               | La ricerca, nell'ambito della lente corrente                                                                                      |
-| `/p/<id>`, `/p/<id>/c/<id>`            | Un post, e il fuoco su una sua risposta                                                                                           |
-| `/notifiche`                           | L'attività: cuori, risposte e richieste di follow, in un mini-feed, nella lente corrente ([ADR 0025])                             |
-| `/messaggi`                            | I messaggi privati, end-to-end con MLS                                                                                            |
-| `/scrivi`                              | Pubblicare un post                                                                                                                |
-| `/modifica-profilo`                    | Nome e bio: non è una voce delle impostazioni                                                                                     |
-| `/@nome`                               | La pagina di una persona di questa istanza                                                                                        |
-| `/r/:istanza/:nome`                    | La pagina di una persona di un'altra istanza                                                                                      |
-| `/profilo`                             | Reindirizza al proprio `/@nome`                                                                                                   |
-| `/impostazioni`                        | Guscio: lista a sinistra, dettaglio a destra (≥840px); sul telefono lista oppure sezione                                          |
-| `/impostazioni/<sezione>`              | Una sezione per argomento                                                                                                         |
-| `/impostazioni/amministrazione/<sez.>` | Le sezioni di chi amministra (EstiaNet al posto di Rete + Istanze collegate; Inviti tiene dentro anche chi ha chiesto di entrare) |
-| `/accedi`, `/entra`, `/recupera`       | Fuori dalla cornice: non c'è ancora una sessione                                                                                  |
+| Percorso                                  | Che cos'è                                                                                                                                       |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                       | La bacheca, nella lente corrente                                                                                                                |
+| `/cerca`                                  | La ricerca, nell'ambito della lente corrente                                                                                                    |
+| `/p/<id>`, `/p/<id>/c/<id>`               | Un post, e il fuoco su una sua risposta                                                                                                         |
+| `/notifiche`                              | L'attività: cuori, risposte e richieste di follow, in un mini-feed, nella lente corrente ([ADR 0025])                                           |
+| `/messaggi`                               | I messaggi privati, end-to-end con MLS                                                                                                          |
+| `/scrivi`                                 | Pubblicare un post                                                                                                                              |
+| `/modifica-profilo`                       | Nome e bio: non è una voce delle impostazioni                                                                                                   |
+| `/@nome`                                  | La pagina di una persona di questa istanza                                                                                                      |
+| `/r/:istanza/:nome`                       | La pagina di una persona di un'altra istanza                                                                                                    |
+| `/profilo`                                | Reindirizza al proprio `/@nome`                                                                                                                 |
+| `/impostazioni`, `/impostazioni/<pagina>` | Ciò che riguarda chi guarda, uguale per tutti: profilo e visibilità, dispositivi e chat, aspetto e lingua, account                              |
+| `/casa`, `/casa/<pagina>`                 | Ciò che si decide per tutti, solo per chi amministra: cose da fare, persone, altre Case, manutenzione. Chi modera ci trova solo le segnalazioni |
+| `/accedi`, `/entra`, `/recupera`          | Fuori dalla cornice: non c'è ancora una sessione                                                                                                |
 
-Le sezioni delle impostazioni non si scrivono a mano in tre posti: stanno in
-`screens/impostazioni/registro.ts`, e da lì escono insieme la nav, il filtro che
-la cerca e **le rotte** — `App.tsx` le monta scorrendo quell'elenco. Aggiungerne
-una è aggiungere una riga.
+Le due cose non si mescolano (22/12/2026): una pagina di Impostazioni non cambia
+contenuto secondo il ruolo, e ciò che vale per la Casa sta in La Casa. Le pagine
+sono dichiarate in `screens/impostazioni/registro.ts`, da cui escono gli elenchi,
+le rotte e i permessi (`ruoli`). Gli indirizzi di prima portano alla pagina nuova
+(`VECCHI_INDIRIZZI`).
 
-Da lì esce anche la protezione: una voce con `soloAdmin` nasce già dentro il
-guscio che rimanda all'hub chi non amministra. Finché le rotte erano scritte a
-mano, «di amministrazione nella lista» e «protetta nella rotta» erano due
-affermazioni separate che potevano smettere di coincidere.
+Una pagina è una `Sezione` che tiene insieme più `Parte`: ogni parte carica e
+lavora per conto suo, senza una cornice propria.
 
 ## Che cosa non c'è
 

@@ -194,7 +194,7 @@ describe("updateCommands", () => {
       /se l'ha creata il pannello del NAS/i,
     );
     expect(inItaliano([passi[3]?.titleFrase ?? { chiave: "" }])).toMatch(
-      /se l'istanza l'ha creata Compose/i,
+      /se la Casa l'ha creata Compose/i,
     );
   });
 

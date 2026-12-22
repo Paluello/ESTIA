@@ -50,7 +50,9 @@ describe("in che stato sono le chiavi", () => {
   });
 
   it("chi aspetta sa dove andare a dire di sì", () => {
-    expect(raccontoDi({ kind: "in-attesa" }).cosaFare).toContain("Impostazioni → Chat");
+    expect(raccontoDi({ kind: "in-attesa" }).cosaFare).toContain(
+      "Impostazioni → Dispositivi e chat",
+    );
   });
 
   it("senza chiavi è un errore, non una nota a margine", () => {

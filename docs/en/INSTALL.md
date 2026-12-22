@@ -31,8 +31,8 @@ Without a browser, on a server: `estia configura`.
 
 ## Right after
 
-- **Backups.** Settings → Backup: generate the key pair, keep the private one away from this machine, save. Then download an archive and put it somewhere else.
-- **People.** Settings → Invites, or `estia invito`. Whoever gets the invite asks to join, and you approve.
+- **Backups.** Your home → Maintenance: generate the key pair, keep the private one away from this machine, save. Then download an archive and put it somewhere else.
+- **People.** Your home → People, or `estia invito`. Whoever gets the invite asks to join, and you approve.
 - **The disk.** Photos are in plain text unless the machine's volume is encrypted: [what to choose](INSTALL_DETAILS.md#11-disk-encryption-and-the-choice-that-is-yours).
 
 ## Updating
