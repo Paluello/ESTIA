@@ -221,7 +221,7 @@ struct Nuvoletta: View {
         .padding(.horizontal, 12)
         .padding(.top, 7)
         .padding(.bottom, 6)
-        .background(mio ? Tema.nuvolaMia : Tema.superficie, in: forma)
+        .background(mio ? Tema.nuvolaMia : Tema.superficie2, in: forma)
         .overlay {
             if !mio { forma.stroke(Tema.bordo, lineWidth: 0.5) }
         }

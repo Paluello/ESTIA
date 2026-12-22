@@ -3,12 +3,14 @@ import SwiftUI
 @main
 struct EstiaApp: App {
     @StateObject private var casa = Casa()
+    @AppStorage(Aspetto.chiave) private var aspetto: Aspetto = .automatico
 
     var body: some Scene {
         WindowGroup {
             Radice()
                 .environmentObject(casa)
-                .tint(Tema.testoAccento)
+                .tint(Tema.testo)
+                .preferredColorScheme(aspetto.schema)
                 .task { await casa.avvia() }
                 // Il QR inquadrato con la fotocamera apre `estia://ingresso?...`.
                 .onOpenURL { url in
@@ -34,7 +36,15 @@ struct Radice: View {
         case .inAttesa:
             SchermataInAttesa()
         case .dentro:
+            #if DEBUG
+            if Demo.ePagina {
+                DemoPagina()
+            } else {
+                Dentro()
+            }
+            #else
             Dentro()
+            #endif
         case let .guasto(motivo):
             Guasto(motivo: motivo)
         }

@@ -1,117 +1,41 @@
-// Lo scheletro comune delle schede, dallo studio dell'interfaccia del
-// 28/11/2026: in alto a sinistra il ≡ che apre le Impostazioni (pagine vere),
-// al centro l'interruttore Casa/Rete, a destra Cerca o Notifiche, a scelta in
-// Impostazioni → Navigazione. Su iOS 26 i pulsanti della barra prendono il
-// Liquid Glass da soli.
+// Lo scheletro comune delle schede, dal design del 22/12/2026: le pagine che
+// si aprono da ovunque, i titoli Casa/Rete, le righe delle impostazioni. La
+// barra in basso sta in `Dentro.swift`.
 
 import CoreImage
 import SwiftUI
 import UIKit
 
-/// Che cosa sta in alto a destra. Quella che non c'è va nella barra in basso.
-enum InAlto: String, CaseIterable, Identifiable {
-    case cerca, notifiche
-    var id: String { rawValue }
-    static let chiave = "estia.in_alto"
-}
-
-/// Le altre preferenze della navigazione, in Impostazioni → Navigazione.
-enum PreferenzeNavigazione {
-    static let scorriLente = "estia.scorri_lente"
-}
-
 /// Le pagine che si aprono da ogni scheda.
 enum PaginaEstia: Hashable {
-    case impostazioni, cerca, notifiche, casa, navigazione, icona
+    case impostazioni, cerca, casa, icona, invito, caseVicine
+    /// Un'altra Casa, collegata a questa.
+    case vicina(CasaVicina)
     /// Un post di questa Casa di cui si conosce solo l'id (da una notifica).
     case post(String)
 }
 
-/// L'interruttore Casa | Rete: il centro della barra. Il segmento acceso è
-/// pieno, ocra in Casa e ardesia in Rete, così si capisce dove si è senza
-/// leggere.
-struct InterruttoreLente: View {
-    @EnvironmentObject private var casa: Casa
-    @Binding var lente: Lente
+/// Una Casa collegata: la chiave, da cui viene la piastrella, e il nome che
+/// quella Casa si dà.
+struct CasaVicina: Hashable, Identifiable {
+    let chiave: String
+    let nome: String
+    var id: String { chiave }
 
-    var body: some View {
-        HStack(spacing: 2) {
-            segmento(.istanza)
-            segmento(.rete)
-        }
-        .padding(3)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Frasi.t("modo.etichetta"))
-    }
-
-    private func segmento(_ l: Lente) -> some View {
-        let acceso = lente == l
-        return Button {
-            withAnimation(.snappy(duration: 0.22)) { lente = l }
-        } label: {
-            HStack(spacing: 6) {
-                if l == .istanza, let chiave = casa.istanza?.publicKey {
-                    Piastrella(chiave: chiave, lato: 20)
-                } else {
-                    Image(systemName: l.icona)
-                        .font(.system(size: 14, weight: .semibold))
-                }
-                Text(l == .istanza ? Frasi.t("app_ui.casa") : Frasi.t("app_ui.rete"))
-                    .font(Tema.corpo(.subheadline, peso: .semibold))
-                    .lineLimit(1)
-            }
-            .padding(.leading, 8)
-            .padding(.trailing, 12)
-            .frame(minHeight: 34)
-            .foregroundStyle(acceso ? Tema.sopraPieno(l) : Tema.testoTenue)
-            .background {
-                if acceso {
-                    Capsule().fill(Tema.pieno(l))
-                }
-            }
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(acceso ? .isSelected : [])
+    init(chiave: String, nome: String) {
+        self.chiave = chiave
+        self.nome = nome.isEmpty ? Frasi.t("cerca.senza_nome") : nome
     }
 }
 
-/// La barra in alto delle schede principali.
-struct BarraEstia: ViewModifier {
-    @AppStorage(InAlto.chiave) private var inAlto: InAlto = .cerca
-    /// La lente, solo dove la si cambia (la bacheca). Altrove il centro è il titolo.
-    var lente: Binding<Lente>?
-    var nuoveNotifiche = 0
+/// Casa | Rete dentro una pagina (la ricerca): gli stessi titoli della Home,
+/// più piccoli e col bollino.
+struct InterruttoreLente: View {
+    @Binding var lente: Lente
 
-    func body(content: Content) -> some View {
-        content
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink(value: PaginaEstia.impostazioni) {
-                        Image(systemName: "line.3.horizontal")
-                    }
-                    .accessibilityLabel(Frasi.t("nav.impostazioni"))
-                }
-                if let lente {
-                    ToolbarItem(placement: .principal) {
-                        InterruttoreLente(lente: lente)
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    if inAlto == .cerca {
-                        NavigationLink(value: PaginaEstia.cerca) {
-                            Image(systemName: "magnifyingglass")
-                        }
-                        .accessibilityLabel(Frasi.t("nav.cerca"))
-                    } else {
-                        NavigationLink(value: PaginaEstia.notifiche) {
-                            Image(systemName: nuoveNotifiche > 0 ? "bell.badge" : "bell")
-                        }
-                        .accessibilityLabel(Frasi.t("nav.notifiche"))
-                        .accessibilityValue(nuoveNotifiche > 0 ? "\(nuoveNotifiche)" : "")
-                    }
-                }
-            }
+    var body: some View {
+        TitoliLente(lente: $lente, dimensione: 21, bollini: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -130,10 +54,11 @@ struct DestinazioniEstia: ViewModifier {
                 switch pagina {
                 case .impostazioni: SchermataImpostazioni()
                 case .cerca: SchermataCerca()
-                case .notifiche: SchermataNotifiche()
                 case .casa: SchermataCasa()
-                case .navigazione: SchermataNavigazione()
                 case .icona: SchermataIcona()
+                case .invito: SchermataInvito()
+                case .caseVicine: SchermataCaseVicine()
+                case let .vicina(vicina): SchermataCasaVicina(vicina: vicina)
                 case let .post(id): PaginaPostDaId(id: id)
                 }
             }
@@ -141,26 +66,8 @@ struct DestinazioniEstia: ViewModifier {
 }
 
 extension View {
-    func barraEstia(lente: Binding<Lente>? = nil, nuove: Int = 0) -> some View {
-        modifier(BarraEstia(lente: lente, nuoveNotifiche: nuove))
-    }
-
     func destinazioniEstia() -> some View {
         modifier(DestinazioniEstia())
-    }
-
-    /// Il fondo che dice dove sei: ocra tenue in Casa, ardesia tenue in Rete,
-    /// che sfuma nella calce scendendo.
-    func sfondoLente(_ lente: Lente) -> some View {
-        background {
-            ZStack(alignment: .top) {
-                Tema.sfondo
-                LinearGradient(colors: [Tema.tenue(lente), Tema.sfondo], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 320)
-            }
-            .ignoresSafeArea()
-            .animation(.easeInOut(duration: 0.25), value: lente)
-        }
     }
 }
 
@@ -210,23 +117,16 @@ final class PersoneDellaCasa: ObservableObject {
     }
 }
 
-/// Una riga d'impostazione con il quadrato colorato, come le Impostazioni del
-/// telefono. `spenta` aggiunge il lucchetto.
+/// Una riga d'impostazione: il nome, e a destra il valore di adesso. La
+/// freccetta la mette la navigazione, quindi c'è solo dove si apre qualcosa.
+/// `spenta` aggiunge il lucchetto.
 struct RigaImpostazione: View {
     let titolo: String
-    let simbolo: String
-    let colore: Color
     var valore: String?
     var spenta = false
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: simbolo)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
-                .background(colore.opacity(spenta ? 0.45 : 1), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .accessibilityHidden(true)
             Text(titolo)
                 .font(Tema.corpo())
                 .foregroundStyle(spenta ? Tema.testoTenue : Tema.testo)
@@ -238,11 +138,12 @@ struct RigaImpostazione: View {
                     .accessibilityLabel(Frasi.t("app_ui.solo_admin.etichetta"))
             } else if let valore {
                 Text(valore)
-                    .font(Tema.corpo(.subheadline))
+                    .font(Tema.corpo(.callout))
                     .foregroundStyle(Tema.testoTenue)
                     .lineLimit(1)
             }
         }
+        .frame(minHeight: 38)
         .contentShape(Rectangle())
     }
 }

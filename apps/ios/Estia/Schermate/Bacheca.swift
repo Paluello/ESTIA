@@ -16,19 +16,11 @@ final class StatoBacheca: ObservableObject {
     @Published private(set) var mancanti: [CasaMancante] = []
     @Published private(set) var cursore: String?
     @Published private(set) var altriInArrivo = false
-    @Published private(set) var lente: Lente = .istanza
-
-    /// Ciò che ogni lente ha mostrato l'ultima volta, per non ripartire da
-    /// vuoto quando si cambia.
-    private var memoria: [Lente: [Post]] = [:]
+    private var lente: Lente = .istanza
     private var giro = 0
 
     func carica(_ lente: Lente, casa: Casa) async {
-        if lente != self.lente {
-            self.lente = lente
-            post = memoria[lente] ?? []
-            cursore = nil
-        }
+        self.lente = lente
         giro += 1
         let questo = giro
         stato = .carico
@@ -46,10 +38,10 @@ final class StatoBacheca: ObservableObject {
                 try await caricaRete(casa: casa, giro: questo)
             }
             guard questo == giro else { return }
-            memoria[lente] = post
             stato = .pronto
         } catch {
-            guard questo == giro else { return }
+            // Cambiando lente a metà la domanda si annulla: non è un guasto.
+            guard questo == giro, !Task.isCancelled else { return }
             stato = .errore
         }
     }
@@ -126,192 +118,127 @@ final class StatoBacheca: ObservableObject {
         post = Self.ordina(Array(perId.values))
         self.cursore = pagina.nextCursor
         for m in pagina.mancanti ?? [] where !mancanti.contains(m) { mancanti.append(m) }
-        memoria[lente] = post
     }
 
     func sostituisci(_ nuovo: Post) {
         guard let i = post.firstIndex(where: { $0.id == nuovo.id }) else { return }
         post[i] = nuovo
-        memoria[lente] = post
     }
 
     func togli(_ id: String) {
         post.removeAll { $0.id == id }
-        memoria[lente] = post
     }
 
-    /// Un post appena scritto da qui: va in cima, se è della lente che si
-    /// sta guardando.
+    /// Un post appena scritto da qui: va in cima.
     func accogli(_ nuovo: Post) {
-        let suo: Lente = nuovo.scope == "local" ? .istanza : .rete
-        if suo == lente {
-            post.removeAll { $0.id == nuovo.id }
-            post.insert(nuovo, at: 0)
-            memoria[lente] = post
-            if stato != .pronto { stato = .pronto }
-        } else {
-            memoria[suo] = nil
-        }
+        post.removeAll { $0.id == nuovo.id }
+        post.insert(nuovo, at: 0)
     }
 }
 
 struct Bacheca: View {
     @EnvironmentObject private var casa: Casa
     @EnvironmentObject private var sociale: Sociale
-    @EnvironmentObject private var attivita: ContoNotifiche
-    @StateObject private var bacheca = StatoBacheca()
+    @StateObject private var inCasa = StatoBacheca()
+    @StateObject private var inRete = StatoBacheca()
     @AppStorage(Lente.chiave) private var lente: Lente = .istanza
-    @AppStorage(PreferenzeNavigazione.scorriLente) private var scorriLente = true
+    @Environment(\.accessibilityReduceMotion) private var fermo
 
     var body: some View {
         NavigationStack {
-            contenuto
-                .sfondoLente(lente)
-                .navigationTitle(lente == .istanza ? casa.nomeIstanza : Frasi.t("app_ui.rete"))
-                .navigationBarTitleDisplayMode(.inline)
-                .barraEstia(lente: $lente, nuove: attivita.nuove)
-                .destinazioniEstia()
-                .refreshable { await bacheca.carica(lente, casa: casa) }
-                .task(id: lente) {
-                    async let nome: Void = casa.aggiornaIstanzaSeManca()
-                    await bacheca.carica(lente, casa: casa)
-                    await nome
-                }
-                .onChange(of: sociale.pubblicato?.id) { _, _ in
-                    if let nuovo = sociale.pubblicato { bacheca.accogli(nuovo) }
-                }
-                // Un colpo di dito di lato passa da Casa a Rete, come i feed
-                // di Bluesky; si spegne in Impostazioni → Navigazione.
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 30)
-                        .onEnded { gesto in
-                            guard scorriLente else { return }
-                            let dx = gesto.translation.width
-                            guard abs(dx) > 90, abs(dx) > abs(gesto.translation.height) * 2 else { return }
-                            withAnimation(.snappy(duration: 0.22)) {
-                                lente = dx < 0 ? .rete : .istanza
-                            }
+            // Le due bacheche stanno una accanto all'altra: cambiando titolo
+            // quella nuova entra dal suo lato.
+            ZStack {
+                ColonnaBacheca(lente: lente, bacheca: lente == .istanza ? inCasa : inRete)
+                    .id(lente)
+                    .transition(fermo ? .opacity : .push(from: lente == .rete ? .trailing : .leading))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Tema.sfondo)
+            .safeAreaInset(edge: .top, spacing: 0) { testata }
+            // La testata è questa, non la barra di sistema; il titolo serve al
+            // pulsante per tornare delle pagine che si aprono da qui.
+            .navigationTitle(Frasi.t("nav.home"))
+            .toolbar(.hidden, for: .navigationBar)
+            .destinazioniEstia()
+            .task(id: lente) {
+                async let nome: Void = casa.aggiornaIstanzaSeManca()
+                await (lente == .istanza ? inCasa : inRete).carica(lente, casa: casa)
+                await nome
+            }
+            .onChange(of: sociale.pubblicato?.id) { _, _ in
+                guard let nuovo = sociale.pubblicato else { return }
+                (nuovo.scope == "local" ? inCasa : inRete).accogli(nuovo)
+            }
+            // Un colpo di dito di lato passa dalla Casa alla Rete.
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 30)
+                    .onEnded { gesto in
+                        let dx = gesto.translation.width
+                        guard abs(dx) > 90, abs(dx) > abs(gesto.translation.height) * 2 else { return }
+                        withAnimation(.snappy(duration: 0.25)) {
+                            lente = dx < 0 ? .rete : .istanza
                         }
-                )
-                .sensoryFeedback(.selection, trigger: lente)
+                    }
+            )
+            .sensoryFeedback(.selection, trigger: lente)
         }
     }
 
-    /// In cima alla bacheca: in Casa la piastrella, il nome e chi ti legge, poi
-    /// l'invito a scrivere; in Rete chi stai leggendo.
-    @ViewBuilder
-    private var insegna: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                if lente == .istanza {
-                    // Toccare la Casa apre il suo profilo: nome, descrizione, chi la abita.
-                    NavigationLink(value: PaginaEstia.casa) {
-                        HStack(spacing: 12) {
-                            if let chiave = casa.istanza?.publicKey {
-                                Piastrella(chiave: chiave, lato: 48)
-                            }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(casa.nomeIstanza)
-                                    .font(Tema.titolo(22, relativo: .title2))
-                                    .foregroundStyle(Tema.testo)
-                                if let n = casa.istanza?.memberCount {
-                                    Text(Frasi.n("insegna.chi_legge", n))
-                                        .font(Tema.corpo(.footnote))
-                                        .foregroundStyle(Tema.testoTenue)
-                                }
-                            }
-                            Spacer(minLength: 0)
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(Tema.testoTenue)
-                                .accessibilityHidden(true)
-                        }
-                        .contentShape(Rectangle())
+    /// La piastrella apre la Casa; i due titoli dicono dove sei; a destra si cerca.
+    private var testata: some View {
+        HStack(spacing: 10) {
+            NavigationLink(value: PaginaEstia.casa) {
+                Group {
+                    if let chiave = casa.istanza?.publicKey {
+                        Piastrella(chiave: chiave, lato: 32)
+                    } else {
+                        Image(systemName: "house")
                     }
-                    .buttonStyle(.plain)
+                }
+                .opacity(lente == .istanza ? 1 : 0.45)
+                .frame(width: 36, height: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Frasi.t("app_ui.casa.apri", ["casa": casa.nomeIstanza]))
+            TitoliLente(lente: $lente)
+            Spacer(minLength: 0)
+            NavigationLink(value: PaginaEstia.cerca) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 21, weight: .semibold))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Tema.testo)
+            .accessibilityLabel(Frasi.t("nav.cerca"))
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 6)
+        .padding(.vertical, 4)
+        .background(Tema.sfondo)
+    }
+}
+
+/// I post di una lente, dall'ultimo arrivato fino alla fine.
+private struct ColonnaBacheca: View {
+    @EnvironmentObject private var casa: Casa
+    @EnvironmentObject private var sociale: Sociale
+    let lente: Lente
+    @ObservedObject var bacheca: StatoBacheca
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                if bacheca.post.isEmpty {
+                    senzaPost
                 } else {
-                    Image(systemName: "globe")
-                        .font(.system(size: 24, weight: .medium))
-                        .foregroundStyle(Tema.sopraRete)
-                        .frame(width: 48, height: 48)
-                        .background(Tema.rete, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(Frasi.t("app_ui.rete"))
-                            .font(Tema.titolo(22, relativo: .title2))
-                            .foregroundStyle(Tema.testo)
-                        Text(Frasi.t("app_ui.rete.chi"))
-                            .font(Tema.corpo(.footnote))
-                            .foregroundStyle(Tema.testoTenue)
+                    if bacheca.stato == .errore {
+                        Nota(testo: Frasi.t("feed.errore_lettura"), guasto: true)
+                            .padding(.horizontal, 16)
+                            .padding(.top, 8)
                     }
-                }
-                Spacer(minLength: 0)
-            }
-            .accessibilityElement(children: .combine)
-            if lente == .istanza {
-                Button {
-                    sociale.scrivi()
-                } label: {
-                    HStack(spacing: 10) {
-                        if let io = casa.utente {
-                            Avatar(nome: io.displayName, chiave: io.username, lato: 28, foto: io.avatarId)
-                        }
-                        Text(Frasi.t("insegna.scrivi"))
-                            .font(Tema.corpo(.subheadline))
-                            .foregroundStyle(Tema.testoTenue)
-                        Spacer(minLength: 0)
-                        Image(systemName: "photo")
-                            .foregroundStyle(Tema.testoTenue)
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .background(Tema.superficie, in: Capsule())
-                    .overlay(Capsule().stroke(Tema.bordo, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 12)
-    }
-
-    @ViewBuilder
-    private var contenuto: some View {
-        if bacheca.post.isEmpty {
-            switch bacheca.stato {
-            case .carico:
-                // Anche mentre si carica, in cima c'è la Casa.
-                ScrollView {
-                    insegna
-                    ProgressView(Frasi.t("comune.carico"))
-                        .font(Tema.corpo())
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 60)
-                }
-            case .errore:
-                ScrollView {
-                    insegna
-                    VStack(spacing: 16) {
-                        Avviso(titolo: Frasi.t("feed.errore_lettura"), testo: Frasi.t("comune.non_ha_funzionato"))
-                        Button(Frasi.t("sicurezza.riprova")) {
-                            Task { await bacheca.carica(lente, casa: casa) }
-                        }
-                        .modifier(PulsanteChiaro())
-                    }
-                    .padding(.top, 40)
-                }
-            case .pronto:
-                ScrollView {
-                    insegna
-                    vuoto.padding(.top, 24)
-                }
-            }
-        } else {
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    insegna
-                    avvisi
                     ForEach(bacheca.post) { p in
                         SchedaPost(post: p, cambiato: { bacheca.sostituisci($0) }, eliminato: { bacheca.togli($0) })
                         Divider().overlay(Tema.bordo)
@@ -323,60 +250,99 @@ struct Bacheca: View {
                     }
                     if bacheca.altriInArrivo {
                         ProgressView().padding(24)
+                    } else if bacheca.cursore == nil, bacheca.stato == .pronto {
+                        fine
                     }
                 }
             }
         }
+        .refreshable { await bacheca.carica(lente, casa: casa) }
+    }
+
+    /// In fondo la bacheca finisce, e lo dice. In Casa c'è il suo pavimento;
+    /// in Rete chi non ha risposto, per nome.
+    @ViewBuilder
+    private var fine: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(Frasi.t("feed.fine.titolo"))
+                .font(Tema.misura(21, relativo: .title3, peso: .bold))
+                .foregroundStyle(Tema.testo)
+            Text(testoFine)
+                .font(Tema.corpo(.callout))
+                .foregroundStyle(Tema.testoTenue)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.top, 34)
+        .padding(.bottom, 30)
+        if lente == .istanza, let chiave = casa.istanza?.publicKey {
+            Pavimento(chiave: chiave)
+                .frame(height: 195)
+        }
+    }
+
+    private var testoFine: String {
+        if lente == .istanza { return Frasi.t("feed.fine.casa", ["casa": casa.nomeIstanza]) }
+        guard let prima = bacheca.mancanti.first else { return Frasi.t("feed.fine.rete") }
+        return bacheca.mancanti.count == 1
+            ? Frasi.t("feed.fine.manca", ["casa": prima.nome])
+            : Frasi.t("feed.fine.mancano", ["case": bacheca.mancanti.map(\.nome).joined(separator: ", ")])
     }
 
     @ViewBuilder
-    private var avvisi: some View {
-        if bacheca.stato == .errore {
-            Nota(testo: Frasi.t("feed.errore_lettura"), guasto: true)
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-        }
-        if !bacheca.mancanti.isEmpty, bacheca.stato == .pronto {
-            Nota(testo: bacheca.mancanti.count == 1
-                ? Frasi.t("feed.mancanti.una", ["casa": bacheca.mancanti[0].nome])
-                : Frasi.n("feed.mancanti", bacheca.mancanti.count))
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
+    private var senzaPost: some View {
+        switch bacheca.stato {
+        case .carico:
+            ProgressView(Frasi.t("comune.carico"))
+                .font(Tema.corpo())
+                .frame(maxWidth: .infinity)
+                .padding(.top, 120)
+        case .errore:
+            VStack(alignment: .leading, spacing: 16) {
+                parole(Frasi.t("feed.errore_lettura"), Frasi.t("comune.non_ha_funzionato"))
+                Button(Frasi.t("sicurezza.riprova")) {
+                    Task { await bacheca.carica(lente, casa: casa) }
+                }
+                .buttonStyle(PulsanteLargoTenue())
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 34)
+        case .pronto:
+            VStack(alignment: .leading, spacing: 18) {
+                if lente == .istanza {
+                    parole(Frasi.t("feed.vuoto.istanza.titolo"), Frasi.t("feed.vuoto.casa.testo"))
+                    Button(Frasi.t("feed.vuoto.istanza.crea")) { sociale.scrivi() }
+                        .buttonStyle(PulsanteLargoScuro())
+                } else {
+                    parole(Frasi.t("feed.vuoto.rete.titolo"), bacheca.mancanti.isEmpty
+                        ? Frasi.t("feed.vuoto.rete_app.testo") : testoFine)
+                    NavigationLink(value: PaginaEstia.cerca) {
+                        Text(Frasi.t("nav.cerca"))
+                    }
+                    .buttonStyle(PulsanteLargoScuro())
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 34)
+            .padding(.bottom, 34)
+            if lente == .istanza, let chiave = casa.istanza?.publicKey {
+                Pavimento(chiave: chiave).frame(height: 260)
+            }
         }
     }
 
-    private var vuoto: some View {
-        VStack(spacing: 14) {
-            Image(systemName: lente == .istanza ? "house" : "globe")
-                .font(.system(size: 40))
-                .foregroundStyle(Tema.testoAccento)
-            if lente == .istanza {
-                Text(Frasi.t("feed.vuoto.istanza.titolo"))
-                    .font(Tema.titolo(22, relativo: .title2))
-                    .foregroundStyle(Tema.testo)
-                Text(Frasi.t("feed.vuoto.istanza.testo", ["crea": Frasi.t("feed.vuoto.istanza.crea")]))
-                    .font(Tema.corpo())
-                    .foregroundStyle(Tema.testoTenue)
-                Button {
-                    sociale.scrivi()
-                } label: {
-                    Label(Frasi.t("feed.vuoto.istanza.crea"), systemImage: "square.and.pencil")
-                        .font(Tema.corpo(.body, peso: .semibold))
-                        .padding(.horizontal, 8)
-                }
-                .modifier(PulsantePieno())
-            } else {
-                Text(Frasi.t("feed.vuoto.rete.titolo"))
-                    .font(Tema.titolo(22, relativo: .title2))
-                    .foregroundStyle(Tema.testo)
-                Text(Frasi.t("feed.vuoto.rete.testo", ["qui": Frasi.t("feed.vuoto.rete.qui")]))
-                    .font(Tema.corpo())
-                    .foregroundStyle(Tema.testoTenue)
-            }
+    private func parole(_ titolo: String, _ testo: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(titolo)
+                .font(Tema.titolo(28, relativo: .title))
+                .foregroundStyle(Tema.testo)
+            Text(testo)
+                .font(Tema.misura(18))
+                .foregroundStyle(Tema.testoTenue)
         }
-        .multilineTextAlignment(.center)
-        .padding(32)
-        .frame(maxWidth: .infinity)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -406,7 +372,7 @@ struct Iniziale: View {
     var body: some View {
         let coppia = Self.colori[Self.indice(chiave)]
         Text(String(nome.prefix(1)).uppercased())
-            .font(Tema.titolo(17, relativo: .headline))
+            .font(Tema.corpo(.headline, peso: .bold))
             .foregroundStyle(coppia.1)
             .frame(width: 40, height: 40)
             .background(coppia.0, in: Circle())

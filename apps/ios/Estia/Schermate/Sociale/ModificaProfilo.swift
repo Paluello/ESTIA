@@ -41,7 +41,7 @@ struct SchermataModificaProfilo: View {
                                     Text(cambioFoto ? "…" : profilo.avatarId == nil
                                         ? Frasi.t("modifica.foto.aggiungi") : Frasi.t("modifica.foto.cambia"))
                                         .font(Tema.corpo(.subheadline, peso: .semibold))
-                                        .foregroundStyle(Tema.testoAccento)
+                                        .foregroundStyle(Tema.testo)
                                 }
                                 .buttonStyle(.borderless)
                                 .disabled(cambioFoto)
@@ -316,7 +316,7 @@ struct SchermataPresenza: View {
                             : lavoro == "estianet:entra" ? Frasi.t("presenza.entro_estianet")
                             : dentro ? Frasi.t("presenza.esci_estianet") : Frasi.t("presenza.entra_estianet"))
                             .font(Tema.corpo(.body, peso: .semibold))
-                            .foregroundStyle(dentro ? Tema.pericolo : Tema.testoAccento)
+                            .foregroundStyle(dentro ? Tema.pericolo : Tema.testo)
                     }
                     .disabled(lavoro != nil)
                 } header: {
@@ -351,7 +351,7 @@ struct SchermataPresenza: View {
         } label: {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: scelto ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(scelto ? Tema.testoAccento : Tema.testoTenue)
+                    .foregroundStyle(scelto ? Tema.testo : Tema.testoTenue)
                     .font(.title3)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(lavoro == id ? "\(titolo)…" : titolo)

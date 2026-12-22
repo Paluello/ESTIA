@@ -81,6 +81,14 @@ final class Casa: ObservableObject {
     }
 
     func avvia() async {
+        #if DEBUG
+        if Demo.attiva {
+            utente = Demo.utente
+            istanza = Demo.istanza
+            fase = .dentro
+            return
+        }
+        #endif
         guard collegamento == nil else { return }
         do {
             let cassaforte = try Cassaforte()
@@ -293,6 +301,9 @@ final class Casa: ObservableObject {
         _ metodo: String, _ percorso: String,
         corpo: Data = Data(), tipoContenuto: String? = nil, accetta: String = "application/json"
     ) async throws -> RispostaCasa {
+        #if DEBUG
+        if Demo.attiva { return try Demo.risposta(metodo, percorso) }
+        #endif
         guard let collegamento else { throw ErroreCasa.irraggiungibile }
         var intestazioni = ["accept": accetta]
         // Solo con un corpo: Fastify rifiuta un JSON vuoto dichiarato.

@@ -67,13 +67,13 @@ private struct PulsanteDelSi: ViewModifier {
         if #available(iOS 26, *) {
             content
                 .buttonStyle(.glassProminent)
-                .tint(Tema.accento)
-                .foregroundStyle(Tema.sopraAccento)
+                .tint(Tema.testo)
+                .foregroundStyle(Tema.sfondo)
         } else {
             content
                 .buttonStyle(.borderedProminent)
-                .tint(Tema.accento)
-                .foregroundStyle(Tema.sopraAccento)
+                .tint(Tema.testo)
+                .foregroundStyle(Tema.sfondo)
         }
     }
 }
@@ -95,7 +95,7 @@ struct AttesaDelSi: View {
                     .foregroundStyle(Tema.testo)
             } icon: {
                 Image(systemName: "hourglass")
-                    .foregroundStyle(Tema.testoAccento)
+                    .foregroundStyle(Tema.testo)
             }
             Text(Frasi.t("chiavi.in_attesa.testo"))
                 .font(Tema.corpo(.callout))
@@ -187,7 +187,7 @@ struct ElencoDispositivi: View {
                             .foregroundStyle(esito.guasto ? Tema.pericolo : Tema.testo)
                     } icon: {
                         Image(systemName: esito.guasto ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
-                            .foregroundStyle(esito.guasto ? Tema.pericolo : Tema.testoAccento)
+                            .foregroundStyle(esito.guasto ? Tema.pericolo : Tema.testo)
                     }
                 }
                 .listRowBackground(esito.guasto ? Tema.sfondoPericolo : Tema.superficie2)
@@ -401,7 +401,7 @@ private struct RichiestaDispositivo: View {
             HStack(spacing: 12) {
                 Image(systemName: iconaDi(dispositivo))
                     .font(.system(size: 20))
-                    .foregroundStyle(Tema.testoAccento)
+                    .foregroundStyle(Tema.testo)
                     .frame(width: 36, height: 36)
                     .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                     .accessibilityHidden(true)
@@ -463,7 +463,7 @@ private struct RigaDispositivo: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: iconaDi(dispositivo))
                 .font(.system(size: 18))
-                .foregroundStyle(revocato ? Tema.testoTenue : Tema.testoAccento)
+                .foregroundStyle(revocato ? Tema.testoTenue : Tema.testo)
                 .frame(width: 34, height: 34)
                 .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .accessibilityHidden(true)
@@ -477,15 +477,15 @@ private struct RigaDispositivo: View {
                     if dispositivo.questo {
                         Text(Frasi.t("dispositivi.questo"))
                             .font(Tema.corpo(.caption, peso: .semibold))
-                            .foregroundStyle(Tema.sopraAccento)
+                            .foregroundStyle(Tema.sfondo)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
-                            .background(Tema.accento, in: Capsule())
+                            .background(Tema.testo, in: Capsule())
                     }
                 }
                 Text(stato.testo)
                     .font(Tema.corpo(.footnote))
-                    .foregroundStyle(stato.accento ? Tema.testoAccento : Tema.testoTenue)
+                    .foregroundStyle(stato.accento ? Tema.testo : Tema.testoTenue)
                     .fixedSize(horizontal: false, vertical: true)
                 if let entrato = quandoRelativo(dispositivo.creatoIl) {
                     Text(Frasi.t("app_dispositivi.entrato", ["quando": entrato]))

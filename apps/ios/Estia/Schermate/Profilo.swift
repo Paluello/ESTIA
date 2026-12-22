@@ -1,12 +1,10 @@
-// La scheda Profilo: il proprio profilo, come lo vedono gli altri. Le
-// impostazioni non stanno più qui: si aprono dal ≡ in alto a sinistra, da
-// ogni scheda, e sono pagine vere una dentro l'altra (studio del 28/11/2026).
+// La scheda Profilo: il proprio profilo, come lo vedono gli altri. In alto a
+// destra si aprono le impostazioni, che sono pagine una dentro l'altra.
 
 import SwiftUI
 
 struct Profilo: View {
     @EnvironmentObject private var casa: Casa
-    @EnvironmentObject private var attivita: ContoNotifiche
 
     var body: some View {
         NavigationStack {
@@ -14,16 +12,21 @@ struct Profilo: View {
                 if let io = casa.utente {
                     SchermataPersona(chi: RiferimentoPersona(username: io.username, instanceKey: nil), radice: true)
                 } else if casa.irraggiungibile {
-                    // Con la Casa spenta si resta qui, con il ≡ in alto per
-                    // le impostazioni e l'uscita.
+                    // Con la Casa spenta si resta qui, e da qui si arriva
+                    // comunque alle impostazioni e all'uscita.
                     VStack(spacing: 16) {
                         Avviso(titolo: Frasi.t("feed.errore_lettura"), testo: Frasi.t("comune.istanza_irraggiungibile"))
                             .frame(maxHeight: 260)
                         Button(Frasi.t("app_chat.riprova")) {
                             Task { await casa.aggiornaUtente() }
                         }
-                        .font(Tema.corpo(peso: .semibold))
+                        .buttonStyle(PulsanteLargoScuro())
+                        NavigationLink(value: PaginaEstia.impostazioni) {
+                            Text(Frasi.t("nav.impostazioni"))
+                        }
+                        .buttonStyle(PulsanteLargoTenue())
                     }
+                    .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Tema.sfondo)
                 } else {
@@ -34,18 +37,17 @@ struct Profilo: View {
                         .task { await casa.aggiornaUtente() }
                 }
             }
-            .barraEstia(nuove: attivita.nuove)
             .destinazioniEstia()
         }
     }
 }
 
-/// Le impostazioni: un elenco a gruppi con le icone colorate, poche voci, il
-/// valore attuale a destra. Ogni riga apre una pagina.
+/// Le impostazioni: righe piane, senza icone, col valore attuale a destra. La
+/// freccetta dice che si apre una pagina.
 struct SchermataImpostazioni: View {
     @EnvironmentObject private var casa: Casa
     @EnvironmentObject private var persone: PersoneDellaCasa
-    @AppStorage(InAlto.chiave) private var inAlto: InAlto = .cerca
+    @AppStorage(Aspetto.chiave) private var aspetto: Aspetto = .automatico
     @State private var chiediConferma = false
     @State private var rischio: RischioDiUscire = .nessuno
     @State private var codiceNuovo: String?
@@ -59,115 +61,81 @@ struct SchermataImpostazioni: View {
 
     var body: some View {
         List {
-            if let utente = casa.utente {
-                Section {
-                    Button {
-                        modifica = true
-                    } label: {
-                        HStack(spacing: 14) {
-                            Avatar(nome: utente.displayName, chiave: utente.username, lato: 52, foto: utente.avatarId)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(utente.displayName)
-                                    .font(Tema.titolo(20, relativo: .title3))
-                                    .foregroundStyle(Tema.testo)
-                                Text(Frasi.t("app_ui.impostazioni.profilo"))
-                                    .font(Tema.corpo(.footnote))
-                                    .foregroundStyle(Tema.testoTenue)
-                            }
-                            Spacer(minLength: 0)
-                            Image(systemName: "chevron.right")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(Tema.testoTenue)
-                        }
-                        .padding(.vertical, 4)
+            Section {
+                Button {
+                    modifica = true
+                } label: {
+                    HStack {
+                        RigaImpostazione(titolo: Frasi.t("app_ui.profilo_e_foto"))
+                        Freccetta()
                     }
-                    .buttonStyle(.plain)
                 }
-                .listRowBackground(Tema.superficie)
-            }
-
-            Section(Frasi.t("app_ui.impostazioni.tu")) {
+                .buttonStyle(.plain)
                 NavigationLink {
                     SchermataPresenza()
                 } label: {
-                    RigaImpostazione(titolo: Frasi.t("sezioni.presenza"), simbolo: "lock.fill", colore: Tema.rete,
-                                     valore: profilo?.presence.breve)
+                    RigaImpostazione(titolo: Frasi.t("app_ui.chi_ti_trova"), valore: profilo?.presence.corta)
                 }
                 NavigationLink {
                     ElencoDispositivi(cambiato: { conta($0) })
                 } label: {
-                    RigaImpostazione(titolo: Frasi.t("app_dispositivi.titolo"), simbolo: "key.fill", colore: Tema.bene,
+                    RigaImpostazione(titolo: Frasi.t("app_dispositivi.titolo"),
                                      valore: inAttesa ? Frasi.t("chiavi.in_attesa.titolo")
-                                         : richieste > 0 ? "\(richieste)" : nil)
+                                         : richieste > 0 ? Frasi.n("app_ui.da_approvare", richieste) : nil)
                 }
+            } header: {
+                testa(Frasi.t("app_ui.impostazioni.tu"))
             }
-            .listRowBackground(Tema.superficie)
-
-            Section(Frasi.t("app_ui.impostazioni.casa")) {
-                NavigationLink(value: PaginaEstia.casa) {
-                    HStack(spacing: 12) {
-                        if let chiave = casa.istanza?.publicKey {
-                            Piastrella(chiave: chiave, lato: 30)
-                        }
-                        Text(casa.nomeIstanza)
-                            .font(Tema.corpo())
-                            .foregroundStyle(Tema.testo)
-                        Spacer(minLength: 8)
-                        if let n = casa.istanza?.memberCount {
-                            Text(Frasi.n("app_ui.persone", n))
-                                .font(Tema.corpo(.subheadline))
-                                .foregroundStyle(Tema.testoTenue)
-                        }
-                    }
-                }
-                rigaAmministrazione(
-                    titolo: Frasi.t("app_ui.invita"), simbolo: "person.badge.plus", colore: Tema.accentoForte,
-                    azione: Frasi.t("app_ui.solo_admin.invitare")
-                ) {
-                    SchermataInvito()
-                }
-                rigaAmministrazione(
-                    titolo: Frasi.t("inviti.chi_ha_chiesto"), simbolo: "person.crop.circle.badge.questionmark",
-                    colore: Tema.bene, azione: Frasi.t("app_ui.solo_admin.accogliere")
-                ) {
-                    SchermataRichieste()
-                }
-                rigaAmministrazione(
-                    titolo: Frasi.t("app_ui.rete_estia"), simbolo: "point.3.connected.trianglepath.dotted",
-                    colore: Tema.testoRete, azione: Frasi.t("app_ui.solo_admin.rete")
-                ) {
-                    PaginaDalPannello(titolo: Frasi.t("app_ui.rete_estia"))
-                }
-                rigaAmministrazione(
-                    titolo: Frasi.t("app_ui.backup"), simbolo: "externaldrive.fill", colore: Tema.testoTenue,
-                    azione: Frasi.t("app_ui.solo_admin.backup")
-                ) {
-                    PaginaDalPannello(titolo: Frasi.t("app_ui.backup"))
-                }
-            }
-            .listRowBackground(Tema.superficie)
-
-            Section(Frasi.t("app_ui.impostazioni.app")) {
-                NavigationLink(value: PaginaEstia.navigazione) {
-                    RigaImpostazione(titolo: Frasi.t("app_ui.navigazione"), simbolo: "dock.rectangle", colore: Tema.testoTenue,
-                                     valore: inAlto == .cerca ? Frasi.t("nav.cerca") : Frasi.t("nav.notifiche"))
-                }
-                NavigationLink(value: PaginaEstia.icona) {
-                    RigaImpostazione(titolo: Frasi.t("app_ui.icona"), simbolo: "app.fill", colore: Tema.rete,
-                                     valore: IconaApp.attuale.nome)
-                }
-                NavigationLink(destination: SchermataDiagnostica()) {
-                    RigaImpostazione(titolo: Frasi.t("app_ui.diagnostica"), simbolo: "stethoscope", colore: Tema.testoTenue)
-                }
-            }
-            .listRowBackground(Tema.superficie)
 
             Section {
-                NavigationLink(destination: SchermataEliminaAccount()) {
-                    RigaImpostazione(titolo: Frasi.t("account.elimina.titolo"), simbolo: "person.crop.circle.badge.xmark", colore: Tema.pericolo)
+                NavigationLink(value: PaginaEstia.casa) {
+                    RigaImpostazione(titolo: Frasi.t("app_ui.casa.chi_abita"),
+                                     valore: casa.istanza.map { "\($0.memberCount)" })
                 }
+                NavigationLink(value: PaginaEstia.caseVicine) {
+                    RigaImpostazione(titolo: Frasi.t("app_ui.case_vicine"))
+                }
+                rigaAmministrazione(titolo: Frasi.t("app_ui.invita"), azione: Frasi.t("app_ui.solo_admin.invitare")) {
+                    SchermataInvito()
+                }
+                rigaAmministrazione(titolo: Frasi.t("inviti.chi_ha_chiesto"), azione: Frasi.t("app_ui.solo_admin.accogliere")) {
+                    SchermataRichieste()
+                }
+                rigaAmministrazione(titolo: Frasi.t("app_ui.rete_estia"), azione: Frasi.t("app_ui.solo_admin.rete")) {
+                    PaginaDalPannello(titolo: Frasi.t("app_ui.rete_estia"))
+                }
+                rigaAmministrazione(titolo: Frasi.t("app_ui.copie"), azione: Frasi.t("app_ui.solo_admin.backup")) {
+                    PaginaDalPannello(titolo: Frasi.t("app_ui.copie"))
+                }
+            } header: {
+                testa(casa.nomeIstanza)
             }
-            .listRowBackground(Tema.superficie)
+
+            Section {
+                Picker(Frasi.t("menu.aspetto"), selection: $aspetto) {
+                    ForEach(Aspetto.allCases) { a in
+                        Text(a.nome).tag(a)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .listRowSeparator(.hidden)
+                NavigationLink(value: PaginaEstia.icona) {
+                    RigaImpostazione(titolo: Frasi.t("app_ui.icona"), valore: IconaApp.attuale.nome)
+                }
+            } header: {
+                testa(Frasi.t("menu.aspetto"))
+            }
+
+            Section {
+                NavigationLink(destination: SchermataDiagnostica()) {
+                    RigaImpostazione(titolo: Frasi.t("app_ui.diagnostica"))
+                }
+                NavigationLink(destination: SchermataEliminaAccount()) {
+                    RigaImpostazione(titolo: Frasi.t("account.elimina.titolo"))
+                }
+            } header: {
+                testa(Frasi.t("nav.altro"))
+            }
 
             Section {
                 Button(Frasi.t("dispositivi.esci_da_questo"), role: .destructive) {
@@ -176,15 +144,18 @@ struct SchermataImpostazioni: View {
                         chiediConferma = true
                     }
                 }
-                .font(Tema.corpo())
+                .font(Tema.corpo(.body, peso: .bold))
+                .foregroundStyle(Tema.pericolo)
+                .frame(maxWidth: .infinity, minHeight: 38)
+                .listRowSeparator(.hidden)
             }
-            .listRowBackground(Tema.superficie)
         }
-        .listStyle(.insetGrouped)
+        .listStyle(.plain)
+        .listSectionSpacing(18)
         .scrollContentBackground(.hidden)
         .background(Tema.sfondo)
         .navigationTitle(Frasi.t("nav.impostazioni"))
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .refreshable { await leggi() }
         .task { await leggi() }
         .sheet(isPresented: $modifica) {
@@ -226,22 +197,30 @@ struct SchermataImpostazioni: View {
     /// gli altri resta visibile, spenta, e dice a chi chiedere.
     @ViewBuilder
     private func rigaAmministrazione<Destinazione: View>(
-        titolo: String, simbolo: String, colore: Color, azione: String,
+        titolo: String, azione: String,
         @ViewBuilder destinazione: @escaping () -> Destinazione
     ) -> some View {
         if casa.amministra {
             NavigationLink(destination: destinazione) {
-                RigaImpostazione(titolo: titolo, simbolo: simbolo, colore: colore)
+                RigaImpostazione(titolo: titolo)
             }
         } else {
             Button {
                 avviso = AvvisoAmministrazione(azione: azione)
             } label: {
-                RigaImpostazione(titolo: titolo, simbolo: simbolo, colore: colore, spenta: true)
+                RigaImpostazione(titolo: titolo, spenta: true)
             }
             .buttonStyle(.plain)
             .accessibilityHint(persone.avviso(azione))
         }
+    }
+
+    private func testa(_ testo: String) -> some View {
+        TitoloSezione(testo)
+            .textCase(nil)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Tema.sfondo)
     }
 
     private func leggi() async {
@@ -258,79 +237,27 @@ struct SchermataImpostazioni: View {
     }
 }
 
-/// Impostazioni → Navigazione: che cosa sta in alto a destra, e i gesti della
-/// bacheca. L'anteprima mostra subito dove va la voce che non sta in alto.
-struct SchermataNavigazione: View {
-    @AppStorage(InAlto.chiave) private var inAlto: InAlto = .cerca
-    @AppStorage(PreferenzeNavigazione.scorriLente) private var scorriLente = true
-    @AppStorage(Lente.chiave) private var lente: Lente = .istanza
+/// Giorno, notte, o come il telefono.
+enum Aspetto: String, CaseIterable, Identifiable {
+    case automatico, giorno, notte
 
-    var body: some View {
-        List {
-            Section {
-                Picker(selection: $inAlto) {
-                    Label(Frasi.t("nav.cerca"), systemImage: "magnifyingglass").tag(InAlto.cerca)
-                    Label(Frasi.t("nav.notifiche"), systemImage: "bell").tag(InAlto.notifiche)
-                } label: {
-                    EmptyView()
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-            } header: {
-                Text(Frasi.t("app_ui.navigazione.in_alto"))
-            } footer: {
-                VStack(alignment: .leading, spacing: 12) {
-                    anteprima
-                    Text(Frasi.t("app_ui.navigazione.in_alto.nota"))
-                }
-                .padding(.top, 8)
-            }
-            Section(Frasi.t("app_ui.navigazione.bacheca")) {
-                Toggle(Frasi.t("app_ui.navigazione.scorri"), isOn: $scorriLente)
-                    .tint(Tema.bene)
-            }
+    static let chiave = "estia.aspetto"
+    var id: String { rawValue }
+
+    var nome: String {
+        switch self {
+        case .automatico: Frasi.t("app_ui.aspetto.automatico")
+        case .giorno: Frasi.t("app_ui.aspetto.giorno")
+        case .notte: Frasi.t("app_ui.aspetto.notte")
         }
-        .font(Tema.corpo())
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .background(Tema.sfondo)
-        .navigationTitle(Frasi.t("app_ui.navigazione"))
-        .navigationBarTitleDisplayMode(.inline)
     }
 
-    /// La barra in alto e quella in basso, in piccolo.
-    private var anteprima: some View {
-        VStack(spacing: 10) {
-            HStack {
-                Image(systemName: "line.3.horizontal")
-                Spacer()
-                Text("\(Frasi.t("app_ui.casa")) | \(Frasi.t("app_ui.rete"))")
-                    .font(Tema.corpo(.caption, peso: .semibold))
-                Spacer()
-                Image(systemName: inAlto == .cerca ? "magnifyingglass" : "bell")
-                    .foregroundStyle(Tema.segno(lente))
-            }
-            HStack {
-                Image(systemName: "house")
-                Spacer()
-                Image(systemName: "paperplane")
-                Spacer()
-                Image(systemName: "plus")
-                Spacer()
-                Image(systemName: inAlto == .cerca ? "bell" : "magnifyingglass")
-                    .foregroundStyle(Tema.segno(lente))
-                Spacer()
-                Image(systemName: "person")
-            }
-            .padding(.horizontal, 18)
-            .frame(height: 44)
-            .background(Tema.superficie, in: Capsule())
+    var schema: ColorScheme? {
+        switch self {
+        case .automatico: nil
+        case .giorno: .light
+        case .notte: .dark
         }
-        .font(.body)
-        .foregroundStyle(Tema.testo)
-        .padding(14)
-        .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .accessibilityHidden(true)
     }
 }
 

@@ -138,7 +138,7 @@ private struct VetroDelCampo: ViewModifier {
                 .glassEffectID(id, in: spazio)
         } else {
             content
-                .background(Tema.superficie, in: forma)
+                .background(Tema.superficie2, in: forma)
                 .overlay(forma.stroke(Tema.bordo))
         }
     }
