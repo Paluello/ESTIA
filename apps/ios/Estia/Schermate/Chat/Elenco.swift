@@ -285,6 +285,10 @@ struct Messaggi: View {
                 percorso = NavigationPath()
                 if io?.approvato == true { foglio = .nuovo }
             }
+            // Da un profilo: aspetta che l'elenco si sappia, o si aprirebbe la
+            // bozza di una conversazione che c'è già.
+            .onChange(of: sociale.scriviA, initial: true) { _, _ in scriviDalProfilo() }
+            .onChange(of: elenco.io?.id) { _, _ in scriviDalProfilo() }
             .refreshable { await elenco.carica() }
             .task {
                 // Di solito l'ha già collegato `Dentro`; non si sa chi parte prima.
@@ -393,6 +397,12 @@ struct Messaggi: View {
         } else {
             percorso = NavigationPath([Meta.bozza(d)])
         }
+    }
+
+    private func scriviDalProfilo() {
+        guard let chi = sociale.scriviA, let io else { return }
+        sociale.scriviA = nil
+        if io.approvato { scegli(chi) }
     }
 
     /// Si è usciti da un gruppo: si torna all'elenco, dove non c'è più.

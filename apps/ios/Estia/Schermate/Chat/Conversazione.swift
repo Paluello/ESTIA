@@ -59,6 +59,9 @@ final class StatoConversazione: ObservableObject {
     /// Questo dispositivo aspetta ancora il sì: non crea e non rientra.
     @Published private(set) var aspettaIlSi = false
     @Published var errore: String?
+    /// La conversazione non si è aperta: perché, detto per chi legge. Un giro
+    /// riuscito lo toglie.
+    @Published private(set) var nonParte: String?
     /// Fin dove hanno letto gli altri di questa casa.
     @Published private(set) var lettaFinoA: String?
     /// Il segno per la pagina più vecchia, se ce n'è una.
@@ -103,12 +106,30 @@ final class StatoConversazione: ObservableObject {
 
     // MARK: l'apertura e i giri
 
+    /// Un altro tentativo, dopo che non si era aperta.
+    func riprova(casa: Casa) async {
+        pronta = false
+        nonParte = nil
+        await avvia(casa: casa, nonLetti: 0)
+    }
+
     func avvia(casa: Casa, nonLetti: UInt32) async {
         guard !pronta else { return }
         self.casa = casa
+        // Una Casa che non risponde non lascia la chat ferma su «Apro la
+        // conversazione…»: dopo un po' lo si dice. Se poi la risposta arriva,
+        // la chat si apre lo stesso.
+        let sentinella = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(25))
+            guard let self, !Task.isCancelled, !self.pronta else { return }
+            self.nonParte = Frasi.t("app_chat.non_risponde")
+            self.pronta = true
+        }
+        defer { sentinella.cancel() }
         do {
             let sessioni = try await casa.sessioniPronte()
             apertura = try await sessioni.apriConversazione(conversazione: id)
+            nonParte = nil
             aspettaIlSi = false
             if apertura == .pronta {
                 let pagina = try await sessioni.cronologia(conversazione: id, prima: nil)
@@ -121,7 +142,7 @@ final class StatoConversazione: ObservableObject {
             // Non è un guasto: la mossa è su un altro dispositivo, e si dice.
             aspettaIlSi = true
         } catch {
-            errore = Frasi.t("messaggi.errore_avvio")
+            nonParte = spiegaErroreChat(error)
         }
         pronta = true
         // Un giro subito: applica gli handshake arretrati e porta fin dove
@@ -180,7 +201,7 @@ final class StatoConversazione: ObservableObject {
             return
         }
         aspettaIlSi = false
-        if errore == Frasi.t("messaggi.errore_avvio") { errore = nil }
+        nonParte = nil
         apertura = a.apertura
         senzaCronologia = a.senzaCronologia
         estranei = a.estranei
@@ -471,6 +492,7 @@ struct SchermataConversazione: View {
     private var segnaposto: String {
         let nome = ["nome": altro]
         if modello.aspettaIlSi { return Frasi.t("chat.dispositivo_in_attesa.segnaposto") }
+        if modello.nonParte != nil { return Frasi.t("app_chat.non_parte.segnaposto") }
         if conversazione.congelata { return Frasi.t("chat.congelato.segnaposto") }
         switch modello.apertura {
         case .tolto: return Frasi.t("chat.tolto.segnaposto")
@@ -665,7 +687,16 @@ struct SchermataConversazione: View {
     /// Sopra i messaggi: perché non si scrive, il caricamento, la pagina
     /// più vecchia.
     @ViewBuilder private func testata(_ lettore: ScrollViewProxy) -> some View {
-        if let blocco {
+        if let motivo = modello.nonParte {
+            VStack(alignment: .leading, spacing: 10) {
+                Riquadro(titolo: Frasi.t("app_chat.non_parte.titolo"), testo: motivo)
+                Button(Frasi.t("sicurezza.riprova")) {
+                    Task { await modello.riprova(casa: casa) }
+                }
+                .buttonStyle(PulsanteLargoTenue())
+            }
+            .padding(.bottom, 8)
+        } else if let blocco {
             Riquadro(titolo: blocco.titolo, testo: blocco.testo)
                 .padding(.bottom, 8)
         }

@@ -21,6 +21,10 @@ final class Sociale: ObservableObject {
 
     func cominciaChat() { nuovaChat += 1 }
 
+    /// Da un profilo si è chiesto di scrivere a questa persona: `Dentro` passa
+    /// ai Messaggi, e l'elenco apre la conversazione o la sua bozza.
+    @Published var scriviA: Destinatario?
+
     func caricaRelazioni(_ casa: Casa) async {
         if let lette = try? await casa.chiedi(Relazioni.self, "GET", "/api/v1/profile/follows") {
             relazioni = lette

@@ -101,6 +101,9 @@ struct Dentro: View {
                 .environmentObject(sociale)
                 .presentationDetents([.large])
         }
+        .onChange(of: sociale.scriviA) { _, chi in
+            if chi != nil { scheda = .messaggi }
+        }
         .environmentObject(ascolto)
         .environmentObject(elenco)
         .environmentObject(sociale)

@@ -312,7 +312,7 @@ struct BozzaConversazione: View {
         } catch {
             errore = codiceDellaCasa(error) == "user_not_found"
                 ? Frasi.t("messaggi.nessuno_trovato")
-                : Frasi.t("messaggi.errore_avvio")
+                : spiegaErroreChat(error)
         }
     }
 }

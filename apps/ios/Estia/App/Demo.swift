@@ -108,6 +108,10 @@ enum Demo {
             corpo = persona("mattia", "Mattia", "Secondo piano, scala B. Costruisco ESTIA la sera.", relazione: "sei_tu")
         case "/api/v1/remote/officina-stadera/bruno":
             corpo = persona("bruno", "Bruno Costa", "Torni, frese e pazienza.", relazione: "seguito", casa: stadera, stretta: "ricevuta")
+        case "/api/v1/profiles/marta":
+            corpo = persona("marta", "Marta Riva", "Pane il sabato, orto quando si può.", relazione: "seguito", stretta: "stretta")
+        case "/api/v1/profiles/marta/posts":
+            corpo = ["posts": rete ? [] : [inCasa[0]]]
         case "/api/v1/profile":
             corpo = ["username": "mattia", "displayName": "Mattia", "presence": "presente_privato", "openFollows": true]
         case "/api/v1/profile/follows":
@@ -174,6 +178,7 @@ enum Demo {
         case "invito": percorso.append(PaginaEstia.invito)
         case "cerca": percorso.append(PaginaEstia.cerca)
         case "persona": percorso.append(RiferimentoPersona(username: "bruno", instanceKey: "officina-stadera"))
+        case "vicino": percorso.append(RiferimentoPersona(username: "marta", instanceKey: nil))
         case "post":
             if let dati = try? JSONSerialization.data(withJSONObject: inCasa[0]),
                let post = try? JSONDecoder().decode(Post.self, from: dati) {
@@ -198,6 +203,7 @@ struct DemoPagina: View {
     @StateObject private var sociale = Sociale()
     @StateObject private var persone = PersoneDellaCasa()
     @StateObject private var attivita = ContoNotifiche()
+    @StateObject private var elenco = ElencoChat()
 
     var body: some View {
         Group {
@@ -205,6 +211,12 @@ struct DemoPagina: View {
                 SchermataStretta(chi: RiferimentoPersona(username: "bruno", instanceKey: "officina-stadera"), persona: bruno)
             } else if Demo.schermata == "trovarti" {
                 NavigationStack { SchermataPresenza() }
+            } else if Demo.schermata == "nuovo-messaggio" {
+                NuovoMessaggio(io: nil, conversazioni: [], scegli: { _ in }, nuovoGruppo: {})
+            } else if Demo.schermata == "bozza" {
+                NavigationStack {
+                    BozzaConversazione(destinatario: Destinatario(username: "marta", casa: nil, nome: "Marta Riva")) { _, _ in }
+                }
             } else {
                 NavigationStack(path: $percorso) {
                     Tema.sfondo.destinazioniEstia()
@@ -218,6 +230,7 @@ struct DemoPagina: View {
         .environmentObject(sociale)
         .environmentObject(persone)
         .environmentObject(attivita)
+        .environmentObject(elenco)
         .onAppear { if percorso.isEmpty { Demo.apri(&percorso) } }
     }
 }
