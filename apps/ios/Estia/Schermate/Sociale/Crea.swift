@@ -389,7 +389,7 @@ private struct SpentoSulFoglio: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(sopra.opacity(0.75))
+            .foregroundStyle(sopra.opacity(0.9))
             .padding(.horizontal, 8)
     }
 }

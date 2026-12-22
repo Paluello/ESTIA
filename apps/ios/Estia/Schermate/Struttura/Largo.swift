@@ -78,9 +78,12 @@ private struct SenzaBarraSotto: ViewModifier {
 
 private struct PavimentoFinoInCima: ViewModifier {
     @Environment(\.horizontalSizeClass) private var larghezza
+    @Environment(\.colorScheme) private var tema
 
     func body(content: Content) -> some View {
         content
+            // L'ora segue il tema, non i colori del pavimento.
+            .toolbarColorScheme(tema, for: .navigationBar)
             .ignoresSafeArea(edges: larghezza == .regular ? [] : .top)
             .overlay(alignment: .top) {
                 if larghezza != .regular { VeloSottoLOra() }
@@ -89,25 +92,28 @@ private struct PavimentoFinoInCima: ViewModifier {
 }
 
 /// Sul pavimento l'ora e la batteria cadono sui disegni e si leggono male:
-/// un velo del colore della pagina, che sfuma prima del contenuto.
+/// un velo del colore della pagina, che sfuma appena sotto di loro. Copre solo
+/// la riga dell'ora: il pulsante per tornare ha già il suo vetro.
 struct VeloSottoLOra: View {
+    private static let riga: CGFloat = 62
+
     var body: some View {
-        Color.clear
-            .frame(maxWidth: .infinity)
-            .frame(height: 1)
-            .background(
-                LinearGradient(
-                    stops: [
-                        .init(color: Tema.sfondo.opacity(0.9), location: 0),
-                        .init(color: Tema.sfondo.opacity(0.75), location: 0.6),
-                        .init(color: Tema.sfondo.opacity(0), location: 1),
-                    ],
-                    startPoint: .top, endPoint: .bottom
-                ),
-                ignoresSafeAreaEdges: .top
+        GeometryReader { spazio in
+            let sopra = spazio.safeAreaInsets.top
+            LinearGradient(
+                stops: [
+                    .init(color: Tema.sfondo.opacity(0.88), location: 0),
+                    .init(color: Tema.sfondo.opacity(0.8), location: 0.55),
+                    .init(color: Tema.sfondo.opacity(0.35), location: 0.8),
+                    .init(color: Tema.sfondo.opacity(0), location: 1),
+                ],
+                startPoint: .top, endPoint: .bottom
             )
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+            .frame(height: min(sopra, Self.riga) * 1.35)
+            .offset(y: -sopra)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
