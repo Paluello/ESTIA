@@ -46,7 +46,10 @@ scatta() {
 
 xcrun simctl ui "$simulatore" appearance light
 # La prima apertura è lenta: si butta.
-scatta home prima && rm -f "$fuori/prima.png"
+# Sta fuori dalla cartella delle foto: se il giro
+# si interrompe a metà, la CI non trova un file che sparisce mentre la impacchetta.
+xcrun simctl launch "$simulatore" org.estia.app -schermata home >/dev/null
+sleep 5
 if [ "$famiglia" = iPad ]; then
   for s in home messaggi conversazione vicino notifiche profilo casa impostazioni post scrivi; do
     scatta "$s" "ipad-$s"

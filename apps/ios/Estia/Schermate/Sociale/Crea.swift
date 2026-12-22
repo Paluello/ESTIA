@@ -98,6 +98,7 @@ struct SchermataCrea: View {
                     .tint(sopra)
                     .accessibilityLabel(Frasi.t("comune.chiudi"))
                 }
+                .senzaVetro()
                 ToolbarItem(placement: .principal) {
                     Text(Frasi.t("composer.titolo"))
                         .font(Tema.corpo(.headline, peso: .bold))
@@ -105,6 +106,7 @@ struct SchermataCrea: View {
                         .accessibilityAddTraits(.isHeader)
                 }
                 ToolbarItem(placement: .confirmationAction) { pulsantePubblica }
+                    .senzaVetro()
             }
             .animation(.easeOut(duration: 0.3), value: destinazione)
             .confirmationDialog(Frasi.t("app_ios.crea.scarta.titolo"), isPresented: $chiediScarta, titleVisibility: .visible) {
@@ -391,5 +393,18 @@ private struct SpentoSulFoglio: ButtonStyle {
         configuration.label
             .foregroundStyle(sopra.opacity(0.9))
             .padding(.horizontal, 8)
+    }
+}
+
+private extension ToolbarContent {
+    /// Sul foglio ardesia il vetro diventa azzurro chiaro, e le scritte
+    /// bianche non si leggono: qui i pulsanti stanno direttamente sul foglio.
+    @ToolbarContentBuilder
+    func senzaVetro() -> some ToolbarContent {
+        if #available(iOS 26, *) {
+            sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
     }
 }
