@@ -89,7 +89,9 @@ enum Demo {
         let corpo: [String: Any]
         switch strada {
         case "/api/v1/posts/sources":
-            corpo = ["remotes": [stadera, lume].map { $0.merging(["count": 1]) { a, _ in a } as [String: Any] }]
+            corpo = ["remotes": [stadera, lume].map { casa -> [String: Any] in
+                ["instanceKey": casa["instanceKey"]!, "istanza": casa["istanza"]!, "count": 1]
+            }]
         case "/api/v1/posts":
             if percorso.contains("casa-lume") {
                 corpo = ["posts": [], "mancanti": [lume]]
