@@ -69,10 +69,13 @@ internal fun Volto(
     grandezza: Dp,
     modifier: Modifier = Modifier,
     foto: String? = null,
+    // La chiave del colore: di solito il nome utente; nelle chat `nome@casa`
+    // per chi abita altrove.
+    chiave: String = username,
 ) {
     val casa = LocalCasa.current
     Box(modifier.size(grandezza), contentAlignment = Alignment.Center) {
-        Avatar(nome.ifBlank { username }, username, grandezza)
+        Avatar(nome.ifBlank { username }, chiave, grandezza)
         if (foto != null && casa != null) {
             val lato = with(LocalDensity.current) { grandezza.roundToPx() }
             val percorso = "/api/v1/media/${Uri.encode(foto)}/thumb"
