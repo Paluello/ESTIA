@@ -287,6 +287,8 @@ describe("i profili visti dalla rete", () => {
         openFollows: false,
         presence: "presente_privato",
       });
+      // Anna non ha scelto niente: fuori da EstiaNet, quindi mai in elenco.
+      via.aggiungi("anna", "Anna");
 
       via.collega("amica");
 
@@ -308,6 +310,18 @@ describe("i profili visti dalla rete", () => {
 
       // In elenco, chiunque sia in EstiaNet — privato o pubblico.
       expect((ricerca.profili as { utente: string }[]).map((p) => p.utente)).toEqual([
+        "lucia",
+        "marco",
+      ]);
+
+      // Il termine vuoto sono i suggeriti: le stesse persone, nessuna in più.
+      const suggeriti = await chiedi(via.federation, "amica", {
+        nome: "Altrove",
+        termine: "",
+        tipo: "cerca",
+      });
+
+      expect((suggeriti.profili as { utente: string }[]).map((p) => p.utente)).toEqual([
         "lucia",
         "marco",
       ]);
