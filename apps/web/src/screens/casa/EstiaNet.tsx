@@ -1,10 +1,10 @@
 import type { AdminDiagnostics, FederatedInstanceView, FederationView } from "@estia/contracts";
 import { useCallback, useEffect, useState } from "react";
 
-import { api } from "../../../api.js";
-import { spiega } from "../../../errori.js";
-import { t, tc, tf, useT } from "../../../lingua.js";
-import { useSignedIn } from "../../../state.js";
+import { api } from "../../api.js";
+import { spiega } from "../../errori.js";
+import { t, tc, tf, useT } from "../../lingua.js";
+import { useSignedIn } from "../../state.js";
 import {
   Alert,
   Button,
@@ -16,8 +16,9 @@ import {
   TextField,
   type Tone,
   type VoceMenu,
-} from "../../../ui/index.js";
-import { Sezione } from "../Sezione.js";
+} from "../../ui/index.js";
+import { Parte } from "../impostazioni/Sezione.js";
+import { useDaFare } from "./da-fare.js";
 
 import { RelayComunita } from "./RelayComunita.js";
 import { ASPETTO, GRUPPI, gruppoDi, principaliDi, secondarieDi, type Azione } from "./gruppi.js";
@@ -97,6 +98,7 @@ function Segnale({ istanza }: { istanza: FederatedInstanceView }): React.ReactEl
 export function EstiaNet(): React.ReactElement {
   useT();
   const { token } = useSignedIn();
+  const { aggiorna } = useDaFare();
   const [diagnostica, setDiagnostica] = useState<AdminDiagnostics | undefined>();
   const [federazione, setFederazione] = useState<FederationView | undefined>();
   const [chiave, setChiave] = useState("");
@@ -159,6 +161,7 @@ export function EstiaNet(): React.ReactElement {
     try {
       await api.setNetworkProbe(token, modo);
       await Promise.all([caricaDiagnostica(), caricaFederazione()]);
+      void aggiorna();
       setMessaggio({
         testo: modo === "off" ? t("estianet.spento") : t("estianet.acceso_fuori"),
         tono: "ok",
@@ -187,6 +190,7 @@ export function EstiaNet(): React.ReactElement {
 
     try {
       const nuovaFederazione = await azione();
+      void aggiorna();
       setFederazione(nuovaFederazione);
       if (messaggioSuccesso !== undefined) {
         setMessaggio({ testo: messaggioSuccesso, tono: "ok" });
@@ -437,12 +441,10 @@ export function EstiaNet(): React.ReactElement {
   };
 
   return (
-    <Sezione
+    <Parte
       avviso={messaggio}
       caricamento={diagnostica === undefined || federazione === undefined}
-      chiave="estianet"
       lavoro={lavoro?.detto}
-      scopo={t("estianet.scopo")}
     >
       {rete !== undefined && federazione !== undefined && (
         <>
@@ -677,6 +679,6 @@ export function EstiaNet(): React.ReactElement {
           )}
         </>
       )}
-    </Sezione>
+    </Parte>
   );
 }

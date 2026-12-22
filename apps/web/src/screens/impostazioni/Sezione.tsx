@@ -1,94 +1,112 @@
 import type { ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { Outlet, useNavigate } from "react-router-dom";
 
-import { Alert, IconButton, Live, type Tone } from "../../ui/index.js";
-
-import { TITOLI, type Chiave } from "./sezioni.js";
 import { t, useT } from "../../lingua.js";
+import { nelSito } from "../../piattaforma/app.js";
+import { Alert, IconButton, Live, type Tone } from "../../ui/index.js";
+import { inCasa, TITOLI, type Chiave } from "./sezioni.js";
 
 /**
- * La cornice di una sezione delle impostazioni.
- *
- * Il guscio (lista | dettaglio) sta nel Layout: qui restano titolo, scopo,
- * ritorno sul telefono, e il contenuto. Sul desktop la freccia non serve — la
- * lista è già a sinistra.
- *
- * **Tiene le parti che dieci pagine avevano deciso dieci volte** (vedi
- * `DESIGN_SYSTEM.md` §«Come è fatta una pagina di impostazioni»):
- *
- * - il **titolo viene dal registro**, quindi non si può più scrivere due volte;
- * - lo **scopo** è obbligatorio insieme alla chiave: una pagina che non dice a
- *   che serve non compila, ed è così che questa incoerenza smette di nascere;
- * - `Live` **prima** e `Alert` **dopo**, sempre nello stesso ordine, invece dei
- *   tre ordini diversi che convivevano;
- * - l'**attesa non duplica la cornice**: cinque schermate scrivevano un secondo
- *   `<Sezione>` intero, col titolo ribattuto a mano, solo per dire «Carico…».
- *
- * `titolo` resta accettato come forma vecchia finché le altre nove pagine non
- * sono passate: è una migrazione una-per-volta, non un rifacimento di tutto.
+ * La colonna di Impostazioni e di La Casa: una pagina per volta, su telefono e
+ * su computer. Le voci sono poche e non serve tenere l'elenco accanto.
  */
+export function Colonna(): React.ReactElement {
+  return (
+    <main className="split-layout colonna">
+      <div className="split-layout__panel">
+        <div className="split-layout__detail">
+          <Outlet />
+        </div>
+      </div>
+    </main>
+  );
+}
 
-interface Comune {
-  /** Vero finché i dati non ci sono: la cornice resta, il corpo diventa attesa. */
+/**
+ * La cornice di una pagina: titolo, ritorno, e la frase che dice a che serve.
+ *
+ * Il **titolo viene da `sezioni.ts`**, quindi non si può scrivere due volte; lo
+ * **scopo** è obbligatorio, perché una pagina che non dice a che serve non deve
+ * compilare. La freccia torna al posto da cui la pagina dipende: Impostazioni
+ * oppure La Casa. I due elenchi stessi non hanno la freccia, e nel sito non ce
+ * l'hanno nemmeno le pagine della Casa: lì l'elenco è il palazzo, e ci si torna
+ * chiudendo il pannello.
+ */
+export function Sezione({
+  chiave,
+  scopo,
+  children,
+}: {
+  chiave: Chiave;
+  scopo: string;
+  children: ReactNode;
+}): React.ReactElement {
+  useT();
+  const navigate = useNavigate();
+  const casa = inCasa(chiave);
+  const senzaRitorno = chiave === "impostazioni" || chiave === "casa" || (casa && nelSito());
+
+  return (
+    <>
+      <header className="screen-head split-layout__detail-head">
+        {!senzaRitorno && (
+          <IconButton
+            className="split-layout__back"
+            icon="arrow-left"
+            label={casa ? t("casa.torna") : t("impostazioni.torna")}
+            onClick={() => void navigate(casa ? "/casa" : "/impostazioni")}
+          />
+        )}
+        <h1 className="screen-head__title">{TITOLI[chiave]}</h1>
+      </header>
+
+      <div className="stack split-layout__section">
+        <p className="muted screen-head__scopo">{scopo}</p>
+        {children}
+      </div>
+    </>
+  );
+}
+
+/**
+ * Un pezzo di pagina che carica e lavora per conto suo.
+ *
+ * Tiene in un posto solo l'ordine di attesa, lavoro ed esito. Non aggiunge un
+ * contenitore: le schede restano figlie dirette della pagina, che è ciò su cui
+ * contano i margini.
+ */
+export function Parte({
+  caricamento = false,
+  lavoro,
+  avviso,
+  children,
+}: {
+  /** Vero finché i dati non ci sono. */
   caricamento?: boolean;
   /** Un'operazione in corso. Passa da `Live`, sempre. */
   lavoro?: string | undefined;
   /** Com'è andata. */
   avviso?: { testo: string; tono: Tone } | undefined;
-  children: ReactNode;
-}
-
-export type SezioneProps =
-  | (Comune & {
-      /** Quale sezione. Il titolo esce da qui e non si riscrive. */
-      chiave: Chiave;
-      /** Che cosa si fa qui, in una frase. Obbligatoria: senza, non compila. */
-      scopo: string;
-      titolo?: never;
-    })
-  | (Comune & {
-      /** La forma vecchia: il titolo battuto a mano. In uscita. */
-      titolo: string;
-      chiave?: never;
-      scopo?: never;
-    });
-
-export function Sezione(props: SezioneProps): React.ReactElement {
+  children?: ReactNode;
+}): React.ReactElement {
   useT();
-  const navigate = useNavigate();
-  const { caricamento = false, lavoro, avviso, children } = props;
-  const titolo = props.chiave === undefined ? props.titolo : TITOLI[props.chiave];
 
   return (
     <>
-      <header className="screen-head split-layout__detail-head">
-        <IconButton
-          className="split-layout__back"
-          icon="arrow-left"
-          label={t("impostazioni.torna")}
-          onClick={() => void navigate("/impostazioni")}
-        />
-        <h1 className="screen-head__title">{titolo}</h1>
-      </header>
+      {/*
+       * Montato sempre, anche vuoto: un `aria-live` che nasce insieme al
+       * proprio contenuto spesso non viene annunciato affatto.
+       */}
+      <Live>{caricamento ? t("comune.carico") : (lavoro ?? "")}</Live>
 
-      <div className="stack split-layout__section">
-        {props.scopo !== undefined && <p className="muted screen-head__scopo">{props.scopo}</p>}
+      {/* Finché si lavora vince il lavoro: un esito vecchio accanto a
+          un'operazione in corso è la cosa che confonde di più. */}
+      {lavoro !== undefined && <Alert>{lavoro}</Alert>}
+      {lavoro === undefined && avviso !== undefined && (
+        <Alert tone={avviso.tono}>{avviso.testo}</Alert>
+      )}
 
-        {/*
-         * Montato sempre, anche vuoto: un `aria-live` che nasce insieme al
-         * proprio contenuto spesso non viene annunciato affatto.
-         */}
-        <Live>{caricamento ? t("comune.carico") : (lavoro ?? "")}</Live>
-
-        {/* Finché si lavora vince il lavoro: un esito vecchio accanto a
-            un'operazione in corso è la cosa che confonde di più. */}
-        {lavoro !== undefined && <Alert>{lavoro}</Alert>}
-        {lavoro === undefined && avviso !== undefined && (
-          <Alert tone={avviso.tono}>{avviso.testo}</Alert>
-        )}
-
-        {caricamento ? <p className="muted">{t("comune.carico")}</p> : children}
-      </div>
+      {caricamento ? <p className="muted empty-inline">{t("comune.carico")}</p> : children}
     </>
   );
 }

@@ -347,7 +347,7 @@ That machine now holds photos of real people. **On disk they are in plain text**
   docker pull ghcr.io/paluello/estia:latest && docker rm -f estia && docker run -d --name estia --restart unless-stopped -p 3000:3000 -p 3000:3000/udp -e ESTIA_UDP_PORT=3000 -v estia-data:/data ghcr.io/paluello/estia:latest
   ```
 
-In the panel, **Settings → Instance status → Check for updates** compares this image with the published one and shows the right commands for this installation.
+In the panel, **Your home → Maintenance → Check for updates** compares this image with the published one and shows the right commands for this installation.
 
 Database migrations **only go forward**. When the new version finds migrations to apply, it writes a backup by itself first (`estia-aggiornamento-*.tar.age`, [ADR 0014](../adr/0014-backup-prima-delle-migrazioni.md)) — but only if backups are configured. So: **configure backups, check the first archive exists, and only then update.**
 
@@ -388,7 +388,7 @@ age -d -i private-key.txt archive.tar.age | tar -xv
 | `docker` says "permission denied" on the socket                  | Your user is not in the `docker` group yet: `sudo usermod -aG docker "$USER"`, then **log out and back in**           |
 | The container starts and dies, `exec format error`               | Wrong architecture image: only happens if you moved it by hand. See step 4                                            |
 | It opens from the machine but not from the phone                 | The port is published on `127.0.0.1`. It must be `0.0.0.0`                                                            |
-| `backup_not_configured` in the logs                              | Not an error: the instance is telling you **it is not taking backups**. Set them in Settings → Backup                 |
+| `backup_not_configured` in the logs                              | Not an error: the instance is telling you **it is not taking backups**. Set them in Your home → Maintenance           |
 | `schema_migration_without_backup` in the logs                    | The instance is **about to** migrate without a backup. If you see it in time, stop it and configure backups (step 10) |
 
 ## What this installation does not protect

@@ -202,7 +202,7 @@ describe("il pannello del numero di sicurezza", () => {
 
     expect(await screen.findByText(/non è ancora fra quelli approvati/)).toBeTruthy();
     expect(screen.getByText("Apri le chiavi delle chat").getAttribute("href")).toBe(
-      "/impostazioni/chat",
+      "/impostazioni/dispositivi#chiavi",
     );
   });
 

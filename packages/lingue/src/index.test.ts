@@ -41,15 +41,15 @@ describe("traduci", () => {
 
 describe("traduciPlurale", () => {
   it("chooses the form the count needs in each language", () => {
-    expect(traduciPlurale("it", "entrare.persone", 1)).toBe("Una persona in questa istanza.");
-    expect(traduciPlurale("it", "entrare.persone", 3)).toBe("3 persone in questa istanza.");
+    expect(traduciPlurale("it", "entrare.persone", 1)).toBe("Una persona in questa Casa.");
+    expect(traduciPlurale("it", "entrare.persone", 3)).toBe("3 persone in questa Casa.");
     expect(traduciPlurale("en", "entrare.persone", 1200)).toBe("1,200 people in this instance.");
   });
 
   it("reads a form the language lacks as its other, and an unknown language in English", () => {
     // Italian has `many` for very large numbers; the table does not need it.
     expect(traduciPlurale("it", "entrare.persone", 1_000_000)).toBe(
-      "1.000.000 persone in questa istanza.",
+      "1.000.000 persone in questa Casa.",
     );
     expect(traduciPlurale("xx", "entrare.persone", 0)).toBe("0 people in this instance.");
   });

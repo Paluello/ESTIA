@@ -5,7 +5,7 @@ import { api } from "../../api.js";
 import { t, tc, tf, tn, useT } from "../../lingua.js";
 import { nomeIstanza, useSignedIn } from "../../state.js";
 import { Alert } from "../../ui/index.js";
-import { Sezione } from "./Sezione.js";
+import { Parte } from "./Sezione.js";
 
 /**
  * Questa casa e questo software.
@@ -27,7 +27,7 @@ export function Informazioni(): React.ReactElement {
   }, []);
 
   return (
-    <Sezione titolo={t("sezioni.informazioni")}>
+    <Parte>
       <div className="card">
         <h2>{nomeIstanza(instance)}</h2>
         {instance.description !== undefined && instance.description !== "" && (
@@ -59,6 +59,6 @@ export function Informazioni(): React.ReactElement {
           {tc("informazioni.licenza.testo", { licenza: <strong>AGPL-3.0</strong> })}
         </p>
       </div>
-    </Sezione>
+    </Parte>
   );
 }

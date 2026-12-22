@@ -1,14 +1,15 @@
 import type { AccessoDaRiaprireView, InviteView, JoinRequestView } from "@estia/contracts";
 import { useCallback, useEffect, useState } from "react";
 
-import { api } from "../../../api.js";
-import { InviteLink } from "../../../components/InviteLink.js";
-import { spiega } from "../../../errori.js";
-import { t, useT } from "../../../lingua.js";
-import { useSignedIn } from "../../../state.js";
-import { Alert, Avatar, Badge, Button, Choice, Live, TextField } from "../../../ui/index.js";
-import { Sezione } from "../Sezione.js";
-import { quandoMedio as quando } from "../../../tempo.js";
+import { api } from "../../api.js";
+import { InviteLink } from "../../components/InviteLink.js";
+import { spiega } from "../../errori.js";
+import { t, useT } from "../../lingua.js";
+import { useSignedIn } from "../../state.js";
+import { Alert, Avatar, Badge, Button, Choice, Live, TextField } from "../../ui/index.js";
+import { Parte } from "../impostazioni/Sezione.js";
+import { useDaFare } from "./da-fare.js";
+import { quandoMedio as quando } from "../../tempo.js";
 
 function nomeDi(richiesta: JoinRequestView): string {
   return richiesta.displayName === "" ? richiesta.username : richiesta.displayName;
@@ -30,8 +31,9 @@ function nomeDi(richiesta: JoinRequestView): string {
  * vero il §8 di `DESIGN_SYSTEM.md` — una sezione, un lavoro — perché il lavoro
  * qui è uno solo: far entrare qualcuno.
  */
-export function Inviti(): React.ReactElement {
+export function Inviti({ children }: { children?: React.ReactNode }): React.ReactElement {
   useT();
+  const { aggiorna } = useDaFare();
   const { refreshInstance, token } = useSignedIn();
   const [inviti, setInviti] = useState<InviteView[]>([]);
   const [richieste, setRichieste] = useState<JoinRequestView[]>([]);
@@ -91,6 +93,7 @@ export function Inviti(): React.ReactElement {
     try {
       await azione();
       await carica();
+      void aggiorna();
 
       if (detto !== undefined) {
         setNota(detto);
@@ -147,15 +150,11 @@ export function Inviti(): React.ReactElement {
     );
 
   if (!caricato) {
-    return (
-      <Sezione titolo={t("sezioni.inviti")}>
-        <p className="muted">{t("comune.carico")}</p>
-      </Sezione>
-    );
+    return <Parte caricamento />;
   }
 
   return (
-    <Sezione titolo={t("sezioni.inviti")}>
+    <Parte>
       {/*
         Lo stato passa da due canali diversi di proposito: `Live` c'è sempre e
         annuncia lavoro ed esito, l'errore lo annuncia il suo `role="alert"`.
@@ -297,6 +296,8 @@ export function Inviti(): React.ReactElement {
         </Button>
       </div>
 
+      {children}
+
       <div className="card card--flush">
         <h2 className="gruppo">{t("inviti.creati")}</h2>
         {inviti.length === 0 && <p className="empty-inline">{t("inviti.nessuno")}</p>}
@@ -341,6 +342,6 @@ export function Inviti(): React.ReactElement {
           </div>
         ))}
       </div>
-    </Sezione>
+    </Parte>
   );
 }

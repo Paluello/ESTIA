@@ -1,0 +1,389 @@
+/*
+ * Il sito della Casa: il palazzo a tutto schermo, il testo sul cielo, il menu
+ * nella terra, e un pannello che entra di lato (dal basso sul telefono).
+ *
+ * I colori del testo sul cielo vengono dalla luce dell'ora (`--p-*`, in
+ * `palazzo.css`); dentro il pannello valgono i token di sempre.
+ */
+
+.sito {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--p-terra);
+}
+
+.sito__scena {
+  position: absolute;
+  inset: 0;
+}
+
+/* ------------------------------- sul cielo ------------------------------- */
+
+.sito__alto {
+  position: absolute;
+  inset-inline-start: clamp(20px, 4.5vw, 72px);
+  inset-block-start: clamp(40px, 9vh, 100px);
+  max-inline-size: min(27rem, 34vw);
+  color: var(--p-testo);
+  transition:
+    opacity 0.5s,
+    transform 0.7s,
+    color 1.6s;
+}
+
+.sito__nome {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.4rem, 4.6vw, 4rem);
+  line-height: 1.04;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.sito__come {
+  margin: var(--s-4) 0 var(--s-5);
+  font-size: clamp(1.15rem, 1.6vw, 1.4rem);
+  line-height: 1.36;
+  text-wrap: pretty;
+}
+
+.sito__alto .column {
+  padding: var(--s-4) 0 0;
+}
+
+.sito__gesto {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 48px;
+  padding: 0 var(--s-5);
+  border-radius: var(--radius-control);
+  background: var(--p-bottone);
+  color: var(--p-su-bottone);
+  font-weight: 700;
+  text-decoration: none;
+  transition:
+    transform 0.15s,
+    background 1.6s;
+}
+
+.sito__gesto:active {
+  transform: scale(0.97);
+}
+
+/* ------------------------------ nella terra ------------------------------ */
+
+.sito__menu {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 clamp(4px, 2.4vw, 36px);
+  padding: var(--s-3) var(--s-4) calc(var(--s-3) + env(safe-area-inset-bottom));
+  background: var(--p-terra2);
+  transition:
+    opacity 0.4s,
+    transform 0.6s,
+    background 1.6s;
+}
+
+.sito__menu a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-block-size: 52px;
+  padding-inline: var(--s-4);
+  border-radius: var(--radius-control);
+  color: #fff;
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.sito__menu a::after {
+  content: "";
+  position: absolute;
+  inset-inline: var(--s-4);
+  inset-block-end: 8px;
+  block-size: 3px;
+  background: var(--p-quante);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s;
+}
+
+.sito__menu a:hover::after {
+  transform: none;
+}
+
+.sito__quante {
+  min-inline-size: 24px;
+  padding-inline: 6px;
+  border-radius: 12px;
+  background: var(--p-quante);
+  color: #221803;
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 24px;
+  text-align: center;
+}
+
+.sito__menu a:focus-visible,
+.sito__gesto:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px #12332c;
+}
+
+/* Da vicino resta solo la parte che si guarda. */
+.sito:not([data-vista="fuori"]) .sito__alto,
+.sito:not([data-vista="fuori"]) .sito__menu {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.3s,
+    transform 0.5s,
+    visibility 0s 0.4s;
+}
+
+.sito:not([data-vista="fuori"]) .sito__alto {
+  transform: translateX(-40px);
+}
+
+.sito:not([data-vista="fuori"]) .sito__menu {
+  transform: translateY(24px);
+}
+
+/* ------------------------------ il pannello ------------------------------ */
+
+.sito__foglio {
+  position: absolute;
+  inset-block: 22px;
+  inset-inline-end: 22px;
+  inline-size: min(460px, calc(100vw - 44px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  transform: translateX(calc(100% + 40px));
+  visibility: hidden;
+  transition:
+    transform 0.7s cubic-bezier(0.5, 0, 0.7, 0.4),
+    visibility 0s 0.7s;
+}
+
+.sito__foglio[data-aperto="true"] {
+  transform: none;
+  visibility: visible;
+  transition: transform 0.85s cubic-bezier(0.25, 1, 0.3, 1) 0.25s;
+}
+
+.sito__foglio:focus {
+  outline: none;
+}
+
+.sito__chiudi {
+  position: absolute;
+  /* Sopra la testata della pagina, che sta su `--z-sticky`. */
+  z-index: calc(var(--z-sticky) + 1);
+  inset-block-start: 14px;
+  inset-inline-end: 14px;
+}
+
+/* Fuori dalla cornice dell'app non c'è una colonna di navigazione da evitare. */
+.sito__foglio .split-layout {
+  inline-size: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+/* Il titolo del pannello è della parte che si guarda: grande, senza riga. */
+.sito__foglio .screen-head {
+  min-block-size: 72px;
+  padding: var(--s-4) 68px var(--s-1) var(--s-5);
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+}
+
+.sito__foglio .split-layout__panel .screen-head__title {
+  font-family: var(--font-display);
+  font-size: var(--t-3xl);
+  line-height: 1.1;
+}
+
+.sito__foglio .split-layout__back {
+  margin-inline: -12px -4px;
+}
+
+.sito__foglio .split-layout__panel .screen-head__scopo {
+  padding: 0 var(--s-5) var(--s-2);
+}
+
+.sito__foglio .split-layout__section .card:not(.card--flush) {
+  padding-inline: var(--s-5);
+}
+
+.sito__foglio .split-layout__section .card--flush > .gruppo,
+.sito__foglio .split-layout__panel .row,
+.sito__foglio .split-layout__panel .choice {
+  padding-inline: var(--s-5);
+}
+
+/* Un solo filo a sinistra: titoli, righe, note e avvisi partono da lì. */
+.sito__foglio .split-layout__section .card--flush > .chiavi__testo,
+.sito__foglio .split-layout__section .card--flush > .muted.muted {
+  padding-inline: var(--s-5);
+}
+
+.sito__foglio .split-layout__section .card:not(.card--flush) .row {
+  padding-inline: 0;
+}
+
+.sito__foglio .split-layout__section > .alert,
+.sito__foglio .split-layout__section > .card--flush > .alert {
+  margin-inline: var(--s-5);
+}
+
+/* Le note stanno col loro titolo, non a metà strada dal pezzo dopo. */
+.sito__foglio .split-layout__section .card--flush > .gruppo {
+  margin-block-end: 0;
+  padding-block: 0 var(--s-1);
+}
+
+.sito__foglio .split-layout__section .card--flush .empty-inline {
+  padding: var(--s-1) var(--s-5) var(--s-3);
+}
+
+.sito__foglio .split-layout__section .card h2,
+.sito__foglio .split-layout__section .card .gruppo {
+  font-size: var(--t-lg);
+}
+
+.sito__foglio .split-layout__panel .row__title,
+.sito__foglio .split-layout__panel .choice__title,
+.sito__foglio .split-layout__panel .btn:not(.btn--icon) {
+  font-size: var(--t-base);
+}
+
+.sito__foglio .split-layout__panel .row__note,
+.sito__foglio .split-layout__panel .choice__note,
+.sito__foglio .split-layout__panel .field__label,
+.sito__foglio .split-layout__panel .field__hint {
+  font-size: var(--t-md);
+}
+
+.sito__foglio .split-layout__panel .btn:not(.btn--icon) {
+  min-block-size: 44px;
+}
+
+/* Le pagine della soglia: accesso, richiesta, recupero, prima configurazione. */
+.sito__foglio > .column,
+.sito__foglio > .porta {
+  flex: 1;
+  min-block-size: 0;
+  max-inline-size: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sito__foglio > .column {
+  padding: var(--s-5) var(--s-5) var(--s-8);
+}
+
+.sito__foglio .modifica-head {
+  background: var(--surface);
+  backdrop-filter: none;
+}
+
+.sito__foglio > .column--feed {
+  padding-block-start: 60px;
+}
+
+.sito__foglio > .column > .card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.sito__foglio > .column > .card + .card {
+  padding-block-start: var(--s-5);
+  border-block-start: 1px solid var(--border);
+}
+
+.sito__foglio > .porta .piastrella {
+  display: none;
+}
+
+.sito__foglio > .porta .porta__testa {
+  align-items: flex-start;
+  padding: var(--s-8) var(--s-5) 0;
+  background: none;
+  text-align: start;
+}
+
+.sito__foglio > .porta .porta__corpo {
+  max-inline-size: none;
+  padding-inline: var(--s-5);
+}
+
+@media (max-width: 760px) {
+  .sito__alto {
+    inset-inline: 20px;
+    inset-block-start: calc(28px + env(safe-area-inset-top));
+    max-inline-size: none;
+  }
+
+  .sito__come {
+    margin-block: var(--s-2) var(--s-3);
+  }
+
+  .sito__menu {
+    gap: 0;
+    padding-inline: var(--s-2);
+  }
+
+  .sito__menu a {
+    min-block-size: 46px;
+    padding-inline: var(--s-3);
+    font-size: 1.1rem;
+  }
+
+  /* Un titolo lungo si legge tutto: più piccolo, e se serve va a capo. */
+  .sito__foglio .split-layout__panel .screen-head__title {
+    font-size: var(--t-2xl);
+    white-space: normal;
+  }
+
+  .sito__foglio {
+    inset-block: auto 0;
+    inset-inline: 0;
+    inline-size: auto;
+    block-size: 60%;
+    border-radius: 18px 18px 0 0;
+    padding-block-end: env(safe-area-inset-bottom);
+    transform: translateY(110%);
+  }
+}
+
+/* Uno schermo basso, o le lettere ingrandite: il pannello prende di più. */
+@media (max-width: 760px) and (max-height: 620px) {
+  .sito__foglio {
+    block-size: 78%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sito *,
+  .sito *::after {
+    transition: none !important;
+  }
+}

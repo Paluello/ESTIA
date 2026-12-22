@@ -128,7 +128,7 @@ export function AggiungiDispositivo(): React.ReactElement {
         <Alert tone="error">
           <p>{errore.testo}</p>
           {errore.reteSpenta && user.role === "instance_admin" && (
-            <Link className="btn btn--secondary" to="/impostazioni/estianet">
+            <Link className="btn btn--secondary" to="/casa/rete">
               {t("aggiungi_dispositivo.accendi_rete")}
             </Link>
           )}

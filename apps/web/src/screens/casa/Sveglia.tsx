@@ -1,11 +1,12 @@
 import type { StatoSvegliaView } from "@estia/contracts";
 import { useEffect, useState } from "react";
 
-import { api } from "../../../api.js";
-import { spiega } from "../../../errori.js";
-import { t, useT } from "../../../lingua.js";
-import { useSignedIn } from "../../../state.js";
-import { Alert, Choice } from "../../../ui/index.js";
+import { api } from "../../api.js";
+import { spiega } from "../../errori.js";
+import { t, useT } from "../../lingua.js";
+import { useSignedIn } from "../../state.js";
+import { Alert, Choice } from "../../ui/index.js";
+import { useDaFare } from "./da-fare.js";
 
 /**
  * L'interruttore delle notifiche sui telefoni (ADR 0048 §5): spento all'inizio,
@@ -14,6 +15,7 @@ import { Alert, Choice } from "../../../ui/index.js";
 export function SvegliaDeiTelefoni(): React.ReactElement {
   useT();
   const { token } = useSignedIn();
+  const { aggiorna } = useDaFare();
   const [stato, setStato] = useState<StatoSvegliaView | undefined>();
   const [salvo, setSalvo] = useState(false);
   const [errore, setErrore] = useState<string | undefined>();
@@ -27,6 +29,7 @@ export function SvegliaDeiTelefoni(): React.ReactElement {
     setErrore(undefined);
     try {
       setStato(await api.attivaSveglia(token, attiva));
+      void aggiorna();
     } catch (causa) {
       setErrore(spiega(causa, t("comune.non_ha_funzionato")));
     } finally {

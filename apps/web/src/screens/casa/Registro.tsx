@@ -3,12 +3,12 @@ import { useEffect, useState } from "react";
 
 import type { Chiave } from "@estia/lingue";
 
-import { api } from "../../../api.js";
-import { t, useT } from "../../../lingua.js";
-import { useSignedIn } from "../../../state.js";
-import { EmptyState } from "../../../ui/index.js";
-import { Sezione } from "../Sezione.js";
-import { quandoMedio as quando } from "../../../tempo.js";
+import { api } from "../../api.js";
+import { t, useT } from "../../lingua.js";
+import { useSignedIn } from "../../state.js";
+import { EmptyState } from "../../ui/index.js";
+import { Parte } from "../impostazioni/Sezione.js";
+import { quandoMedio as quando } from "../../tempo.js";
 
 const ETICHETTE: Readonly<Record<string, Chiave>> = {
   account_eliminato: "registro.account_eliminato",
@@ -43,7 +43,7 @@ export function Registro(): React.ReactElement {
   }, [token]);
 
   return (
-    <Sezione titolo={t("sezioni.registro")}>
+    <Parte>
       <div className="card card--flush">
         {eventi.length === 0 && (
           <EmptyState icon="instance" title={t("registro.vuoto.titolo")}>
@@ -65,6 +65,6 @@ export function Registro(): React.ReactElement {
           </div>
         ))}
       </div>
-    </Sezione>
+    </Parte>
   );
 }
