@@ -2,15 +2,16 @@ import { useState } from "react";
 
 import { api } from "../../api.js";
 import { useAvvisi } from "../../avvisi.js";
+import { CambiaPassword } from "../../components/CambiaPassword.js";
 import { t, useT } from "../../lingua.js";
 import { useSignedIn } from "../../state.js";
 import { Button, Sheet, TextField } from "../../ui/index.js";
 import { Sezione } from "./Sezione.js";
 
 /**
- * Il proprio account, e come lo si elimina (ADR 0056).
+ * Il proprio account: la password (ADR 0058), e come lo si elimina (ADR 0056).
  *
- * Due passi, perché non si torna indietro: la password qui, poi un foglio che
+ * Eliminare chiede due passi, perché non si torna indietro: la password qui, poi un foglio che
  * dice che cosa sparisce. Dopo, la Casa ha già chiuso la sessione: si esce
  * come dal menù, e con l'uscita vanno via chiavi e stato dei gruppi.
  */
@@ -45,6 +46,8 @@ export function Account(): React.ReactElement {
           {user.displayName !== user.username && <> · {user.displayName}</>}
         </p>
       </div>
+
+      <CambiaPassword />
 
       <div className="card stack">
         <h2 className="gruppo">{t("account.elimina.titolo")}</h2>

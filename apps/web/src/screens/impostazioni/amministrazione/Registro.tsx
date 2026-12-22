@@ -14,6 +14,7 @@ const ETICHETTE: Readonly<Record<string, Chiave>> = {
   account_eliminato: "registro.account_eliminato",
   account_eliminato_da_se: "registro.account_eliminato_da_se",
   nome_liberato: "registro.nome_liberato",
+  password_provvisoria: "registro.password_provvisoria",
   invite_created: "registro.invite_created",
   invite_revoked: "registro.invite_revoked",
   join_request_rejected: "registro.join_request_rejected",
@@ -26,6 +27,7 @@ const CON_NOME = new Set([
   "account_eliminato",
   "account_eliminato_da_se",
   "nome_liberato",
+  "password_provvisoria",
 ]);
 
 function etichetta(azione: string): string {

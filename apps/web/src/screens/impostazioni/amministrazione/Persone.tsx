@@ -29,6 +29,8 @@ export function Persone(): React.ReactElement {
   const [chi, setChi] = useState<AccountView | undefined>();
   const [nome, setNome] = useState("");
   const [lavoro, setLavoro] = useState(false);
+  const [aChi, setAChi] = useState<AccountView | undefined>();
+  const [password, setPassword] = useState<string | undefined>();
 
   const carica = useCallback(async () => {
     try {
@@ -73,6 +75,25 @@ export function Persone(): React.ReactElement {
     }
   };
 
+  const chiudiPassword = (): void => {
+    setAChi(undefined);
+    setPassword(undefined);
+  };
+
+  const daiPassword = async (): Promise<void> => {
+    if (aChi === undefined) {
+      return;
+    }
+    setLavoro(true);
+    try {
+      setPassword((await api.passwordProvvisoria(token, aChi.id)).password);
+    } catch (err: unknown) {
+      mostraErrore(err, t("persone.password.errore"));
+    } finally {
+      setLavoro(false);
+    }
+  };
+
   const libera = async (username: string): Promise<void> => {
     try {
       await api.liberaNome(token, username);
@@ -102,7 +123,12 @@ export function Persone(): React.ReactElement {
               </span>
             </span>
             {account.id !== user.id && (
-              <span className="row__end">
+              <span className="row__end cluster">
+                {account.role !== "instance_admin" && (
+                  <Button onClick={() => setAChi(account)} variant="secondary">
+                    {t("persone.password")}
+                  </Button>
+                )}
                 <Button onClick={() => apri(account)} variant="danger">
                   {t("persone.elimina")}
                 </Button>
@@ -138,6 +164,32 @@ export function Persone(): React.ReactElement {
           </p>
         </div>
       )}
+
+      <Sheet
+        onClose={chiudiPassword}
+        open={aChi !== undefined}
+        title={t("persone.password.titolo", { nome: aChi?.username ?? "" })}
+        variant="centrato"
+      >
+        <div className="feed-pad stack" style={{ paddingBlock: "var(--s-4)" }}>
+          {password === undefined ? (
+            <>
+              <p className="chiavi__testo">{t("persone.password.testo")}</p>
+              <Button block disabled={lavoro} onClick={() => void daiPassword()}>
+                {t("persone.password.crea")}
+              </Button>
+            </>
+          ) : (
+            <>
+              <p className="richiesta__codice">{password}</p>
+              <p className="chiavi__testo">{t("persone.password.mostrata")}</p>
+              <Button block onClick={chiudiPassword} variant="secondary">
+                {t("comune.chiudi")}
+              </Button>
+            </>
+          )}
+        </div>
+      </Sheet>
 
       <Sheet
         onClose={() => setChi(undefined)}

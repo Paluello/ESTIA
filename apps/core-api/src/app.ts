@@ -7,6 +7,7 @@ import { dataAtRisk, healthResponseSchema, type HealthResponse } from "@estia/co
 import Fastify, { LogController, type FastifyError, type FastifyInstance } from "fastify";
 
 import { AccountService } from "./account/service.js";
+import { PasswordService } from "./account/password.js";
 import { registerAccountRoutes } from "./account/routes.js";
 import { registerAdminRoutes } from "./admin/routes.js";
 import { readMemoryLimit } from "./backup/memory.js";
@@ -885,6 +886,13 @@ export async function buildApp(
       users: userRepository,
     }),
     identity: identityService,
+    password: new PasswordService({
+      ...clock,
+      audit: new SqliteAuditRepository(database),
+      database,
+      identity: identityService,
+      transaction: createTransactor(database),
+    }),
   });
   registerBackupRoutes(app, { backups: backupSettings, identity: identityService });
   registerAdmissionRoutes(app, {

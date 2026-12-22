@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { api } from "../../api.js";
 import { allineaOvunque } from "../../mls/ovunque.js";
 import { AggiungiDispositivo } from "../../components/AggiungiDispositivo.js";
+import { QrDellaCasa } from "../../components/QrDellaCasa.js";
 import { useAvvisi } from "../../avvisi.js";
 import { t, useT } from "../../lingua.js";
 import { useSignedIn } from "../../state.js";
@@ -78,6 +79,7 @@ export function Dispositivi(): React.ReactElement {
   return (
     <Sezione chiave="dispositivi" scopo={t("dispositivi.scopo")}>
       <AggiungiDispositivo />
+      <QrDellaCasa />
 
       <div className="card card--flush">
         <h2 className="gruppo">{t("dispositivi.da_dove")}</h2>

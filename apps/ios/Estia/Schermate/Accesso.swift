@@ -257,6 +257,11 @@ struct SezioneRecupero: View {
             if let stato, stato.impostata {
                 Label(Frasi.t("recupero_chat.impostato"), systemImage: "checkmark.shield")
                     .foregroundStyle(Tema.testo)
+                if let creato = stato.creataIl {
+                    Text(Frasi.t("recupero_chat.creato_il", ["quando": quandoMedio(creato)]))
+                        .font(Tema.corpo(.footnote))
+                        .foregroundStyle(Tema.testoTenue)
+                }
             } else if stato != nil {
                 Label(Frasi.t("recupero_chat.mancante"), systemImage: "exclamationmark.shield")
                     .foregroundStyle(Tema.pericolo)
@@ -272,7 +277,10 @@ struct SezioneRecupero: View {
         } header: {
             Text(Frasi.t("recupero_chat.titolo"))
         } footer: {
-            Text(Frasi.t("recupero_chat.spiegazione"))
+            VStack(alignment: .leading, spacing: 6) {
+                Text(Frasi.t("recupero_chat.spiegazione"))
+                if stato?.impostata == true { Text(Frasi.t("recupero_chat.non_si_rivede")) }
+            }
         }
         .task { stato = await casa.statoRecupero() }
         .sheet(item: Binding(get: { nuovo.map(CodiceMostrato.init) }, set: { nuovo = $0?.codice })) {
@@ -297,31 +305,101 @@ struct CodiceMostrato: Identifiable {
     var id: String { codice }
 }
 
-/// Dopo il primo ingresso, una volta: «salva il codice di recupero». Si può
-/// rimandare; il promemoria resta in Impostazioni → Dispositivi.
+/// Quando richiedere del codice di recupero. Senza codice: al primo ingresso, e
+/// di nuovo due settimane dopo un «Più tardi». Con il codice: «ce l'hai
+/// ancora?» quattro settimane dopo averlo creato, poi ogni sei mesi.
+enum PromemoriaCodice {
+    private static let giorno: TimeInterval = 24 * 60 * 60
+    static let rimanda = 14 * giorno
+    static let confermato = 180 * giorno
+    static let primaVolta = 28 * giorno
+
+    static func daChiedere(creatoIl: Date?, nonPrimaDi: Date, adesso: Date = .now) -> Bool {
+        guard adesso >= nonPrimaDi else { return false }
+        guard let creatoIl else { return true }
+        return adesso >= creatoIl.addingTimeInterval(primaVolta)
+    }
+
+    /// Per account: su questo telefono ne può entrare un altro.
+    private static func chiave(_ utente: String) -> String { "recupero.non_prima_di.\(utente)" }
+
+    static func nonPrimaDi(_ utente: String) -> Date {
+        Date(timeIntervalSince1970: UserDefaults.standard.double(forKey: chiave(utente)))
+    }
+
+    static func aspetta(_ quanto: TimeInterval, _ utente: String) {
+        UserDefaults.standard.set(Date.now.addingTimeInterval(quanto).timeIntervalSince1970, forKey: chiave(utente))
+    }
+}
+
+/// Le due cose da ricordare a chi entra: la password provvisoria da cambiare
+/// (ADR 0058), e il codice di recupero da salvare o da ritrovare. Una alla
+/// volta, e la password per prima.
 struct InvitoAlCodice: ViewModifier {
     @EnvironmentObject private var casa: Casa
-    @AppStorage("recupero.rimandato") private var rimandato = false
     @State private var mostra = false
+    @State private var esiste = false
+    @State private var password = false
     @State private var nuovo: String?
 
     func body(content: Content) -> some View {
         content
-            .task {
-                guard !rimandato, let stato = await casa.statoRecupero(), !stato.impostata else { return }
-                mostra = true
-            }
-            .alert(Frasi.t("recupero_chat.invito.titolo"), isPresented: $mostra) {
-                Button(Frasi.t("recupero_chat.crea")) {
-                    Task { nuovo = try? await casa.creaCodiceDiRecupero() }
+            .task(id: casa.utente?.id) { await guarda() }
+            .alert(
+                Frasi.t(esiste ? "recupero_chat.ancora.titolo" : "recupero_chat.invito.titolo"),
+                isPresented: $mostra
+            ) {
+                if esiste {
+                    Button(Frasi.t("recupero_chat.ancora.si")) { aspetta(PromemoriaCodice.confermato) }
+                    Button(Frasi.t("recupero_chat.ancora.no")) { crea() }
+                } else {
+                    Button(Frasi.t("recupero_chat.crea")) { crea() }
                 }
-                Button(Frasi.t("recupero_chat.invito.dopo"), role: .cancel) { rimandato = true }
+                Button(Frasi.t("recupero_chat.invito.dopo"), role: .cancel) { aspetta(PromemoriaCodice.rimanda) }
             } message: {
-                Text(Frasi.t("recupero_chat.invito.testo"))
+                Text(Frasi.t(esiste ? "recupero_chat.ancora.testo" : "recupero_chat.invito.testo"))
             }
             .sheet(item: Binding(get: { nuovo.map(CodiceMostrato.init) }, set: { nuovo = $0?.codice })) {
                 FoglioCodiceNuovo(codice: $0.codice)
             }
+            .background {
+                // Un foglio per vista: due sulla stessa si tolgono a vicenda.
+                Color.clear.sheet(isPresented: $password) {
+                    NavigationStack {
+                        SchermataPassword()
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    Button(Frasi.t("recupero_chat.invito.dopo")) { password = false }
+                                }
+                            }
+                    }
+                    .environmentObject(casa)
+                }
+            }
+    }
+
+    private func guarda() async {
+        if let stato = try? await casa.chiedi(StatoPassword.self, "GET", "/api/v1/account/password"),
+           stato.provvisoria {
+            password = true
+            return
+        }
+        guard let utente = casa.utente?.id, let stato = await casa.statoRecupero() else { return }
+        let creato = stato.impostata ? stato.creataIl.flatMap(Quando.data) : nil
+        // Un codice senza data non si sa quanto è vecchio: non si chiede.
+        if stato.impostata, creato == nil { return }
+        guard PromemoriaCodice.daChiedere(creatoIl: creato, nonPrimaDi: PromemoriaCodice.nonPrimaDi(utente))
+        else { return }
+        esiste = stato.impostata
+        mostra = true
+    }
+
+    private func aspetta(_ quanto: TimeInterval) {
+        if let utente = casa.utente?.id { PromemoriaCodice.aspetta(quanto, utente) }
+    }
+
+    private func crea() {
+        Task { nuovo = try? await casa.creaCodiceDiRecupero() }
     }
 }
 

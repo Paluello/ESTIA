@@ -60,6 +60,7 @@ describe("instance database", () => {
           { name: "foto_del_profilo", version: 41 },
           { name: "sveglie", version: 42 },
           { name: "account_eliminati", version: 43 },
+          { name: "password_provvisorie", version: 44 },
         ]);
 
         // Re-running must be a no-op rather than an error.

@@ -1,20 +1,27 @@
 import {
   accountDeletionResultSchema,
   accountListSchema,
+  cambiaPasswordRequestSchema,
   deleteAccountRequestSchema,
   deleteOwnAccountRequestSchema,
   errorResponseSchema,
+  passwordProvvisoriaViewSchema,
+  statoPasswordViewSchema,
   type AccountDeletionResult,
   type AccountView,
+  type CambiaPasswordRequest,
   type DeleteAccountRequest,
   type DeleteOwnAccountRequest,
   type NomeFermoView,
+  type PasswordProvvisoriaView,
+  type StatoPasswordView,
 } from "@estia/contracts";
 import type { FastifyInstance } from "fastify";
 
 import { DomainError } from "../errors.js";
 import { requireAuth, requireRole } from "../identity/auth.js";
 import type { IdentityService } from "../identity/service.js";
+import type { PasswordService } from "./password.js";
 import type { AccountService } from "./service.js";
 
 /**
@@ -24,7 +31,7 @@ import type { AccountService } from "./service.js";
  */
 export function registerAccountRoutes(
   app: FastifyInstance,
-  services: { account: AccountService; identity: IdentityService },
+  services: { account: AccountService; identity: IdentityService; password: PasswordService },
 ): void {
   const authenticated = requireAuth(services.identity);
   const asAdmin = [authenticated, requireRole("instance_admin")];
@@ -56,6 +63,52 @@ export function registerAccountRoutes(
 
       return services.account.elimina(io, io);
     },
+  );
+
+  /** Se la password è provvisoria, e se per cambiarla serve quella attuale (ADR 0058). */
+  app.get<{ Reply: StatoPasswordView }>(
+    "/api/v1/account/password",
+    {
+      preHandler: authenticated,
+      schema: { response: { 200: statoPasswordViewSchema }, tags: ["identity"] },
+    },
+    async (request) => services.password.stato(request.caller!.user, request.caller!.sessionId),
+  );
+
+  app.post<{ Body: CambiaPasswordRequest }>(
+    "/api/v1/account/password",
+    {
+      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+      preHandler: authenticated,
+      schema: {
+        body: cambiaPasswordRequestSchema,
+        response: { 403: errorResponseSchema },
+        tags: ["identity"],
+      },
+    },
+    async (request) =>
+      services.password.cambia(request.caller!.user, request.caller!.sessionId, request.body),
+  );
+
+  app.post<{ Params: { id: string }; Reply: PasswordProvvisoriaView }>(
+    "/api/v1/admin/accounts/:id/password",
+    {
+      preHandler: asAdmin,
+      schema: {
+        params: {
+          type: "object",
+          required: ["id"],
+          properties: { id: { type: "string", maxLength: 64 } },
+        },
+        response: {
+          200: passwordProvvisoriaViewSchema,
+          404: errorResponseSchema,
+          409: errorResponseSchema,
+        },
+        tags: ["admin"],
+      },
+    },
+    async (request) => services.password.provvisoria(request.params.id, request.caller!.user.id),
   );
 
   app.get<{ Reply: { accounts: AccountView[]; nomiFermi: NomeFermoView[] } }>(

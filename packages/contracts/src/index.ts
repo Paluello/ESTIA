@@ -1660,6 +1660,50 @@ export const deleteOwnAccountRequestSchema = {
   },
 } as const;
 
+/** Cambiare la propria password (ADR 0058). */
+export interface CambiaPasswordRequest {
+  /** Si può omettere solo se {@link StatoPasswordView.serveAttuale} è falso. */
+  attuale?: string;
+  nuova: string;
+}
+
+export const cambiaPasswordRequestSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["nuova"],
+  properties: {
+    attuale: { type: "string", minLength: 1, maxLength: 1024 },
+    nuova: { type: "string", minLength: PASSWORD_MIN_LENGTH, maxLength: 200 },
+  },
+} as const;
+
+export interface StatoPasswordView {
+  /** L'ha data chi amministra: va cambiata. */
+  provvisoria: boolean;
+  /** Falso solo da un dispositivo approvato di un membro. */
+  serveAttuale: boolean;
+}
+
+export const statoPasswordViewSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["provvisoria", "serveAttuale"],
+  properties: { provvisoria: { type: "boolean" }, serveAttuale: { type: "boolean" } },
+} as const;
+
+/** La password provvisoria, che si vede una volta sola. */
+export interface PasswordProvvisoriaView {
+  username: string;
+  password: string;
+}
+
+export const passwordProvvisoriaViewSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["username", "password"],
+  properties: { username: { type: "string" }, password: { type: "string" } },
+} as const;
+
 /**
  * Chi amministra elimina un account: scrive di nuovo il nome utente, così un
  * id sbagliato incollato non cancella la persona sbagliata.

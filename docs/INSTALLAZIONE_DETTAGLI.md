@@ -333,7 +333,7 @@ Apri l'istanza da un altro dispositivo sulla stessa rete e completa la configura
 
 > Da qualunque indirizzo la apri, quello finisce nei link d'invito che crei. Se la raggiungi con il nome, i tuoi vicini riceveranno un link con il nome.
 
-**Trascrivi il codice di recupero.** Compare una volta sola. Chi perde quello e la password perde l'istanza, e non è un difetto: è una conseguenza dichiarata di non avere un server centrale che possa reimpostartela ([ADR 0009](adr/0009-recupero-accesso-amministratore.md)). Trattalo come le chiavi di casa.
+**Trascrivi il codice del proprietario della Casa.** Compare una volta sola. Chi perde quello e la password perde l'istanza, e non è un difetto: è una conseguenza dichiarata di non avere un server centrale che possa reimpostartela ([ADR 0009](adr/0009-recupero-accesso-amministratore.md)). Trattalo come le chiavi di casa.
 
 ### Senza browser: tutto dal terminale
 
@@ -343,7 +343,7 @@ Se la macchina non sta sulla tua rete — una VPS raggiunta solo in SSH — o se
 estia configura
 ```
 
-Prende da sé il codice dai log, ti chiede nome della Casa, nome utente e password, e ti mostra il codice di recupero. Poi:
+Prende da sé il codice dai log, ti chiede nome della Casa, nome utente e password, e ti mostra il codice del proprietario della Casa. Poi:
 
 ```sh
 estia invito
@@ -370,6 +370,14 @@ estia accessi
 ```
 
 mostra chi sta provando a rientrare, comprese le app già dentro che nei Messaggi aspettano il sì, e, dopo che hai riscritto il nome, riapre l'account: escono tutti i dispositivi di prima e le chat ripartono da capo ([ADR 0054](adr/0054-ho-gia-un-account.md)). Fallo solo se sei sicuro che sia davvero quella persona.
+
+Se qualcuno ha dimenticato la password:
+
+```sh
+estia accessi password <nome>
+```
+
+crea una password provvisoria, che si vede una volta sola. Dagliela a voce: l'app e il sito gli ricordano di cambiarla. I suoi dispositivi approvati restano dentro, e con la sola password le chat restano chiuse ([ADR 0058](adr/0058-la-password-si-cambia.md)). C'è anche nel pannello, in Persone. Chi ha l'app già dentro può cambiare la password da solo, nelle Impostazioni.
 
 Per togliere un account, per esempio quelli di prova:
 

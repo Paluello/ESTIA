@@ -48,6 +48,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import java.time.Duration
+import java.time.Instant
 import kotlinx.coroutines.launch
 import org.estia.app.AccessoInAttesa
 import org.estia.app.Casa
@@ -56,6 +58,7 @@ import org.estia.app.Fase
 import org.estia.app.Frasi
 import org.estia.app.QrDellaCasa
 import org.estia.app.RischioDiUscire
+import org.estia.app.StatoPassword
 import org.estia.app.StatoRecupero
 import org.estia.app.aspetto.CodiceQR
 import org.estia.nucleo.ErroreNucleo
@@ -286,11 +289,25 @@ fun SezioneRecupero(casa: Casa) {
                 color = if (it.impostata) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
             )
         }
+        stato?.creataIl?.let {
+            Text(
+                Frasi.t("recupero_chat.creato_il", mapOf("quando" to dataMedia(it))),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Text(
             Frasi.t("recupero_chat.spiegazione"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (stato?.impostata == true) {
+            Text(
+                Frasi.t("recupero_chat.non_si_rivede"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         OutlinedButton(onClick = {
             errore = false
             ambito.launch {
@@ -336,35 +353,86 @@ fun SezioneQrDellaCasa(casa: Casa) {
     }
 }
 
-/** Dopo il primo ingresso, una volta: «salva il codice di recupero». Si può rimandare. */
+/**
+ * Quando richiedere del codice di recupero, come su iPhone. Senza codice: al
+ * primo ingresso, e di nuovo due settimane dopo un «Più tardi». Con il codice:
+ * «ce l'hai ancora?» quattro settimane dopo averlo creato, poi ogni sei mesi.
+ */
+internal object PromemoriaCodice {
+    val RIMANDA: Duration = Duration.ofDays(14)
+    val CONFERMATO: Duration = Duration.ofDays(180)
+    private val PRIMA_VOLTA: Duration = Duration.ofDays(28)
+
+    fun daChiedere(creatoIl: Instant?, nonPrimaDi: Instant, adesso: Instant = Instant.now()): Boolean =
+        !adesso.isBefore(nonPrimaDi) && (creatoIl == null || !adesso.isBefore(creatoIl.plus(PRIMA_VOLTA)))
+}
+
+/**
+ * Le due cose da ricordare a chi entra: la password provvisoria da cambiare
+ * (ADR 0058), e il codice di recupero da salvare o da ritrovare. Una alla
+ * volta, e la password per prima.
+ */
 @Composable
 fun InvitoAlCodice(casa: Casa) {
     val contesto = LocalContext.current
     val preferenze = remember { contesto.getSharedPreferences("estia", Context.MODE_PRIVATE) }
+    val utente by casa.utente.collectAsState()
+    // Per account: su questo telefono ne può entrare un altro.
+    val chiave = "recupero_non_prima_di.${utente?.id}"
     var mostra by remember { mutableStateOf(false) }
+    var esiste by remember { mutableStateOf(false) }
+    var password by remember { mutableStateOf(false) }
     var nuovo by remember { mutableStateOf<String?>(null) }
     val ambito = rememberCoroutineScope()
-    LaunchedEffect(Unit) {
-        if (preferenze.getBoolean("recupero_rimandato", false)) return@LaunchedEffect
+
+    LaunchedEffect(utente?.id) {
+        if (utente == null) return@LaunchedEffect
+        val sua = runCatching {
+            casa.chiedi(StatoPassword.serializer(), "GET", "/api/v1/account/password")
+        }.getOrNull()
+        if (sua?.provvisoria == true) {
+            password = true
+            return@LaunchedEffect
+        }
         val stato = casa.statoRecupero() ?: return@LaunchedEffect
-        mostra = !stato.impostata
+        val creato = stato.creataIl?.let { runCatching { Instant.parse(it) }.getOrNull() }
+        // Un codice senza data non si sa quanto è vecchio: non si chiede.
+        if (stato.impostata && creato == null) return@LaunchedEffect
+        esiste = stato.impostata
+        mostra = PromemoriaCodice.daChiedere(creato, Instant.ofEpochMilli(preferenze.getLong(chiave, 0)))
     }
+
+    fun aspetta(quanto: Duration) {
+        mostra = false
+        preferenze.edit().putLong(chiave, Instant.now().plus(quanto).toEpochMilli()).apply()
+    }
+    fun crea() {
+        mostra = false
+        ambito.launch { nuovo = runCatching { casa.creaCodiceDiRecupero() }.getOrNull() }
+    }
+
+    if (password) CambiaPassword(casa) { password = false }
     if (mostra) {
         AlertDialog(
             onDismissRequest = { mostra = false },
-            title = { Text(Frasi.t("recupero_chat.invito.titolo")) },
-            text = { Text(Frasi.t("recupero_chat.invito.testo")) },
+            title = { Text(Frasi.t(if (esiste) "recupero_chat.ancora.titolo" else "recupero_chat.invito.titolo")) },
+            text = { Text(Frasi.t(if (esiste) "recupero_chat.ancora.testo" else "recupero_chat.invito.testo")) },
             confirmButton = {
-                Button(onClick = {
-                    mostra = false
-                    ambito.launch { nuovo = runCatching { casa.creaCodiceDiRecupero() }.getOrNull() }
-                }) { Text(Frasi.t("recupero_chat.crea")) }
+                if (esiste) {
+                    Button(onClick = { aspetta(PromemoriaCodice.CONFERMATO) }) {
+                        Text(Frasi.t("recupero_chat.ancora.si"))
+                    }
+                } else {
+                    Button(onClick = { crea() }) { Text(Frasi.t("recupero_chat.crea")) }
+                }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    mostra = false
-                    preferenze.edit().putBoolean("recupero_rimandato", true).apply()
-                }) { Text(Frasi.t("recupero_chat.invito.dopo")) }
+                if (esiste) {
+                    TextButton(onClick = { crea() }) { Text(Frasi.t("recupero_chat.ancora.no")) }
+                }
+                TextButton(onClick = { aspetta(PromemoriaCodice.RIMANDA) }) {
+                    Text(Frasi.t("recupero_chat.invito.dopo"))
+                }
             },
         )
     }

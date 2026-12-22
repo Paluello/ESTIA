@@ -163,6 +163,9 @@ struct SchermataImpostazioni: View {
             .listRowBackground(Tema.superficie)
 
             Section {
+                NavigationLink(destination: SchermataPassword()) {
+                    RigaImpostazione(titolo: Frasi.t("account.password.titolo"), simbolo: "key", colore: Tema.testoTenue)
+                }
                 NavigationLink(destination: SchermataEliminaAccount()) {
                     RigaImpostazione(titolo: Frasi.t("account.elimina.titolo"), simbolo: "person.crop.circle.badge.xmark", colore: Tema.pericolo)
                 }

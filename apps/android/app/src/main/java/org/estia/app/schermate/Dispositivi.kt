@@ -99,7 +99,7 @@ private fun daQuantoTempo(iso: String?): String? {
 }
 
 /** «28 nov 2026, 10:00», nella lingua dell'app. */
-private fun dataMedia(iso: String): String = runCatching {
+internal fun dataMedia(iso: String): String = runCatching {
     val formato = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         .withLocale(Locale.forLanguageTag(Frasi.lingua))
     Instant.parse(iso).atZone(ZoneId.systemDefault()).format(formato)

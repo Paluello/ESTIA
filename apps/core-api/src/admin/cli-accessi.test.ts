@@ -30,7 +30,7 @@ function estia(
 ): Promise<{ codice: number | null; testo: string }> {
   return new Promise((risolvi, rifiuta) => {
     const { port } = app.server.address() as AddressInfo;
-    const figlio = spawn(process.execPath, [CLI, comando], {
+    const figlio = spawn(process.execPath, [CLI, ...comando.split(" ")], {
       env: { ...process.env, ESTIA_PORT: String(port) },
     });
     let testo = "";
@@ -195,6 +195,24 @@ describe("rientrare da terminale (ADR 0054)", () => {
       expect(app.identityService.authenticate(vecchio)).toBeUndefined();
       expect(app.dispositiviService.listUserDevices(userId)).toHaveLength(1);
       expect(app.accessiConPassword.daRiaprire()).toEqual([]);
+    });
+  });
+
+  it("«accessi password» dà una password provvisoria, solo riscrivendo il nome", async () => {
+    await conLaCasa(async (app) => {
+      const entra = (password: string): Promise<unknown> =>
+        app.identityService.login({ ...ANNA, password });
+
+      const no = await estia(app, "accessi password anna", ["bruno"]);
+      expect(no.testo).toContain("non ho cambiato niente");
+      await expect(entra(ANNA.password)).resolves.toBeDefined();
+
+      const si = await estia(app, "accessi password @anna", ["anna"]);
+      expect(si.codice).toBe(0);
+      const password = /^ {2}((?:[a-z2-9]{4}-){3}[a-z2-9]{4})$/m.exec(si.testo)?.[1];
+      expect(password).toBeDefined();
+      await expect(entra(password!)).resolves.toBeDefined();
+      await expect(entra(ANNA.password)).rejects.toThrow();
     });
   });
 

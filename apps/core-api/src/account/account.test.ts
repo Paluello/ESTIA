@@ -2,6 +2,8 @@
  * Eliminare un account ([ADR 0056](../../../../docs/adr/0056-un-account-si-elimina.md)):
  * da sé con la password, o da chi amministra scrivendo di nuovo il nome.
  */
+import { generateKeyPairSync } from "node:crypto";
+
 import { loadConfig } from "@estia/config";
 import { withTempDataDir } from "@estia/testing";
 import type { FastifyInstance } from "fastify";
@@ -227,6 +229,128 @@ describe("chi amministra elimina un account", () => {
         url: `/api/v1/admin/accounts/${prova.id}/elimina`,
       });
       expect(ancora.statusCode).toBe(404);
+    });
+  });
+});
+
+describe("la password di un account (ADR 0058)", () => {
+  const registra = async (app: FastifyInstance, token: string): Promise<void> => {
+    const { publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+    const jwk = publicKey.export({ format: "jwk" });
+    const risposta = await app.inject({
+      headers: bearer(token),
+      method: "POST",
+      payload: {
+        algorithm: "MLS-P256-v1",
+        publicKey: Buffer.concat([
+          Buffer.from([4]),
+          Buffer.from(jwk.x ?? "", "base64url"),
+          Buffer.from(jwk.y ?? "", "base64url"),
+        ]).toString("base64"),
+      },
+      url: "/api/v1/dispositivi/chiave",
+    });
+    expect(risposta.statusCode).toBe(200);
+  };
+
+  const cambia = (
+    app: FastifyInstance,
+    token: string,
+    payload: { attuale?: string; nuova: string },
+  ) =>
+    app.inject({
+      headers: bearer(token),
+      method: "POST",
+      payload,
+      url: "/api/v1/account/password",
+    });
+
+  const stato = async (app: FastifyInstance, token: string) =>
+    (
+      await app.inject({
+        headers: bearer(token),
+        method: "GET",
+        url: "/api/v1/account/password",
+      })
+    ).json();
+
+  const NUOVA = "una-password-nuova";
+
+  it("da un browser serve quella attuale, e gli altri entrati con la sola password escono", async () => {
+    await withInstance(async ({ admin, app }) => {
+      const { token } = await entra(app, admin, PROVA);
+      const altro = (await login(app, PROVA)).json().token as string;
+      expect(await stato(app, token)).toEqual({ provvisoria: false, serveAttuale: true });
+
+      expect((await cambia(app, token, { nuova: NUOVA })).json().code).toBe(
+        "password_attuale_richiesta",
+      );
+      expect((await cambia(app, token, { attuale: "sbagliata", nuova: NUOVA })).json().code).toBe(
+        "password_sbagliata",
+      );
+      expect(
+        (await cambia(app, token, { attuale: PROVA.password, nuova: "corta" })).statusCode,
+      ).toBe(400);
+
+      const fatto = await cambia(app, token, { attuale: PROVA.password, nuova: NUOVA });
+      expect(fatto.statusCode).toBe(200);
+      expect(fatto.json()).toEqual({ sessioniChiuse: 1 });
+      expect(app.identityService.authenticate(token)).toBeDefined();
+      expect(app.identityService.authenticate(altro)).toBeUndefined();
+      expect((await login(app, PROVA)).statusCode).toBe(401);
+      expect((await login(app, { ...PROVA, password: NUOVA })).statusCode).toBe(200);
+    });
+  });
+
+  it("chi l'ha dimenticata la cambia da un dispositivo approvato, chi amministra no", async () => {
+    await withInstance(async ({ admin, app }) => {
+      const { token } = await entra(app, admin, PROVA);
+      await registra(app, token);
+      expect((await stato(app, token)).serveAttuale).toBe(false);
+      expect((await cambia(app, token, { nuova: NUOVA })).statusCode).toBe(200);
+
+      await registra(app, admin);
+      expect((await stato(app, admin)).serveAttuale).toBe(true);
+      expect((await cambia(app, admin, { nuova: NUOVA })).statusCode).toBe(403);
+    });
+  });
+
+  it("chi amministra ne dà una provvisoria, e i dispositivi approvati restano dentro", async () => {
+    await withInstance(async ({ admin, app }) => {
+      const { id, token } = await entra(app, admin, PROVA);
+      await registra(app, token);
+      const browser = (await login(app, PROVA)).json().token as string;
+      // Chi non amministra non può darla a nessuno, nemmeno a sé.
+      const url = `/api/v1/admin/accounts/${id}/password`;
+      expect((await app.inject({ headers: bearer(token), method: "POST", url })).statusCode).toBe(
+        403,
+      );
+
+      const data = await app.inject({ headers: bearer(admin), method: "POST", url });
+      expect(data.statusCode).toBe(200);
+      const { password } = data.json() as { password: string };
+      expect(password).toMatch(/^([a-km-np-z2-9]{4}-){3}[a-km-np-z2-9]{4}$/);
+      expect((await login(app, PROVA)).statusCode).toBe(401);
+      expect((await login(app, { ...PROVA, password })).statusCode).toBe(200);
+      expect(app.identityService.authenticate(token)).toBeDefined();
+      expect(app.identityService.authenticate(browser)).toBeUndefined();
+
+      expect((await stato(app, token)).provvisoria).toBe(true);
+      expect((await cambia(app, token, { attuale: password, nuova: NUOVA })).statusCode).toBe(200);
+      expect((await stato(app, token)).provvisoria).toBe(false);
+    });
+  });
+
+  it("la password di chi amministra non si dà così: ha il suo codice", async () => {
+    await withInstance(async ({ admin, app }) => {
+      const io = app.identityService.authenticate(admin)!.user.id;
+      const risposta = await app.inject({
+        headers: bearer(admin),
+        method: "POST",
+        url: `/api/v1/admin/accounts/${io}/password`,
+      });
+      expect(risposta.json().code).toBe("password_di_chi_amministra");
+      expect((await login(app, ADMIN)).statusCode).toBe(200);
     });
   });
 });

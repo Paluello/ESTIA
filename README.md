@@ -178,7 +178,7 @@ Gli endpoint disponibili sono:
   multipart e senza nome di file. Restituisce l'identificatore e le misure.
 - `GET /api/v1/media/:id` · `/thumb` — l'immagine e la sua miniatura, solo a chi ha una sessione.
 - `POST /api/v1/auth/login` — restituisce un token di sessione.
-- `POST /api/v1/auth/recover` — reimposta la password con il codice di recupero.
+- `POST /api/v1/auth/recover` — reimposta la password con il codice del proprietario della Casa.
 - `GET /api/v1/auth/me` — chi sta chiamando.
 - `POST /api/v1/auth/logout` — revoca la sessione corrente.
 - `GET /api/v1/auth/sessions` — dispositivi collegati, con quello corrente marcato.

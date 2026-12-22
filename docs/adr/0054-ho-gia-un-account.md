@@ -38,7 +38,7 @@ Ha 24 caratteri da un alfabeto di 32, senza I, O, 0 e 1, quindi 120 bit, in sei 
 
 Il codice è lungo apposta. La metà pubblica sta sul NAS, e con un PIN corto chi ospita la Casa troverebbe il codice provando. Signal usa un PIN perché lo protegge con un server sicuro altrove, che ESTIA non ha.
 
-Il codice si propone dopo il primo ingresso e si può rimandare (scelta 3). Il promemoria resta in Impostazioni → Dispositivi, e c'è anche nell'avviso su «Esci» quando quello è l'unico dispositivo. La disinstallazione l'app non la vede, quindi «Esci» è l'ultimo momento in cui si può dire.
+Il codice si propone dopo il primo ingresso e si può rimandare (scelta 3). Il promemoria resta in Impostazioni → Dispositivi, e c'è anche nell'avviso su «Esci» quando quello è l'unico dispositivo. La disinstallazione l'app non la vede, quindi «Esci» è l'ultimo momento in cui si può dire. Quando l'app lo richiede dopo il primo ingresso lo dice [ADR 0058](0058-la-password-si-cambia.md) §6.
 
 ### 4. Senza niente: chi amministra riapre l'account
 
