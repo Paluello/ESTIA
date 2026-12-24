@@ -30,6 +30,10 @@ struct PaginaPost: View {
     @State private var mie: Set<String> = []
     /// Quella appena scritta: la pagina ci scorre.
     @State private var appena: String?
+    /// Ciò a cui si comincia a rispondere: salita la tastiera, deve restare
+    /// intero sopra il campo.
+    @State private var sopraIlCampo: String?
+    private static let idTesta = "testa"
     @State private var pronta = false
     @State private var condiviso: DaCondividere?
     @FocusState private var campoAttivo: Bool
@@ -131,6 +135,13 @@ struct PaginaPost: View {
                 // appena sopra.
                 if let fuoco { Task { scorri.scrollTo(fuoco, anchor: .top) } }
             }
+            .task(id: sopraIlCampo) {
+                guard let quale = sopraIlCampo else { return }
+                try? await Task.sleep(for: .milliseconds(350))
+                guard !Task.isCancelled else { return }
+                withAnimation(.snappy) { scorri.scrollTo(quale, anchor: .bottom) }
+                sopraIlCampo = nil
+            }
             .onChange(of: appena) { _, nuova in
                 guard let nuova else { return }
                 withAnimation(.snappy) { scorri.scrollTo(nuova, anchor: .center) }
@@ -168,7 +179,10 @@ struct PaginaPost: View {
             guard scriviSubito, !campoAttivo else { return }
             // La tastiera sale quando la pagina è arrivata, non mentre entra.
             try? await Task.sleep(for: .milliseconds(450))
-            if !Task.isCancelled { campoAttivo = true }
+            if !Task.isCancelled {
+                campoAttivo = true
+                sopraIlCampo = fuoco ?? Self.idTesta
+            }
         }
         .onReceive(NovitaPost.canale) { ascolta($0) }
         .condivide($condiviso)
@@ -203,8 +217,10 @@ struct PaginaPost: View {
                 rispondi: {
                     rispondiA = nil
                     campoAttivo = true
+                    sopraIlCampo = Self.idTesta
                 }
             )
+            .id(Self.idTesta)
         }
     }
 
@@ -282,6 +298,7 @@ struct PaginaPost: View {
             rispondi: {
                 rispondiA = c.id == fuoco ? nil : c
                 campoAttivo = true
+                sopraIlCampo = c.id
             },
             cuore: { await cuore(c) },
             elimina: { daEliminare = c },
@@ -345,7 +362,10 @@ struct PaginaPost: View {
                     Avatar(nome: io.displayName, chiave: io.username, lato: 28, foto: io.avatarId)
                         .padding(.bottom, 8)
                 }
-                TextField(segnaposto, text: $testo, axis: .vertical)
+                TextField(
+                    "", text: $testo,
+                    prompt: Text(segnaposto).foregroundStyle(Tema.testoTenue), axis: .vertical
+                )
                     .font(Tema.misura(16))
                     .lineLimit(1...6)
                     .focused($campoAttivo)
