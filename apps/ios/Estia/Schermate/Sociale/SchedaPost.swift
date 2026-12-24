@@ -225,7 +225,7 @@ struct SchedaPost: View {
     }
 
     private var fumetto: some View {
-        SegnoAzione(simbolo: "bubble.right", conto: post.commentCount)
+        SegnoAzione(simbolo: SegnoAzione.fumetto, conto: post.commentCount)
     }
 
     /// Il post è cambiato: lo sostituisce ogni elenco e ogni pagina che lo mostra.
@@ -525,7 +525,7 @@ struct VisoreImmagini: View {
                         aperto = true
                     }
                 } label: {
-                    SegnoAzione(simbolo: "bubble.right", conto: post.commentCount, colore: .white, lato: 23)
+                    SegnoAzione(simbolo: SegnoAzione.fumetto, conto: post.commentCount, colore: .white, lato: 23)
                 }
                 .accessibilityLabel(Frasi.t("commento.rispondi"))
                 .accessibilityValue(Frasi.n("post.commenti", post.commentCount))

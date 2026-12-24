@@ -161,6 +161,10 @@ struct PuntiniFilo<Voci: View>: View {
 
 /// Un pulsante sotto il post: il segno, e il numero solo se c'è.
 struct SegnoAzione: View {
+    /// Il fumetto tondo, con la punta a destra come in Threads: quello di
+    /// sistema l'ha a sinistra, e si specchia.
+    static let fumetto = "message"
+
     let simbolo: String
     var acceso = false
     let conto: Int
@@ -171,6 +175,7 @@ struct SegnoAzione: View {
         HStack(spacing: 5) {
             Image(systemName: simbolo)
                 .font(.system(size: lato))
+                .scaleEffect(x: simbolo == Self.fumetto ? -1 : 1)
                 .foregroundStyle(acceso ? Tema.cuore : colore)
                 .contentTransition(.symbolEffect(.replace))
                 .symbolEffect(.bounce, value: acceso)

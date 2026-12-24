@@ -675,7 +675,7 @@ private struct RigaRisposta: View {
                 .sensoryFeedback(.impact(weight: .light), trigger: commento.liked)
             }
             Button(action: rispondi) {
-                SegnoAzione(simbolo: "bubble.right", conto: quante)
+                SegnoAzione(simbolo: SegnoAzione.fumetto, conto: quante)
             }
             .accessibilityLabel(Frasi.t("commento.rispondi"))
             .accessibilityValue(Frasi.n("post.commenti", quante))
