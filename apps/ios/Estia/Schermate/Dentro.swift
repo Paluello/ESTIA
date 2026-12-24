@@ -150,7 +150,7 @@ struct Dentro: View {
         case "messaggi": scheda = .messaggi
         case "conversazione": sociale.scriviA = Demo.marta
         case "notifiche": scheda = .notifiche
-        case "profilo", "profilo-rete": scheda = .profilo
+        case "profilo", "profilo-rete", "profilo-foto": scheda = .profilo
         case "scrivi", "scrivi-rete": sociale.scrivi()
         default: break
         }

@@ -1,63 +1,80 @@
-// Un post nella bacheca o sul profilo: chi, quando, il testo, le foto, il
-// cuore e le risposte. È la stessa scheda del web (`PostCard.tsx`), con i
-// gesti di un telefono: due tocchi sulla foto per il cuore, un tocco per
-// vederla intera. Come in Threads, un tocco sul testo o sul fumetto apre il
-// post in una pagina sua, con le risposte (`PaginaPost`).
+// Un post nella bacheca o sul profilo, come in Threads: l'avatar a sinistra
+// nella sua colonna, a destra nome, ora, testo, foto, cuore e risposte. Un
+// tocco ovunque apre il post nella sua pagina (`PaginaPost`); su una foto la
+// apre intera; sul fumetto apre il post con la tastiera pronta.
+//
+// In testa alla sua pagina (`aperto`) il testo prende tutta la larghezza,
+// sotto l'avatar, si può selezionare e i collegamenti si toccano.
 
 import SwiftUI
+import UIKit
 
 struct SchedaPost: View {
     @EnvironmentObject private var casa: Casa
     let post: Post
-    /// Il post è cambiato qui (cuore, commenti): chi tiene l'elenco lo sostituisce.
-    var cambiato: (Post) -> Void = { _ in }
-    /// Il post non c'è più (eliminato).
-    var eliminato: (String) -> Void = { _ in }
-    /// È la testa della sua pagina: niente collegamento, testo più grande,
-    /// data intera, e il fumetto porta al campo per rispondere.
+    /// È la testa della sua pagina.
     var aperto = false
+    /// Nella sua pagina il fumetto porta al campo per rispondere.
     var rispondi: () -> Void = {}
-    /// Sul profilo l'autore è già in cima alla pagina: al suo posto il
-    /// bollino dice se il post sta in Casa o in Rete.
-    var senzaAutore = false
-    @State private var visore: Int?
+    /// Sotto c'è una risposta che gli risponde: la linea scende fino a lei.
+    var linea = false
+    @State private var visore: IndiceVisore?
     @State private var errore: String?
     @State private var chiediElimina = false
     @State private var lavoro = false
-    @State private var cuoreGrande = false
 
-    /// La lente in cui sta il post: `local` è della Casa, il resto è della Rete.
-    private var lente: Lente { post.remoto == nil && post.scope == "local" ? .istanza : .rete }
+    /// Dove cominciano foto e pulsanti: sotto il testo.
+    private var rientro: CGFloat { aperto ? Filo.margine : Filo.testo }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            testa
-                .padding(.horizontal, 16)
-            // Senza foto il testo è grande; con le foto viene dopo, più piccolo.
-            if !post.images.isEmpty { galleria }
-            if haTesto {
-                if aperto {
-                    testo
-                } else {
-                    NavigationLink(value: post) { testo }
-                        .buttonStyle(.plain)
+        if aperto {
+            riga
+        } else {
+            riga
+                .background(alignment: .topLeading) { if linea { LineaFilo() } }
+                .apre(PostAperto(post: post), etichetta: "\(post.author.displayName). \(post.body)")
+        }
+    }
+
+    private var riga: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: aperto ? .center : .top, spacing: Filo.spazio) {
+                NavigationLink(value: post.persona) {
+                    AvatarConCasa(nome: post.author.displayName, chiave: post.author.username, lato: Filo.avatar,
+                                  foto: post.author.avatarId, casa: post.remoto?.instanceKey)
                 }
+                .buttonStyle(.plain)
+                .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    IntestazioneFilo(nome: post.author.displayName, persona: post.persona,
+                                     casa: post.remoto?.nome, quando: post.createdAt) { menu }
+                    if !aperto, haTesto { testo }
+                }
+            }
+            .padding(.horizontal, Filo.margine)
+            if aperto, haTesto {
+                testo
+                    .padding(.horizontal, Filo.margine)
+                    .padding(.top, 8)
+            }
+            if !post.images.isEmpty {
+                GalleriaPost(post: post, rientro: rientro) { visore = IndiceVisore(indice: $0) }
+                    .padding(.top, 8)
             }
             if let errore {
                 Text(errore)
-                    .font(Tema.corpo(.footnote))
+                    .font(Filo.conto)
                     .foregroundStyle(Tema.pericolo)
-                    .padding(.horizontal, 16)
+                    .padding(.leading, rientro)
+                    .padding(.trailing, Filo.margine)
+                    .padding(.top, 8)
             }
             azioni
         }
-        .padding(.top, 18)
-        .padding(.bottom, 10)
+        .padding(.top, Filo.sopra)
+        .padding(.bottom, 4)
         .opacity(lavoro ? 0.5 : 1)
-        .fullScreenCover(item: Binding(
-            get: { visore.map { IndiceVisore(indice: $0) } },
-            set: { visore = $0?.indice }
-        )) { scelto in
+        .fullScreenCover(item: $visore) { scelto in
             VisoreImmagini(post: post, iniziale: scelto.indice)
                 .environmentObject(casa)
         }
@@ -72,150 +89,97 @@ struct SchedaPost: View {
         .sensoryFeedback(.impact(weight: .light), trigger: post.liked)
     }
 
-    @ViewBuilder
-    private var testa: some View {
-        HStack(spacing: 11) {
-            if senzaAutore {
-                Bollino(lente: lente, lato: 20)
-                Text(post.remoto?.nome ?? (lente == .istanza ? casa.nomeIstanza : Frasi.t("app_ui.rete")))
-                    .font(Tema.corpo(.subheadline))
-                    .foregroundStyle(Tema.testoTenue)
-                    .lineLimit(1)
-            } else {
-                NavigationLink(value: post.persona) {
-                    HStack(spacing: 11) {
-                        AvatarConCasa(nome: post.author.displayName, chiave: post.author.username, lato: 40,
-                                      foto: post.author.avatarId, casa: post.remoto?.instanceKey)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(post.author.displayName)
-                                .font(Tema.corpo(.callout, peso: .bold))
-                                .foregroundStyle(Tema.testo)
-                                .lineLimit(1)
-                            if let remoto = post.remoto {
-                                Text(remoto.nome)
-                                    .font(Tema.misura(14, relativo: .subheadline))
-                                    .foregroundStyle(Tema.testoTenue)
-                                    .lineLimit(1)
-                            }
-                        }
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .combine)
-            }
-            Spacer(minLength: 4)
-            Text(aperto ? QuandoPost.intera(post.createdAt) : QuandoPost.breve(post.createdAt))
-                .font(Tema.misura(14, relativo: .subheadline))
-                .monospacedDigit()
-                .foregroundStyle(Tema.testoTenue)
-                .lineLimit(aperto ? 2 : 1)
-                .multilineTextAlignment(.trailing)
-                .accessibilityLabel(QuandoPost.intera(post.createdAt))
-            if post.canDelete || post.canModerate {
-                menu
-            }
-        }
-    }
+    // MARK: Il testo
 
     private var haTesto: Bool {
         !post.body.isEmpty || post.hidden || post.editedAt != nil || (post.images.isEmpty && (post.remoto?.immagini ?? 0) > 0)
     }
 
+    /// Un testo lunghissimo (fino a 5000 caratteri) nella bacheca si ferma, e
+    /// dice che continua.
+    private var lungo: Bool {
+        !aperto && (post.body.count > 600 || post.body.filter(\.isNewline).count > 14)
+    }
+
     private var testo: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             if post.hidden {
                 Text(post.body.isEmpty ? Frasi.t("post.nascosto.vuoto") : Frasi.t("post.nascosto.visibile"))
-                    .font(Tema.corpo(.footnote))
+                    .font(Filo.conto)
                     .foregroundStyle(Tema.testoTenue)
                     .padding(10)
                     .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
-            if !post.body.isEmpty {
-                parole(grande: post.images.isEmpty)
+            if !post.body.isEmpty { parole }
+            if lungo {
+                Text(Frasi.t("app_ui.post.altro"))
+                    .font(Filo.carattere)
+                    .foregroundStyle(Tema.testoTenue)
             }
             if let remoto = post.remoto, post.images.isEmpty, remoto.immagini > 0 {
                 Text(Frasi.n("post.foto_non_disponibili", remoto.immagini))
-                    .font(Tema.corpo(.footnote))
+                    .font(Filo.conto)
                     .foregroundStyle(Tema.testoTenue)
             }
             if post.editedAt != nil {
                 Text(Frasi.t("post.modificato"))
-                    .font(Tema.corpo(.footnote))
+                    .font(Filo.conto)
                     .foregroundStyle(Tema.testoTenue)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
-        .contentShape(Rectangle())
+        // Nella bacheca il tocco passa al collegamento che sta dietro, che ha
+        // già il testo nella sua etichetta.
+        .allowsHitTesting(aperto)
+        .accessibilityHidden(!aperto)
     }
 
     @ViewBuilder
-    private func parole(grande: Bool) -> some View {
-        let scritto = Text(post.body)
-            .font(grande ? Tema.misura(21, relativo: .title3) : Tema.corpo())
-            .lineSpacing(grande ? 3 : 2)
-            .foregroundStyle(Tema.testo)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
+    private var parole: some View {
         if aperto {
-            scritto.textSelection(.enabled)
+            Text(Collegamenti.vivi(post.body))
+                .textSelection(.enabled)
+                .tint(Tema.rete)
+                .modifier(ParoleFilo())
         } else {
-            scritto
+            Text(post.body)
+                .lineLimit(lungo ? 12 : nil)
+                .modifier(ParoleFilo())
         }
     }
+
+    // MARK: I tre puntini
 
     private var menu: some View {
-        Menu {
-            if post.canModerate {
-                Button {
-                    Task { await nascondi() }
-                } label: {
-                    Label(post.hidden ? Frasi.t("post.mostra_di_nuovo") : Frasi.t("post.nascondi_a_tutti"),
-                          systemImage: post.hidden ? "eye" : "eye.slash")
+        PuntiniFilo(etichetta: Frasi.t("post.altre_azioni.etichetta", ["nome": post.author.displayName])) {
+            Section(QuandoPost.intera(post.createdAt)) {
+                if !post.body.isEmpty {
+                    Button {
+                        UIPasteboard.general.string = post.body
+                    } label: {
+                        Label(Frasi.t("app_ui.copia"), systemImage: "doc.on.doc")
+                    }
                 }
-            }
-            if post.canDelete {
-                Button(role: .destructive) {
-                    chiediElimina = true
-                } label: {
-                    Label(Frasi.t("post.elimina.voce"), systemImage: "trash")
+                if post.canModerate {
+                    Button {
+                        Task { await nascondi() }
+                    } label: {
+                        Label(post.hidden ? Frasi.t("post.mostra_di_nuovo") : Frasi.t("post.nascondi_a_tutti"),
+                              systemImage: post.hidden ? "eye" : "eye.slash")
+                    }
                 }
-            }
-        } label: {
-            Image(systemName: "ellipsis")
-                .font(.body)
-                .foregroundStyle(Tema.testoTenue)
-                .frame(width: 32, height: 24)
-                .contentShape(Rectangle())
-        }
-        .accessibilityLabel(Frasi.t("post.altre_azioni.etichetta", ["nome": post.author.displayName]))
-    }
-
-    // MARK: Le foto
-
-    private var galleria: some View {
-        GalleriaPost(post: post, apri: { visore = $0 }, dueTocchi: {
-            if !post.liked && post.cuorePossibile { Task { await cuore() } }
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { cuoreGrande = true }
-            Task {
-                try? await Task.sleep(for: .milliseconds(700))
-                withAnimation(.easeOut(duration: 0.25)) { cuoreGrande = false }
-            }
-        })
-        .overlay {
-            if cuoreGrande {
-                Image(systemName: "heart.fill")
-                    .font(.system(size: 80))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.3), radius: 12)
-                    .transition(.scale(scale: 0.4).combined(with: .opacity))
-                    .accessibilityHidden(true)
+                if post.canDelete {
+                    Button(role: .destructive) {
+                        chiediElimina = true
+                    } label: {
+                        Label(Frasi.t("post.elimina.voce"), systemImage: "trash")
+                    }
+                }
             }
         }
     }
 
-    // MARK: Cuore e commenti
+    // MARK: Cuore e risposte
 
     private var azioni: some View {
         HStack(spacing: 4) {
@@ -223,20 +187,7 @@ struct SchedaPost: View {
                 Button {
                     Task { await cuore() }
                 } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: post.liked ? "heart.fill" : "heart")
-                            .font(.system(size: 20))
-                            .foregroundStyle(post.liked ? Tema.cuore : Tema.testo)
-                            .contentTransition(.symbolEffect(.replace))
-                            .symbolEffect(.bounce, value: post.liked)
-                        if post.likeCount > 0 {
-                            Text("\(post.likeCount)")
-                                .contentTransition(.numericText())
-                        }
-                    }
-                    .padding(.horizontal, 8)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+                    SegnoAzione(simbolo: post.liked ? "heart.fill" : "heart", acceso: post.liked, conto: post.likeCount)
                 }
                 .accessibilityLabel(post.liked ? Frasi.t("post.togli_mi_piace") : Frasi.t("post.metti_mi_piace"))
                 .accessibilityValue("\(post.likeCount)")
@@ -245,30 +196,25 @@ struct SchedaPost: View {
                 if aperto {
                     Button(action: rispondi) { fumetto }
                 } else {
-                    NavigationLink(value: post) { fumetto }
+                    NavigationLink(value: PostAperto(post: post, scrivi: true)) { fumetto }
                 }
             }
-            .accessibilityLabel(Frasi.n("post.commenti", post.commentCount))
-            Spacer(minLength: 0)
+            .accessibilityLabel(Frasi.t("commento.rispondi"))
+            .accessibilityValue(Frasi.n("post.commenti", post.commentCount))
         }
-        .font(Tema.corpo(.subheadline))
-        .monospacedDigit()
-        .foregroundStyle(Tema.testo)
         .buttonStyle(.plain)
-        .padding(.horizontal, 8)
+        // Il segno, non il suo bordo da toccare, sta in linea col testo.
+        .padding(.leading, rientro - 8)
+        .padding(.top, 2)
     }
 
     private var fumetto: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "bubble.right")
-                .font(.system(size: 19))
-            if post.commentCount > 0 {
-                Text("\(post.commentCount)")
-            }
-        }
-        .padding(.horizontal, 8)
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
+        SegnoAzione(simbolo: "bubble.right", conto: post.commentCount)
+    }
+
+    /// Il post è cambiato: lo sostituisce ogni elenco e ogni pagina che lo mostra.
+    private func annuncia(_ nuovo: Post) {
+        NovitaPost.canale.send(.cambiato(nuovo))
     }
 
     /// Si disegna subito e si corregge dopo. Fuori casa un cuore che non
@@ -280,15 +226,15 @@ struct SchedaPost: View {
         nuovo.liked.toggle()
         nuovo.likeCount = max(0, nuovo.likeCount + (nuovo.liked ? 1 : -1))
         errore = nil
-        cambiato(nuovo)
+        annuncia(nuovo)
         do {
             let esito = try await casa.chiedi(EsitoCuore.self, nuovo.liked ? "PUT" : "DELETE", post.percorsoCuore)
             var giusto = nuovo
             giusto.liked = esito.liked
             giusto.likeCount = esito.likeCount
-            cambiato(giusto)
+            annuncia(giusto)
         } catch {
-            cambiato(prima)
+            annuncia(prima)
             if prima.remoto != nil {
                 errore = Frasi.errore(error, ripiego: Frasi.t("post.cuore_non_arrivato"))
             }
@@ -300,7 +246,7 @@ struct SchedaPost: View {
         defer { lavoro = false }
         do {
             try await casa.esegui("DELETE", post.percorsoBase)
-            eliminato(post.id)
+            NovitaPost.canale.send(.eliminato(post.id))
         } catch {
             errore = Frasi.errore(error, ripiego: Frasi.t("post.errore_elimina"))
         }
@@ -313,10 +259,22 @@ struct SchedaPost: View {
             let nuovo = try await casa.chiedi(
                 Post.self, "POST", "\(post.percorsoBase)/hidden", corpo: Nascosto(hidden: !post.hidden)
             )
-            cambiato(nuovo)
+            annuncia(nuovo)
         } catch {
             errore = Frasi.errore(error, ripiego: Frasi.t("comune.non_ha_funzionato"))
         }
+    }
+}
+
+/// Il testo di un post e di una risposta.
+struct ParoleFilo: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(Filo.carattere)
+            .lineSpacing(2)
+            .foregroundStyle(Tema.testo)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -349,91 +307,65 @@ struct IndiceVisore: Identifiable {
     var id: Int { indice }
 }
 
-/// Il dito sta sfogliando le foto di un post. La Home lo guarda per non
-/// scambiare quel gesto col passaggio dalla Casa alla Rete.
-@MainActor
-enum Sfoglio {
-    private static var ultimo = Date.distantPast
-    static func segna() { ultimo = .now }
-    static var appenaFatto: Bool { Date.now.timeIntervalSince(ultimo) < 0.5 }
-}
-
-/// Le foto di un post: una sola alle sue proporzioni, più d'una in un
-/// carosello che si sfoglia, con il segno di quale si sta guardando.
+/// Le foto di un post. Una sola tiene le sue proporzioni; più d'una stanno in
+/// una striscia alta uguale che scorre di lato e arriva ai bordi dello
+/// schermo, passando sotto la colonna dell'avatar.
 struct GalleriaPost: View {
     let post: Post
+    /// Dove comincia la prima foto.
+    let rientro: CGFloat
     var apri: (Int) -> Void
-    var dueTocchi: () -> Void = {}
 
-    @State private var pagina = 0
-
-    /// Le proporzioni del riquadro: quelle della prima foto, dentro limiti
-    /// che non lasciano una foto altissima occupare tutto lo schermo.
-    private var proporzione: CGFloat {
-        guard let prima = post.images.first else { return 1 }
-        return min(max(prima.proporzione, 0.8), 1.9)
-    }
+    private static let altezza: CGFloat = 240
+    private static let angolo: CGFloat = 12
 
     var body: some View {
         Group {
             if post.images.count == 1, let sola = post.images.first {
+                // Una foto altissima non occupa tutto lo schermo.
                 foto(sola, indice: 0)
+                    .aspectRatio(min(max(sola.proporzione, 0.8), 1.9), contentMode: .fit)
+                    .frame(maxWidth: 460, alignment: .leading)
+                    .padding(.leading, rientro)
+                    .padding(.trailing, Filo.margine)
             } else {
-                TabView(selection: $pagina) {
-                    ForEach(Array(post.images.enumerated()), id: \.element.id) { indice, immagine in
-                        foto(immagine, indice: indice).tag(indice)
-                    }
-                }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .simultaneousGesture(DragGesture(minimumDistance: 10).onChanged { _ in Sfoglio.segna() })
-                .overlay(alignment: .topTrailing) {
-                    Text("\(pagina + 1)/\(post.images.count)")
-                        .font(Tema.corpo(.caption, peso: .semibold))
-                        .foregroundStyle(Tema.testo)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .modifier(Vetro(forma: Capsule()))
-                        .padding(8)
-                        .accessibilityHidden(true)
-                }
-                .overlay(alignment: .bottom) {
-                    HStack(spacing: 5) {
-                        ForEach(0..<post.images.count, id: \.self) { i in
-                            Circle()
-                                .fill(i == pagina ? Color.white : Color.white.opacity(0.5))
-                                .frame(width: 6, height: 6)
+                ScrollView(.horizontal) {
+                    HStack(spacing: 6) {
+                        ForEach(Array(post.images.enumerated()), id: \.element.id) { indice, immagine in
+                            foto(immagine, indice: indice)
+                                .frame(width: Self.altezza * min(max(immagine.proporzione, 0.7), 1.35),
+                                       height: Self.altezza)
                         }
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .modifier(Vetro(forma: Capsule()))
-                    .padding(8)
-                    .accessibilityHidden(true)
+                    .scrollTargetLayout()
                 }
+                .scrollTargetBehavior(.viewAligned)
+                .contentMargins(.leading, rientro, for: .scrollContent)
+                .contentMargins(.trailing, Filo.margine, for: .scrollContent)
+                .scrollIndicators(.hidden)
             }
         }
-        .aspectRatio(proporzione, contentMode: .fit)
-        .frame(maxWidth: .infinity)
-        .clipped()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Frasi.t("media.fotografie_di", ["nome": post.author.displayName]))
     }
 
     private func foto(_ immagine: ImmaginePost, indice: Int) -> some View {
-        Color.clear
-            .overlay {
-                ImmagineDellaCasa(percorso: post.sorgente(immagine).percorso(miniatura: true), lato: 700)
-            }
-            .clipped()
-            .contentShape(Rectangle())
-            .onTapGesture(count: 2) { dueTocchi() }
-            .onTapGesture { apri(indice) }
-            .accessibilityElement()
-            .accessibilityLabel(immagine.altText.isEmpty
-                ? Frasi.t("post.immagine_di", ["nome": post.author.displayName])
-                : immagine.altText)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { apri(indice) }
+        let forma = RoundedRectangle(cornerRadius: Self.angolo, style: .continuous)
+        return Button {
+            apri(indice)
+        } label: {
+            Color.clear
+                .overlay {
+                    ImmagineDellaCasa(percorso: post.sorgente(immagine).percorso(miniatura: true), lato: 700)
+                }
+                .clipShape(forma)
+                .overlay(forma.strokeBorder(Tema.testo.opacity(0.1), lineWidth: 0.5))
+                .contentShape(forma)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(immagine.altText.isEmpty
+            ? Frasi.t("post.immagine_di", ["nome": post.author.displayName])
+            : immagine.altText)
     }
 }
 
