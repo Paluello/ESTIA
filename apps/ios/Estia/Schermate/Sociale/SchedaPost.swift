@@ -332,6 +332,10 @@ struct GalleriaPost: View {
     let rientro: CGFloat
     var apri: (Int) -> Void
 
+    /// La striscia segue il dito, e quando l'ha lasciata.
+    @State private var trascinata = false
+    @State private var lasciata = Date.distantPast
+
     private static let altezza: CGFloat = 245
     private static let angolo: CGFloat = 8
 
@@ -357,6 +361,10 @@ struct GalleriaPost: View {
                 .contentMargins(.leading, rientro, for: .scrollContent)
                 .contentMargins(.trailing, Filo.margine, for: .scrollContent)
                 .scrollIndicators(.hidden)
+                .onScrollPhaseChange { prima, adesso in
+                    trascinata = adesso == .interacting
+                    if prima == .interacting { lasciata = .now }
+                }
             }
         }
         .accessibilityElement(children: .contain)
@@ -366,6 +374,9 @@ struct GalleriaPost: View {
     private func foto(_ immagine: ImmaginePost, indice: Int) -> some View {
         let forma = RoundedRectangle(cornerRadius: Self.angolo, style: .continuous)
         return Button {
+            // Trascinando piano la striscia all'indietro, iOS conta anche un
+            // tocco: chi sta scorrendo non sta aprendo la foto.
+            guard !trascinata, Date.now.timeIntervalSince(lasciata) > 0.25 else { return }
             apri(indice)
         } label: {
             Color.clear
