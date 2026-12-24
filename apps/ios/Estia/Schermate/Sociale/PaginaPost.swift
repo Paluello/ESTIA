@@ -128,6 +128,8 @@ struct PaginaPost: View {
                 .padding(.bottom, 16)
                 .colonna()
             }
+            // Rispondendo il post sale: non deve leggersi sotto l'intestazione.
+            .modifier(BordoNettoInAlto())
             .onAppear {
                 guard !pronta else { return }
                 pronta = true
