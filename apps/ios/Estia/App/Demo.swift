@@ -161,6 +161,18 @@ enum Demo {
                 ["id": "c5", "author": ["id": "giulio", "username": "giulio", "displayName": "Giulio Ferri"],
                  "body": "Il numero del tecnico è sulla porta della cantina, se serve.", "createdAt": fa(0.25), "likeCount": 3],
             ]]
+        case "/api/v1/posts/p2/comments":
+            corpo = ["comments": [
+                ["id": "c6", "author": ["id": "marta", "username": "marta", "displayName": "Marta Riva"],
+                 "body": "Ieri era sul mio. Fa il giro.", "createdAt": fa(2.5), "likeCount": 4],
+                ["id": "c7", "author": ["id": "lucia", "username": "lucia", "displayName": "Lucia Conti"],
+                 "body": "Si chiama Brace, se vi serve chiamarlo.", "createdAt": fa(2)],
+            ]]
+        case "/api/v1/posts/r2/comments":
+            corpo = ["comments": [
+                ["id": "c8", "author": ["id": "marta", "username": "marta", "displayName": "Marta Riva"],
+                 "body": "Adesso ci si cammina volentieri.", "createdAt": fa(20), "likeCount": 2],
+            ]]
         case "/api/v1/admin/invites":
             corpo = ["code": "prova", "joinUrl": "https://esempio.invalid/entra", "qr": "estia://invito?prova=1"]
         default:
