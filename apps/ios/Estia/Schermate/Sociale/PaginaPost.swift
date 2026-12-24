@@ -573,7 +573,8 @@ private struct RigaRisposta: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: forma == .aperta ? .center : .top, spacing: rientrata ? 10 : Filo.spazio) {
                 avatar
-                VStack(alignment: .leading, spacing: 2) {
+                    .padding(.top, forma == .piena ? Filo.scarto : 0)
+                VStack(alignment: .leading, spacing: 3) {
                     IntestazioneFilo(nome: commento.author.displayName, persona: chi, autore: autore,
                                      quando: commento.createdAt) {
                         if !commento.deleted { menu }
@@ -581,7 +582,7 @@ private struct RigaRisposta: View {
                     if forma != .aperta { testo }
                 }
             }
-            if forma == .aperta { testo.padding(.top, 8) }
+            if forma == .aperta { testo.padding(.top, 12) }
             if commento.deleted {
                 Color.clear.frame(height: 8)
             } else {
@@ -591,7 +592,7 @@ private struct RigaRisposta: View {
         .padding(.leading, rientrata ? Filo.testo : Filo.margine)
         .padding(.trailing, Filo.margine)
         .padding(.top, rientrata ? 8 : Filo.sopra)
-        .padding(.bottom, 2)
+        .padding(.bottom, rientrata ? 2 : 8)
     }
 
     @ViewBuilder
@@ -657,7 +658,7 @@ private struct RigaRisposta: View {
     }
 
     private var azioni: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 8) {
             if diCasa {
                 Button {
                     Task { await cuore() }

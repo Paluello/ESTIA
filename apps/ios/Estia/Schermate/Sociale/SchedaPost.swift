@@ -45,7 +45,8 @@ struct SchedaPost: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
+                .padding(.top, aperto ? 0 : Filo.scarto)
+                VStack(alignment: .leading, spacing: 3) {
                     IntestazioneFilo(nome: post.author.displayName, persona: post.persona,
                                      casa: post.remoto?.nome, quando: post.createdAt) { menu }
                     if !aperto, haTesto { testo }
@@ -55,7 +56,7 @@ struct SchedaPost: View {
             if aperto, haTesto {
                 testo
                     .padding(.horizontal, Filo.margine)
-                    .padding(.top, 8)
+                    .padding(.top, 12)
             }
             if !post.images.isEmpty {
                 GalleriaPost(post: post, rientro: rientro) { visore = IndiceVisore(indice: $0) }
@@ -72,7 +73,7 @@ struct SchedaPost: View {
             azioni
         }
         .padding(.top, Filo.sopra)
-        .padding(.bottom, 4)
+        .padding(.bottom, 8)
         .opacity(lavoro ? 0.5 : 1)
         .fullScreenCover(item: $visore) { scelto in
             VisoreImmagini(post: post, iniziale: scelto.indice)
@@ -182,7 +183,7 @@ struct SchedaPost: View {
     // MARK: Cuore e risposte
 
     private var azioni: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 8) {
             if post.cuorePossibile {
                 Button {
                     Task { await cuore() }
@@ -271,7 +272,7 @@ struct ParoleFilo: ViewModifier {
     func body(content: Content) -> some View {
         content
             .font(Filo.carattere)
-            .lineSpacing(2)
+            .lineSpacing(3)
             .foregroundStyle(Tema.testo)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
@@ -316,8 +317,8 @@ struct GalleriaPost: View {
     let rientro: CGFloat
     var apri: (Int) -> Void
 
-    private static let altezza: CGFloat = 240
-    private static let angolo: CGFloat = 12
+    private static let altezza: CGFloat = 245
+    private static let angolo: CGFloat = 8
 
     var body: some View {
         Group {
@@ -337,9 +338,7 @@ struct GalleriaPost: View {
                                        height: Self.altezza)
                         }
                     }
-                    .scrollTargetLayout()
                 }
-                .scrollTargetBehavior(.viewAligned)
                 .contentMargins(.leading, rientro, for: .scrollContent)
                 .contentMargins(.trailing, Filo.margine, for: .scrollContent)
                 .scrollIndicators(.hidden)

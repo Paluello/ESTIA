@@ -460,7 +460,7 @@ private struct RigaCasa: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Filo.margine)
             Divider().overlay(Tema.bordo)
         }
     }

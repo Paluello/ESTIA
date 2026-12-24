@@ -55,20 +55,20 @@ struct SchermataPersona: View {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: []) {
                 if let persona {
                     testa(persona)
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, Filo.margine)
                         .padding(.top, 8)
                     if mio { richieste }
                     if let nota {
-                        Nota(testo: nota).padding(.horizontal, 16).padding(.top, 10)
+                        Nota(testo: nota).padding(.horizontal, Filo.margine).padding(.top, 10)
                     }
                     if let errore {
-                        Nota(testo: errore, guasto: true).padding(.horizontal, 16).padding(.top, 10)
+                        Nota(testo: errore, guasto: true).padding(.horizontal, Filo.margine).padding(.top, 10)
                     }
                     if let mancante {
                         Nota(testo: Frasi.t("profilo.mancante", [
                             "casa": mancante.isEmpty ? Frasi.t("profilo.quell_istanza") : mancante,
                         ]))
-                        .padding(.horizontal, 16).padding(.top, 10)
+                        .padding(.horizontal, Filo.margine).padding(.top, 10)
                     }
                     schede
                     contenuto(persona)
@@ -334,7 +334,7 @@ struct SchermataPersona: View {
             }
             .padding(14)
             .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Filo.margine)
             .padding(.top, 14)
         }
     }
@@ -366,7 +366,7 @@ struct SchermataPersona: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 8)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Filo.margine)
             HStack(spacing: 0) {
                 ForEach(Vista.allCases, id: \.self) { v in
                     Button {
@@ -439,7 +439,7 @@ struct SchermataPersona: View {
                     .font(Tema.corpo())
                     .foregroundStyle(Tema.testoTenue)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, Filo.margine)
                     .padding(.vertical, 24)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
@@ -524,7 +524,7 @@ struct SchermataPersona: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Filo.margine)
         .padding(.vertical, 24)
     }
 

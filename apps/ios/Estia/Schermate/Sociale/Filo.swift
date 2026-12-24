@@ -6,13 +6,17 @@
 import Combine
 import SwiftUI
 
-/// Le misure del filo. La colonna dell'avatar è di 48 punti: 36 di avatar e 12
+/// Le misure del filo, prese da Threads (threads.com su un iPhone 15, il
+/// 24/12/2026): testo 15 su righe di 21, numeri 13, foto a 6 punti l'una
+/// dall'altra con gli angoli di 8. La colonna dell'avatar è di 48 punti: 36 di avatar e 12
 /// di vuoto. Il testo comincia lì, e lì ricominciano foto e pulsanti.
 enum Filo {
-    static let margine: CGFloat = 16
+    static let margine: CGFloat = 12
     static let avatar: CGFloat = 36
     static let spazio: CGFloat = 12
     static let sopra: CGFloat = 12
+    /// L'avatar sta un filo più in basso del nome, e così pare allineato.
+    static let scarto: CGFloat = 4
     /// Dove comincia il testo.
     static let testo = margine + avatar + spazio
     /// Il centro della colonna dell'avatar, dove scende la linea.
@@ -189,7 +193,7 @@ struct LineaFilo: View {
         Capsule()
             .fill(Tema.bordo)
             .frame(width: 2)
-            .padding(.top, Filo.sopra + Filo.avatar + 6)
+            .padding(.top, Filo.sopra + Filo.scarto + Filo.avatar + 6)
             .padding(.leading, Filo.asse - 1)
             .accessibilityHidden(true)
     }
