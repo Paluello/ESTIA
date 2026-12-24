@@ -164,12 +164,14 @@ struct SegnoAzione: View {
     let simbolo: String
     var acceso = false
     let conto: Int
+    var colore: Color = Tema.testo
+    var lato: CGFloat = 18
 
     var body: some View {
         HStack(spacing: 5) {
             Image(systemName: simbolo)
-                .font(.system(size: 18))
-                .foregroundStyle(acceso ? Tema.cuore : Tema.testo)
+                .font(.system(size: lato))
+                .foregroundStyle(acceso ? Tema.cuore : colore)
                 .contentTransition(.symbolEffect(.replace))
                 .symbolEffect(.bounce, value: acceso)
             if conto > 0 {
@@ -177,7 +179,7 @@ struct SegnoAzione: View {
                     .font(Filo.conto)
                     .monospacedDigit()
                     .contentTransition(.numericText())
-                    .foregroundStyle(acceso ? Tema.cuore : Tema.testo)
+                    .foregroundStyle(acceso ? Tema.cuore : colore)
             }
         }
         .padding(.horizontal, 8)

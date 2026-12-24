@@ -63,6 +63,7 @@ struct Dentro: View {
         .modifier(RichiesteDiAccesso())
         .modifier(InvitoAlCodice())
         .modifier(FoglioScrivi(compositore: sociale.compositore, sociale: sociale))
+        .modifier(MostraAvvisi(avvisi: sociale.avvisi) { sociale.scriviA = $0 })
         .onChange(of: sociale.scriviA) { _, chi in
             if chi != nil { scheda = .messaggi }
         }

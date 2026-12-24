@@ -146,6 +146,8 @@ enum Demo {
                 "nuove": 0, "altrove": 0]
         case "/api/v1/notifiche/nuove":
             corpo = ["nuove": 2, "istanza": 1, "rete": 1]
+        case "/api/v1/posts/p2":
+            corpo = inCasa[1]
         case "/api/v1/posts/p1/comments":
             corpo = ["comments": [
                 ["id": "c1", "author": ["id": "nadia", "username": "nadia", "displayName": "Nadia Haddad"],
@@ -292,12 +294,19 @@ extension Demo {
             messaggio("m2", "Per ora sì. Al terzo piano arriva tiepida.", di: "marta", ore: 1.9),
             messaggio("m3", "Allora stasera passo a vedere la pressione.", di: "mattia", ore: 1.8),
             messaggio("m4", "Perfetto, dopo le sette ci sono.", di: "marta", ore: 0.3),
+            messaggio("m6", "Un post di Giulio Ferri\nestia://post?casa=via-padova-12&utente=giulio&id=p2&foto=1", di: "marta", ore: 0.25),
             messaggio("m5", "Ti lascio la chiave della cantina sotto il vaso, quello rosso vicino alle biciclette.", di: "marta", ore: 0.2),
         ]
     }
 }
 
 extension Demo {
+    /// Un post di Marta, o uno di Mattia con le foto.
+    static func post(foto: Bool) -> Post? {
+        guard let dati = try? JSONSerialization.data(withJSONObject: foto ? inRete[1] : inCasa[0]) else { return nil }
+        return try? JSONDecoder().decode(Post.self, from: dati)
+    }
+
     /// Bruno, che ha già teso la mano.
     static var bruno: PersonaVista? {
         guard let r = try? risposta("GET", "/api/v1/remote/officina-stadera/bruno") else { return nil }
@@ -351,6 +360,10 @@ struct DemoPagina: View {
                 NavigationStack { SchermataPresenza() }
             } else if Demo.schermata == "nuovo-messaggio" {
                 NuovoMessaggio(io: Demo.io, conversazioni: Demo.conversazioni, scegli: { _ in }, nuovoGruppo: {})
+            } else if Demo.schermata == "condividi", let post = Demo.post(foto: false) {
+                Tema.sfondo.sheet(isPresented: .constant(true)) { FoglioCondividi(cosa: DaCondividere(post: post)) }
+            } else if Demo.schermata == "visore", let post = Demo.post(foto: true) {
+                VisoreImmagini(post: post, iniziale: 0, errore: nil, cuore: {}, commenta: nil)
             } else if Demo.schermata == "bozza" {
                 NavigationStack {
                     BozzaConversazione(destinatario: Destinatario(username: "marta", casa: nil, nome: "Marta Riva")) { _, _ in }

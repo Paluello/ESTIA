@@ -1,5 +1,5 @@
 // Un post nella bacheca o sul profilo, come in Threads: l'avatar a sinistra
-// nella sua colonna, a destra nome, ora, testo, foto, cuore e risposte. Un
+// nella sua colonna, a destra nome, ora, testo, foto, cuore, risposte e condividi. Un
 // tocco ovunque apre il post nella sua pagina (`PaginaPost`); su una foto la
 // apre intera; sul fumetto apre il post con la tastiera pronta.
 //
@@ -19,6 +19,9 @@ struct SchedaPost: View {
     /// Sotto c'è una risposta che gli risponde: la linea scende fino a lei.
     var linea = false
     @State private var visore: IndiceVisore?
+    @State private var condiviso: DaCondividere?
+    /// Dalla foto si è toccato il fumetto: chiusa lei, si va al campo.
+    @State private var poiRispondi = false
     @State private var errore: String?
     @State private var chiediElimina = false
     @State private var lavoro = false
@@ -75,10 +78,21 @@ struct SchedaPost: View {
         .padding(.top, Filo.sopra)
         .padding(.bottom, 8)
         .opacity(lavoro ? 0.5 : 1)
-        .fullScreenCover(item: $visore) { scelto in
-            VisoreImmagini(post: post, iniziale: scelto.indice)
-                .environmentObject(casa)
+        .fullScreenCover(item: $visore, onDismiss: {
+            if poiRispondi { rispondi() }
+            poiRispondi = false
+        }) { scelto in
+            VisoreImmagini(
+                post: post,
+                iniziale: scelto.indice,
+                errore: errore,
+                cuore: { await cuore() },
+                // Il post è già aperto qui sotto: basta chiudere la foto.
+                commenta: aperto ? { poiRispondi = true } : nil
+            )
+            .environmentObject(casa)
         }
+        .condivide($condiviso)
         .confirmationDialog(Frasi.t("post.elimina.titolo"), isPresented: $chiediElimina, titleVisibility: .visible) {
             Button(Frasi.t("post.elimina.conferma"), role: .destructive) {
                 Task { await elimina() }
@@ -180,7 +194,7 @@ struct SchedaPost: View {
         }
     }
 
-    // MARK: Cuore e risposte
+    // MARK: Cuore, risposte, condividi
 
     private var azioni: some View {
         HStack(spacing: 8) {
@@ -202,6 +216,7 @@ struct SchedaPost: View {
             }
             .accessibilityLabel(Frasi.t("commento.rispondi"))
             .accessibilityValue(Frasi.n("post.commenti", post.commentCount))
+            PulsanteCondividi { condiviso = DaCondividere(post: post) }
         }
         .buttonStyle(.plain)
         // Il segno, non il suo bordo da toccare, sta in linea col testo.
@@ -369,19 +384,29 @@ struct GalleriaPost: View {
 }
 
 /// Le foto di un post a tutto schermo: si sfogliano, si ingrandiscono con
-/// due dita o due tocchi, si chiudono tirando giù.
+/// due dita o due tocchi, si chiudono tirando giù. Sotto, come in Threads, solo
+/// cuore, commento e condividi.
 struct VisoreImmagini: View {
-    @EnvironmentObject private var casa: Casa
+    @EnvironmentObject private var sociale: Sociale
     @Environment(\.dismiss) private var chiudi
 
-    private var inCasa: Bool { post.remoto == nil && post.scope == "local" }
+    let post: Post
+    let errore: String?
+    let cuore: () async -> Void
+    /// Che cosa fare prima di chiudere, quando il post è già aperto sotto;
+    /// altrimenti il post si apre qui sopra, con la tastiera pronta.
+    let commenta: (() -> Void)?
 
-    init(post: Post, iniziale: Int) {
+    init(post: Post, iniziale: Int, errore: String?, cuore: @escaping () async -> Void, commenta: (() -> Void)?) {
         self.post = post
+        self.errore = errore
+        self.cuore = cuore
+        self.commenta = commenta
         _pagina = State(initialValue: iniziale)
     }
 
-    let post: Post
+    @State private var condiviso: DaCondividere?
+    @State private var aperto = false
 
     @State private var pagina: Int
     @State private var discesa: CGFloat = 0
@@ -405,7 +430,7 @@ struct VisoreImmagini: View {
                     .tag(indice)
                 }
             }
-            .tabViewStyle(.page(indexDisplayMode: post.images.count > 1 ? .automatic : .never))
+            .tabViewStyle(.page(indexDisplayMode: .never))
             .offset(y: discesa)
             .simultaneousGesture(
                 DragGesture(minimumDistance: 20)
@@ -437,31 +462,76 @@ struct VisoreImmagini: View {
                 }
                 .padding(.horizontal, 16)
                 Spacer()
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 8) {
-                        Bollino(lente: inCasa ? .istanza : .rete)
-                        Text(post.remoto?.nome ?? (inCasa ? casa.nomeIstanza : Frasi.t("app_ui.rete")))
-                            .lineLimit(1)
-                        Spacer(minLength: 8)
-                        Text(QuandoPost.breve(post.createdAt))
-                            .monospacedDigit()
-                    }
-                    .font(Tema.corpo(.subheadline))
-                    if !post.body.isEmpty {
-                        Text(post.body)
-                            .font(Tema.corpo())
-                            .lineLimit(4)
-                    }
-                }
-                .foregroundStyle(.white)
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+                azioni
             }
             .opacity(abs(discesa) > 10 ? 0 : 1)
         }
+        .environment(\.colorScheme, .dark)
         .statusBarHidden()
-        .preferredColorScheme(.dark)
+        .sensoryFeedback(.impact(weight: .light), trigger: post.liked)
+        .modifier(MostraAvvisi(avvisi: sociale.avvisi) { chi in
+            sociale.scriviA = chi
+            chiudi()
+        })
+        .condivide($condiviso)
+        .sheet(isPresented: $aperto) {
+            NavigationStack {
+                PaginaPost(PostAperto(post: post, scrivi: true))
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(Frasi.t("comune.chiudi")) { aperto = false }
+                        }
+                    }
+                    .destinazioniEstia()
+            }
+        }
+    }
+
+    private var azioni: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let errore {
+                Text(errore)
+                    .font(Filo.conto)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8)
+            }
+            HStack(spacing: 10) {
+                if post.cuorePossibile {
+                    Button {
+                        Task { await cuore() }
+                    } label: {
+                        SegnoAzione(simbolo: post.liked ? "heart.fill" : "heart", acceso: post.liked,
+                                    conto: post.likeCount, colore: .white, lato: 23)
+                    }
+                    .accessibilityLabel(post.liked ? Frasi.t("post.togli_mi_piace") : Frasi.t("post.metti_mi_piace"))
+                    .accessibilityValue("\(post.likeCount)")
+                }
+                Button {
+                    if let commenta {
+                        commenta()
+                        chiudi()
+                    } else {
+                        aperto = true
+                    }
+                } label: {
+                    SegnoAzione(simbolo: "bubble.right", conto: post.commentCount, colore: .white, lato: 23)
+                }
+                .accessibilityLabel(Frasi.t("commento.rispondi"))
+                .accessibilityValue(Frasi.n("post.commenti", post.commentCount))
+                PulsanteCondividi(colore: .white, lato: 23) { condiviso = DaCondividere(post: post) }
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 24)
+        .padding(.bottom, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // Su una foto alta i segni restano leggibili.
+        .background {
+            LinearGradient(colors: [.clear, .black.opacity(0.5)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+        }
     }
 }
 

@@ -9,6 +9,10 @@ final class Sociale: ObservableObject {
     /// Il compositore, che si apre dal + o da un invito a scrivere. Sta in un
     /// oggetto suo: aprirlo non deve far ridisegnare i post, che guardano `Sociale`.
     let compositore = Compositore()
+    /// La riga che compare in fondo dopo aver condiviso.
+    let avvisi = Avvisi()
+    /// I post arrivati nelle chat già letti da qui: scorrendo non lampeggiano.
+    var cartoline: [PostCondiviso: PostAperto] = [:]
     /// L'ultimo post pubblicato da qui: la bacheca della sua lente lo accoglie.
     @Published var pubblicato: Post?
     /// Chi segui e chi ti segue: decide il pulsante accanto a ogni persona.

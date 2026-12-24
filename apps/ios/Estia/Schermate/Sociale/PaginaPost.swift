@@ -31,6 +31,7 @@ struct PaginaPost: View {
     /// Quella appena scritta: la pagina ci scorre.
     @State private var appena: String?
     @State private var pronta = false
+    @State private var condiviso: DaCondividere?
     @FocusState private var campoAttivo: Bool
 
     enum Ordine: CaseIterable {
@@ -170,6 +171,7 @@ struct PaginaPost: View {
             if !Task.isCancelled { campoAttivo = true }
         }
         .onReceive(NovitaPost.canale) { ascolta($0) }
+        .condivide($condiviso)
         .confirmationDialog(
             Frasi.t("commento.elimina.titolo"),
             isPresented: Binding(get: { daEliminare != nil }, set: { if !$0 { daEliminare = nil } }),
@@ -282,7 +284,8 @@ struct PaginaPost: View {
                 campoAttivo = true
             },
             cuore: { await cuore(c) },
-            elimina: { daEliminare = c }
+            elimina: { daEliminare = c },
+            condividi: { condiviso = DaCondividere(post: post, risposta: c) }
         )
     }
 
@@ -532,6 +535,7 @@ private struct RigaRisposta: View {
     var rispondi: () -> Void
     var cuore: () async -> Void
     var elimina: () -> Void
+    var condividi: () -> Void
 
     private var rientrata: Bool { if case .rientrata = forma { true } else { false } }
     private var lato: CGFloat { rientrata ? Filo.avatarPiccolo : Filo.avatar }
@@ -675,6 +679,7 @@ private struct RigaRisposta: View {
             }
             .accessibilityLabel(Frasi.t("commento.rispondi"))
             .accessibilityValue(Frasi.n("post.commenti", quante))
+            PulsanteCondividi(azione: condividi)
         }
         .buttonStyle(.plain)
         .padding(.leading, rientro - 8 - (rientrata ? Filo.testo : Filo.margine))
