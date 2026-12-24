@@ -107,6 +107,19 @@ struct Vetro<Forma: Shape>: ViewModifier {
     }
 }
 
+/// Sotto la barra in alto i messaggi si fermano su un fondo pieno: nome e @
+/// sono testo senza vetro, e con la sfumatura di iOS 26 si leggono insieme a
+/// ciò che ci passa dietro.
+struct BordoNettoInAlto: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.scrollEdgeEffectStyle(.hard, for: .top)
+        } else {
+            content
+        }
+    }
+}
+
 /// Le ore come le dice un telefono, nella lingua dell'app.
 enum Quando {
     /// La lingua delle frasi, con le abitudini del telefono se coincidono.

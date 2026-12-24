@@ -559,6 +559,7 @@ struct SchermataConversazione: View {
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .defaultScrollAnchor((inFondo || tieniIlFondo) ? UnitPoint.bottom : UnitPoint.top, for: .sizeChanges)
             .scrollDismissesKeyboard(.interactively)
+            .modifier(BordoNettoInAlto())
             .onScrollGeometryChange(for: Bool.self) { g in
                 g.contentOffset.y + g.containerSize.height - g.contentInsets.bottom >= g.contentSize.height - 80
             } action: { _, adesso in
@@ -743,7 +744,9 @@ struct SchermataConversazione: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .modifier(Vetro(forma: RoundedRectangle(cornerRadius: 14, style: .continuous)))
+                // È contenuto, non un comando: niente vetro, che scorrendo
+                // sotto quello della barra si confonderebbe col nome.
+                .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .padding(.horizontal, 24)
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity)
