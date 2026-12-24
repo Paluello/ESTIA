@@ -8,20 +8,36 @@ import SwiftUI
 struct SchermataCerca: View {
     @EnvironmentObject private var casa: Casa
     @EnvironmentObject private var sociale: Sociale
-    @AppStorage(Lente.chiave) private var lente: Lente = .istanza
+    /// Parte da quella della Home e poi è sua: cambiando dove si cerca la
+    /// bacheca, che sta sotto, non si muove.
+    @State private var lente = Lente.ricordata
 
     @State private var termine = ""
-    @State private var risultati: RisultatiRicerca?
+    /// Le risposte già avute, per lente e parola: passando da Casa a Rete e
+    /// ritorno non si chiede due volte. Finiscono chiudendo la pagina.
+    @State private var avuti: [String: RisultatiRicerca] = [:]
+    /// Mentre arriva la risposta nuova resta quella di prima, della stessa lente.
+    @State private var mostrata: (lente: Lente, risultati: RisultatiRicerca)?
     @State private var cercando = false
     @State private var istanze: [IstanzeCollegate.Istanza] = []
     @State private var nota: String?
     @State private var lavoro: String?
-    @State private var suggeriti: RisultatiRicerca?
+    @State private var suggeritiPer: [Lente: RisultatiRicerca] = [:]
     @State private var errore = false
 
     private static let minimo = 2
 
     private var cercabile: String { termine.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var domanda: String { "\(lente.rawValue)|\(cercabile)" }
+    private var suggeriti: RisultatiRicerca? { suggeritiPer[lente] }
+    private var risultati: RisultatiRicerca? {
+        if let gia = avuti[domanda] { return gia }
+        // Un «nessuno» di prima non vale per la parola nuova.
+        guard let mostrata, mostrata.lente == lente,
+              !mostrata.risultati.locali.isEmpty || !mostrata.risultati.remoti.isEmpty
+        else { return nil }
+        return mostrata.risultati
+    }
 
     var body: some View {
             List {
@@ -39,25 +55,21 @@ struct SchermataCerca: View {
                 }
                 if cercabile.count < Self.minimo {
                     primaDiCercare
-                } else if let risultati {
-                    trovati(risultati)
                 } else if errore && !cercando {
                     Section {
                         Nota(testo: Frasi.t("cerca.errore"), guasto: true)
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
                     }
-                } else if cercando {
-                    HStack {
-                        Spacer()
-                        ProgressView(Frasi.t("cerca.cerco")).font(Tema.corpo())
-                        Spacer()
-                    }
-                    .listRowBackground(Color.clear)
+                } else if let risultati {
+                    if cercando { attesa(Frasi.t("cerca.cerco")) }
+                    trovati(risultati)
+                } else {
+                    attesa(Frasi.t("cerca.cerco"))
                 }
             }
             .listStyle(.insetGrouped)
-            // Sopra l'elenco e non in una riga, che taglierebbe l'ombra del vetro.
+            // Sotto il campo, dove iOS mette gli ambiti di una ricerca.
             .safeAreaInset(edge: .top) {
                 InterruttoreLente(lente: $lente)
                     .padding(.horizontal, 16)
@@ -87,37 +99,55 @@ struct SchermataCerca: View {
             // I suggeriti, prima di scrivere: in Casa i vicini, in Rete chi ha
             // scelto di comparire nelle Case collegate.
             .task(id: lente) {
-                suggeriti = nil
+                guard suggeritiPer[lente] == nil else { return }
                 let percorso = Percorso.con("/api/v1/profiles/suggeriti", [("ambito", lente.ambito)])
                 if let letti = try? await casa.chiedi(RisultatiRicerca.self, "GET", percorso), !Task.isCancelled {
-                    suggeriti = letti
+                    suggeritiPer[lente] = letti
                 }
             }
             // Si aspetta che smetta di scrivere, poi si chiede; una domanda
             // nuova cancella quella vecchia.
-            .task(id: "\(lente.rawValue)|\(cercabile)") {
+            .task(id: domanda) {
+                errore = false
                 guard cercabile.count >= Self.minimo else {
-                    risultati = nil
-                    errore = false
+                    mostrata = nil
+                    cercando = false
+                    return
+                }
+                let domanda = self.domanda, lente = self.lente
+                if let gia = avuti[domanda] {
+                    mostrata = (lente, gia)
+                    cercando = false
                     return
                 }
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled else { return }
                 cercando = true
                 nota = nil
-                errore = false
-                risultati = nil
-                defer { cercando = false }
                 let percorso = Percorso.con("/api/v1/profiles", [("q", cercabile), ("ambito", lente.ambito)])
                 do {
                     let trovati = try await casa.chiedi(RisultatiRicerca.self, "GET", percorso)
-                    if !Task.isCancelled { risultati = trovati }
+                    guard !Task.isCancelled else { return }
+                    avuti[domanda] = trovati
+                    mostrata = (lente, trovati)
                 } catch {
                     // Prima l'errore spariva e restava una schermata vuota,
                     // che sembrava «nessuno».
-                    if !Task.isCancelled { errore = true }
+                    guard !Task.isCancelled else { return }
+                    errore = true
                 }
+                cercando = false
             }
+    }
+
+    private func attesa(_ testo: String) -> some View {
+        HStack {
+            Spacer()
+            ProgressView(testo).font(Tema.corpo())
+            Spacer()
+        }
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
 
     @ViewBuilder

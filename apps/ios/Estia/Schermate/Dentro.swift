@@ -62,12 +62,7 @@ struct Dentro: View {
         // di recupero da salvare dopo il primo ingresso.
         .modifier(RichiesteDiAccesso())
         .modifier(InvitoAlCodice())
-        .sheet(isPresented: $sociale.compositoreAperto) {
-            SchermataCrea()
-                .environmentObject(casa)
-                .environmentObject(sociale)
-                .presentationDetents([.large])
-        }
+        .modifier(FoglioScrivi(compositore: sociale.compositore, sociale: sociale))
         .onChange(of: sociale.scriviA) { _, chi in
             if chi != nil { scheda = .messaggi }
         }
@@ -198,7 +193,7 @@ final class ContoNotifiche: ObservableObject {
     }
 
     func aggiorna(_ casa: Casa) async {
-        if let conto = try? await casa.chiedi(NotificheNuove.self, "GET", "/api/v1/notifiche/nuove") {
+        if let conto = try? await casa.chiedi(NotificheNuove.self, "GET", "/api/v1/notifiche/nuove"), conto.nuove != nuove {
             nuove = conto.nuove
         }
     }

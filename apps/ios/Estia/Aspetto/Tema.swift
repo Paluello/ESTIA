@@ -65,20 +65,29 @@ enum Tema {
         .custom("Atkinson Hyperlegible Next", size: dimensione, relativeTo: relativo).weight(peso)
     }
 
+    /// Atkinson per i componenti di UIKit, che segue il testo grande fino a
+    /// `massimo` dove lo spazio è quello che è.
+    @MainActor
+    static func carattereDiSistema(
+        _ dimensione: CGFloat, _ peso: UIFont.Weight, _ stile: UIFont.TextStyle, massimo: CGFloat = .greatestFiniteMagnitude
+    ) -> UIFont {
+        let descrizione = UIFontDescriptor(fontAttributes: [
+            .family: "Atkinson Hyperlegible Next",
+            .traits: [UIFontDescriptor.TraitKey.weight: peso.rawValue],
+        ])
+        let base = UIFont(descriptor: descrizione, size: dimensione)
+        let misure = UIFontMetrics(forTextStyle: stile)
+        return massimo == .greatestFiniteMagnitude
+            ? misure.scaledFont(for: base) : misure.scaledFont(for: base, maximumPointSize: massimo)
+    }
+
     /// I titoli delle barre di sistema, nel carattere dell'app. Si tocca solo
     /// il testo: il fondo resta quello di iOS, col suo vetro.
     @MainActor
     static func vestiLeBarre() {
-        func carattere(_ dimensione: CGFloat, _ peso: UIFont.Weight, _ stile: UIFont.TextStyle) -> UIFont {
-            let descrizione = UIFontDescriptor(fontAttributes: [
-                .family: "Atkinson Hyperlegible Next",
-                .traits: [UIFontDescriptor.TraitKey.weight: peso.rawValue],
-            ])
-            return UIFontMetrics(forTextStyle: stile).scaledFont(for: UIFont(descriptor: descrizione, size: dimensione))
-        }
         let barra = UINavigationBar.appearance()
-        barra.largeTitleTextAttributes = [.font: carattere(31, .heavy, .largeTitle)]
-        barra.titleTextAttributes = [.font: carattere(17, .bold, .headline)]
+        barra.largeTitleTextAttributes = [.font: carattereDiSistema(31, .heavy, .largeTitle)]
+        barra.titleTextAttributes = [.font: carattereDiSistema(17, .bold, .headline)]
     }
 
     /// Atkinson Hyperlegible Next per tutto ciò che si legge.
