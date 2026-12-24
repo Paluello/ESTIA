@@ -366,20 +366,33 @@ struct SchermataCrea: View {
 }
 
 /// L'azione piena sul foglio colorato: scura quando si può pubblicare, solo
-/// scritta quando manca qualcosa. Su iOS 26 il vetro lo mette la barra.
+/// scritta quando manca qualcosa. I colori si mettono a mano: `glassProminent`
+/// nella barra ignora il nostro, e scriveva bianco sull'ocra.
 private struct AzioneSulFoglio: ViewModifier {
     let acceso: Bool
     let sopra: Color
     let fondo: Color
 
     func body(content: Content) -> some View {
-        if acceso, #available(iOS 26, *) {
-            content.buttonStyle(.glassProminent).tint(sopra).foregroundStyle(fondo)
-        } else if acceso {
-            content.buttonStyle(.borderedProminent).tint(sopra).foregroundStyle(fondo)
+        if acceso {
+            content.buttonStyle(AccesoSulFoglio(sopra: sopra, fondo: fondo))
         } else {
             content.buttonStyle(SpentoSulFoglio(sopra: sopra))
         }
+    }
+}
+
+private struct AccesoSulFoglio: ButtonStyle {
+    let sopra: Color
+    let fondo: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(fondo)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 38)
+            .background(sopra, in: Capsule())
+            .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
 
