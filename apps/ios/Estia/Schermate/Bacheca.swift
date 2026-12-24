@@ -167,9 +167,11 @@ struct Bacheca: View {
     @StateObject private var inCasa = StatoBacheca()
     @StateObject private var inRete = StatoBacheca()
     @AppStorage(Lente.chiave) private var lente: Lente = .istanza
-    /// La pagina sotto il dito. La lente la segue, e viceversa: può cambiarla
-    /// anche il profilo, o un post pubblicato altrove.
-    @State private var pagina: Lente? = Lente.ricordata
+    /// Dov'è lo scorrimento fra le due pagine. Comanda la lente, che possono
+    /// cambiare anche il profilo o un post pubblicato altrove; solo mentre si
+    /// sfoglia è il dito a comandare lei.
+    @State private var posizione = ScrollPosition()
+    @State private var colDito = false
     @Environment(\.accessibilityReduceMotion) private var fermo
 
     var body: some View {
@@ -203,12 +205,6 @@ struct Bacheca: View {
             await stato(altra).caricaSeServe(altra, casa: casa)
         }
         .task(id: lente) { await stato(lente).caricaSeServe(lente, casa: casa) }
-        .onChange(of: pagina) { _, nuova in
-            if let nuova, nuova != lente { lente = nuova }
-        }
-        .onChange(of: lente) { _, nuova in
-            if pagina != nuova { pagina = nuova }
-        }
         .onChange(of: sociale.pubblicato?.id) { _, _ in
             guard let nuovo = sociale.pubblicato else { return }
             (nuovo.scope == "local" ? inCasa : inRete).accogli(nuovo)
@@ -219,9 +215,19 @@ struct Bacheca: View {
 
     private var scelta: Binding<Lente> {
         Binding(
-            get: { pagina ?? lente },
-            set: { nuova in withAnimation(fermo ? nil : .snappy(duration: 0.3)) { pagina = nuova } }
+            get: { lente },
+            set: { nuova in
+                colDito = false
+                lente = nuova
+            }
         )
+    }
+
+    private func inizio(_ l: Lente, _ larghezza: CGFloat) -> CGFloat { l == .rete ? larghezza : 0 }
+
+    /// La pagina che occupa più di metà schermo.
+    nonisolated private static func sotto(_ g: ScrollGeometry) -> Lente {
+        g.contentOffset.x > g.containerSize.width / 2 ? .rete : .istanza
     }
 
     /// Le due bacheche stanno una accanto all'altra e si sfogliano col dito,
@@ -240,14 +246,37 @@ struct Bacheca: View {
                                 width: spazio.size.width,
                                 height: spazio.size.height + spazio.safeAreaInsets.top + spazio.safeAreaInsets.bottom
                             )
-                            .accessibilityHidden(l != (pagina ?? lente))
+                            .accessibilityHidden(l != lente)
                     }
                 }
-                .scrollTargetLayout()
             }
             .scrollTargetBehavior(.paging)
-            .scrollPosition(id: $pagina)
+            .scrollPosition($posizione)
+            .defaultScrollAnchor(lente == .rete ? .trailing : .leading, for: .initialOffset)
             .scrollIndicators(.hidden)
+            // Quando la larghezza si sa (all'apertura, girando l'iPad) ci si
+            // rimette sulla pagina giusta: prima non c'è dove andare.
+            .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.width } action: { _, larga in
+                if larga > 0, !colDito { posizione.scrollTo(x: inizio(lente, larga)) }
+            }
+            .onScrollGeometryChange(for: Lente.self, of: Self.sotto) { _, nuova in
+                if colDito, nuova != lente { lente = nuova }
+            }
+            .onScrollPhaseChange { _, fase, contesto in
+                if fase == .interacting {
+                    colDito = true
+                } else if fase == .idle, colDito {
+                    let arrivata = Self.sotto(contesto.geometry)
+                    if arrivata != lente { lente = arrivata }
+                    colDito = false
+                }
+            }
+            .onChange(of: lente) { _, nuova in
+                guard !colDito else { return }
+                withAnimation(fermo ? nil : .snappy(duration: 0.3)) {
+                    posizione.scrollTo(x: inizio(nuova, spazio.size.width))
+                }
+            }
             .ignoresSafeArea(.container, edges: .vertical)
         }
     }
