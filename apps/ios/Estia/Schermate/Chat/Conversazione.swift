@@ -423,6 +423,9 @@ struct SchermataConversazione: View {
     /// Mentre arriva una pagina più vecchia la cronologia si tiene ferma dal
     /// fondo, così ciò che si stava guardando non salta.
     @State private var tieniIlFondo = false
+    /// Mentre si apre sui non letti niente tira verso il fondo: se no la
+    /// pagina ci torna, e il separatore resta fuori vista.
+    @State private var versoNonLetti: Bool
     @State private var evidenziato: String?
     @State private var inviati = 0
     @FocusState private var scrivendo: Bool
@@ -444,6 +447,7 @@ struct SchermataConversazione: View {
         self.cambiata = cambiata
         self.uscita = uscita
         self.primoMandato = primoMandato
+        _versoNonLetti = State(initialValue: conversazione.nonLetti > 0)
         _modello = StateObject(wrappedValue: StatoConversazione(
             id: conversazione.id,
             lettaFinoA: conversazione.lettaFinoA
@@ -556,16 +560,25 @@ struct SchermataConversazione: View {
                 .padding(.bottom, 4)
                 .colonna()
             }
-            .defaultScrollAnchor(.bottom, for: .initialOffset)
-            .defaultScrollAnchor((inFondo || tieniIlFondo) ? UnitPoint.bottom : UnitPoint.top, for: .sizeChanges)
+            .defaultScrollAnchor(versoNonLetti ? UnitPoint.top : UnitPoint.bottom, for: .initialOffset)
+            .defaultScrollAnchor(
+                !versoNonLetti && (inFondo || tieniIlFondo) ? UnitPoint.bottom : UnitPoint.top, for: .sizeChanges
+            )
             .scrollDismissesKeyboard(.interactively)
             .modifier(BordoNettoInAlto())
             .onScrollGeometryChange(for: Bool.self) { g in
-                g.contentOffset.y + g.containerSize.height - g.contentInsets.bottom >= g.contentSize.height - 80
+                // `visibleRect` arriva anche sotto la barra e sotto il campo;
+                // `containerSize` esclude già tutti e due.
+                g.visibleRect.maxY - g.contentInsets.bottom >= g.contentSize.height - 80
             } action: { _, adesso in
                 inFondo = adesso
                 modello.inFondo = adesso
                 if adesso { modello.arrivatiSotto = 0 }
+            }
+            // Il campo cresce mentre si scrive: chi è in fondo ci resta.
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.bottom } action: { prima, adesso in
+                guard adesso > prima, scrivendo, inFondo else { return }
+                lettore.scrollTo(Self.idFondo, anchor: .bottom)
             }
             .overlay(alignment: .bottomTrailing) { pulsanteInFondo(lettore) }
             .animation(.snappy, value: inFondo)
@@ -945,7 +958,10 @@ struct SchermataConversazione: View {
         try? await Task.sleep(for: .milliseconds(60))
         if modello.nonLettiDa != nil {
             lettore.scrollTo(Self.idNonLetti, anchor: .top)
+            try? await Task.sleep(for: .milliseconds(400))
+            versoNonLetti = false
         } else {
+            versoNonLetti = false
             lettore.scrollTo(Self.idFondo, anchor: .bottom)
         }
         // Finché non si può scrivere (si aspetta un invito, il sì, la
