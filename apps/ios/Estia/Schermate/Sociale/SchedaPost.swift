@@ -498,12 +498,14 @@ struct VisoreImmagini: View {
         }
     }
 
+    /// Al centro, sotto la foto (chiesto da Mattia il 25/12/2026).
     private var azioni: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(spacing: 4) {
             if let errore {
                 Text(errore)
                     .font(Filo.conto)
                     .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
                     .padding(.horizontal, 8)
             }
             HStack(spacing: 10) {
@@ -536,7 +538,7 @@ struct VisoreImmagini: View {
         .padding(.horizontal, 8)
         .padding(.top, 24)
         .padding(.bottom, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
         // Su una foto alta i segni restano leggibili.
         .background {
             LinearGradient(colors: [.clear, .black.opacity(0.5)], startPoint: .top, endPoint: .bottom)
