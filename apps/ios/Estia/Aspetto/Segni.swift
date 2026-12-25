@@ -2,6 +2,7 @@
 // chi legge, il pavimento di piastrelle della Casa e la targa col suo nome.
 
 import SwiftUI
+import UIKit
 
 /// Il bollino tondo: casetta su ocra per ciò che resta in Casa, globo su
 /// ardesia per ciò che va in Rete. Accanto c'è sempre scritto, quindi
@@ -167,74 +168,79 @@ struct PulsanteLargoTenue: ButtonStyle {
     }
 }
 
-/// L'interruttore Casa | Rete, scelto da Mattia il 22/12/2026 al posto dei due
-/// titoli: dice le stesse due parole ovunque, e il nome della Casa sta nella
-/// riga sotto. È di vetro e la selezione scorre da una parte all'altra; dentro
-/// il vetro non ce n'è un altro, come chiede Apple.
+/// L'interruttore Casa | Rete: il selettore segmentato di iOS, quello vero
+/// (`UISegmentedControl`), non uno disegnato da noi. Mattia ha scelto
+/// l'interruttore il 22/12/2026 e il 24 ha chiesto che fosse quello
+/// dell'iPhone: vetro, trascinamento e misure li mette il sistema.
+///
+/// Non passa da `Picker`, che nella barra in alto a volte mostra per un attimo
+/// le scritte doppie (developer.apple.com/forums/thread/835868).
 struct InterruttoreLente: View {
     @Binding var lente: Lente
     /// Largo quanto la pagina, o quanto basta (in cima alla Home).
     var pieno = true
-    /// Sul foglio colorato di Scrivi prende i colori del foglio.
-    var sopra: Color?
-    var fondo: Color?
-
-    @Namespace private var spazio
-    @Environment(\.accessibilityReduceMotion) private var fermo
-    @ScaledMetric(relativeTo: .headline) private var larghezza: CGFloat = 188
+    /// Sul foglio colorato di Scrivi: chiaro o scuro secondo il foglio, non
+    /// secondo il telefono.
+    var aspetto: ColorScheme?
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Lente.allCases) { voce($0) }
-        }
-        .padding(3)
-        .frame(maxWidth: pieno ? .infinity : min(larghezza, 230))
-        .modifier(FondoInterruttore(sopra: sopra))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Frasi.t("modo.etichetta"))
-        .sensoryFeedback(.selection, trigger: lente)
-    }
-
-    private func voce(_ l: Lente) -> some View {
-        let accesa = lente == l
-        return Button {
-            withAnimation(fermo ? nil : .snappy(duration: 0.3)) { lente = l }
-        } label: {
-            Text(l == .istanza ? Frasi.t("app_ui.casa") : Frasi.t("app_ui.rete"))
-                .font(Tema.corpo(.body, peso: accesa ? .bold : .semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .foregroundStyle(tinta(accesa))
-                .frame(maxWidth: .infinity, minHeight: 38)
-                .background {
-                    if accesa {
-                        Capsule()
-                            .fill(sopra ?? Tema.testo.opacity(0.12))
-                            .matchedGeometryEffect(id: "scelta", in: spazio)
-                    }
-                }
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(accesa ? .isSelected : [])
-    }
-
-    private func tinta(_ accesa: Bool) -> Color {
-        if let sopra { return accesa ? (fondo ?? Tema.sfondo) : sopra }
-        return accesa ? Tema.testo : Tema.testoTenue
+        SegmentiLente(lente: $lente, aspetto: aspetto)
+            .frame(maxWidth: pieno ? .infinity : 200)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(Frasi.t("modo.etichetta"))
     }
 }
 
-/// Vetro sulle pagine; sul foglio colorato un velo, perché lì il vetro
-/// prenderebbe il colore del foglio e i bordi sparirebbero.
-private struct FondoInterruttore: ViewModifier {
-    let sopra: Color?
+private struct SegmentiLente: UIViewRepresentable {
+    @Binding var lente: Lente
+    let aspetto: ColorScheme?
+    /// Si legge perché cambiando la grandezza del testo si rifaccia il carattere.
+    @Environment(\.dynamicTypeSize) private var caratteri
 
-    func body(content: Content) -> some View {
-        if let sopra {
-            content.background(sopra.opacity(0.14), in: Capsule())
-        } else {
-            content.modifier(Vetro(forma: Capsule()))
+    func makeCoordinator() -> Regista { Regista(self) }
+
+    func makeUIView(context: Context) -> UISegmentedControl {
+        let segmenti = UISegmentedControl(items: Lente.allCases.map {
+            $0 == .istanza ? Frasi.t("app_ui.casa") : Frasi.t("app_ui.rete")
+        })
+        segmenti.selectedSegmentIndex = Self.posto(lente)
+        segmenti.addTarget(context.coordinator, action: #selector(Regista.scelto(_:)), for: .valueChanged)
+        return segmenti
+    }
+
+    func updateUIView(_ segmenti: UISegmentedControl, context: Context) {
+        context.coordinator.padre = self
+        if context.coordinator.caratteri != caratteri {
+            context.coordinator.caratteri = caratteri
+            segmenti.setTitleTextAttributes([.font: Tema.carattereDiSistema(15, .semibold, .subheadline, massimo: 21)], for: .normal)
+        }
+        segmenti.overrideUserInterfaceStyle = switch aspetto {
+        case .light: .light
+        case .dark: .dark
+        default: .unspecified
+        }
+        let posto = Self.posto(lente)
+        if segmenti.selectedSegmentIndex != posto { segmenti.selectedSegmentIndex = posto }
+    }
+
+    func sizeThatFits(_ proposta: ProposedViewSize, uiView: UISegmentedControl, context: Context) -> CGSize? {
+        let sua = uiView.intrinsicContentSize
+        let larghezza = proposta.width.flatMap { $0.isFinite ? $0 : nil } ?? max(sua.width, 200)
+        return CGSize(width: larghezza, height: max(sua.height, 36))
+    }
+
+    private static func posto(_ lente: Lente) -> Int { Lente.allCases.firstIndex(of: lente) ?? 0 }
+
+    @MainActor
+    final class Regista: NSObject {
+        var padre: SegmentiLente
+        var caratteri: DynamicTypeSize?
+
+        init(_ padre: SegmentiLente) { self.padre = padre }
+
+        @objc func scelto(_ segmenti: UISegmentedControl) {
+            guard Lente.allCases.indices.contains(segmenti.selectedSegmentIndex) else { return }
+            padre.lente = Lente.allCases[segmenti.selectedSegmentIndex]
         }
     }
 }

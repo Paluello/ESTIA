@@ -6,10 +6,11 @@ Collega il telefono alla Casa con il codice del QR, inquadrato dalla fotocamera 
 
 La parte sociale sta in `Schermate/Sociale/` ed è quella del web, rotta per rotta:
 
-- la bacheca con la lente **Casa / Rete** in alto (`feed=locale` o `feed=seguiti`, con le altre case che rispondono ciascuna per conto suo e, se non rispondono, si dicono per nome); post con foto (una alle sue proporzioni, più d'una in carosello; un tocco la apre a tutto schermo con lo zoom, due tocchi mettono il cuore), cuore subito e corretto dopo, il post che si apre in una pagina sua con le risposte, pagine successive scorrendo;
+- la bacheca con la lente **Casa / Rete** in alto (`feed=locale` o `feed=seguiti`, con le altre case che rispondono ciascuna per conto suo e, se non rispondono, si dicono per nome); i post nella forma di Threads (`Filo.swift` ha le misure): avatar nella sua colonna, nome, ora, testo e foto a destra, una foto alle sue proporzioni e più d'una in una striscia che scorre fino ai bordi; un tocco ovunque apre il post, sulla foto la apre a tutto schermo con lo zoom, sul fumetto apre il post con la tastiera pronta; cuore subito e corretto dopo, uguale in ogni pagina che mostra quel post (`NovitaPost`), pagine successive scorrendo;
+- il post aperto (`PaginaPost.swift`): il post a tutta larghezza, le risposte in evidenza o più recenti, sotto ognuna le prime due che le rispondono, legate da una linea; toccando una risposta la pagina si apre su di lei, con sopra ciò a cui risponde;
 - il compositore: testo, fino a quattro foto dalla libreria (rimpicciolite a 1600 e ricodificate in JPEG senza metadati, come fa il web per ADR 0011), descrizione di ogni foto, e a chi va detto per esteso;
 - la ricerca delle persone in Casa o nelle istanze collegate, con il pulsante per seguire;
-- il profilo sociale, il proprio con «Modifica profilo» (nome e biografia) e «Chi ti trova, chi ti segue» (privato o pubblico, dentro o fuori da EstiaNet, richieste e seguiti).
+- il profilo sociale, il proprio con «Modifica profilo» (nome e biografia) e «Chi ti trova, chi ti segue» (privato o pubblico, dentro o fuori da EstiaNet, richieste e seguiti); i post, o le sole foto in una griglia di tre colonne.
 
 Le immagini passano dal filo come ogni altra richiesta (`/api/v1/media/…`, ADR 0012): si rimpiccioliscono alla misura in cui si mostrano e restano in memoria finché si è dentro, mai sul disco (`App/Immagini.swift`).
 

@@ -29,6 +29,12 @@ enum Lente: String, CaseIterable, Identifiable {
 
     /// La chiave con cui la lente si ricorda fra un'apertura e l'altra.
     static let chiave = "estia.modo"
+
+    /// Quella ricordata, per le schermate che partono da lì ma poi ne hanno
+    /// una loro (Cerca, Scrivi).
+    static var ricordata: Lente {
+        UserDefaults.standard.string(forKey: chiave).flatMap(Lente.init) ?? .istanza
+    }
 }
 
 struct IstanzaPubblica: Decodable, Equatable {

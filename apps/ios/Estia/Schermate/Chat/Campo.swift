@@ -42,7 +42,11 @@ struct CampoDiScrittura: View {
             }
             InsiemeDiVetro {
                 HStack(alignment: .bottom, spacing: 8) {
-                    TextField(segnaposto, text: $testo, axis: .vertical)
+                    TextField(
+                        "", text: $testo,
+                        prompt: Text(segnaposto).foregroundStyle(Tema.testoTenue), axis: .vertical
+                    )
+                        .accessibilityLabel(segnaposto)
                         .font(Tema.corpo())
                         .foregroundStyle(Tema.testo)
                         .lineLimit(1...6)

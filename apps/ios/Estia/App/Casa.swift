@@ -216,11 +216,10 @@ final class Casa: ObservableObject {
     func tieniDOcchioGliAccessi() async {
         while !Task.isCancelled {
             if fase == .dentro {
-                if let elenco = try? await chiedi(ElencoAccessi.self, "GET", "/api/v1/dispositivi/accessi") {
-                    accessiInAttesa = elenco.accessi
-                } else {
-                    accessiInAttesa = []
-                }
+                let letti = (try? await chiedi(ElencoAccessi.self, "GET", "/api/v1/dispositivi/accessi"))?.accessi ?? []
+                // Solo se cambia: quasi tutte le schermate guardano `Casa`, e
+                // si ridisegnerebbero ogni quindici secondi per niente.
+                if letti != accessiInAttesa { accessiInAttesa = letti }
             }
             try? await Task.sleep(for: .seconds(15))
         }

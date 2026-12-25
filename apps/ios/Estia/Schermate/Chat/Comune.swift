@@ -46,7 +46,7 @@ func testoBreve(_ m: Messaggio, in conversazione: Conversazione, io: Io?) -> Str
         return testoEvento(evento, di: m, in: conversazione)
     }
     switch m.stato {
-    case .letto: return m.testo ?? ""
+    case .letto: return PostCondiviso.inBreve(m.testo ?? "")
     case .nonSiApre: return Frasi.t("messaggi.non_si_apre.titolo")
     case .nonDisponibile: return Frasi.t("messaggi.non_disponibile.titolo")
     }
@@ -103,6 +103,19 @@ struct Vetro<Forma: Shape>: ViewModifier {
             content.glassEffect(.regular, in: forma)
         } else {
             content.background(.thinMaterial, in: forma)
+        }
+    }
+}
+
+/// Sotto la barra in alto i messaggi si fermano su un fondo pieno: nome e @
+/// sono testo senza vetro, e con la sfumatura di iOS 26 si leggono insieme a
+/// ciò che ci passa dietro.
+struct BordoNettoInAlto: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.scrollEdgeEffectStyle(.hard, for: .top)
+        } else {
+            content
         }
     }
 }

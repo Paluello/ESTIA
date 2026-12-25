@@ -21,7 +21,9 @@ struct SchermataCrea: View {
     static let massimoTesto = 5000
 
     @State private var testo = ""
-    @State private var destinazione: Lente = .istanza
+    /// Parte dalla lente che si sta guardando: il foglio si apre già del suo
+    /// colore.
+    @State private var destinazione = Lente.ricordata
     @State private var allegati: [Allegato] = []
     @State private var scelti: [PhotosPickerItem] = []
     @State private var errore: String?
@@ -30,6 +32,7 @@ struct SchermataCrea: View {
     @State private var descrivendo: UUID?
     @State private var descrizione = ""
     @FocusState private var scrivendo: Bool
+    @Environment(\.colorScheme) private var tema
 
     struct Allegato: Identifiable {
         let id = UUID()
@@ -54,13 +57,15 @@ struct SchermataCrea: View {
     }
     private var fondo: Color { Tema.pieno(destinazione) }
     private var sopra: Color { Tema.sopraPieno(destinazione) }
+    /// Scuro soltanto sull'ardesia di giorno, dove le scritte sono bianche.
+    private var aspettoDelFoglio: ColorScheme { destinazione == .rete && tema == .light ? .dark : .light }
     private var posto: Int { Self.massimoFoto - allegati.count }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    InterruttoreLente(lente: $destinazione, sopra: sopra, fondo: fondo)
+                    InterruttoreLente(lente: $destinazione, aspetto: aspettoDelFoglio)
                         .padding(.bottom, 12)
                     Text(destinazione == .istanza
                         ? Frasi.n("app_ui.leggono.casa", casa.istanza?.memberCount ?? 0, ["casa": casa.nomeIstanza])
@@ -83,7 +88,7 @@ struct SchermataCrea: View {
                 .padding(.bottom, 16)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(fondo.ignoresSafeArea())
+            .background(fondo.ignoresSafeArea().animation(.easeOut(duration: 0.2), value: destinazione))
             .safeAreaInset(edge: .bottom) { barra }
             .navigationTitle(Frasi.t("composer.titolo"))
             .navigationBarTitleDisplayMode(.inline)
@@ -108,7 +113,6 @@ struct SchermataCrea: View {
                 ToolbarItem(placement: .confirmationAction) { pulsantePubblica }
                     .senzaVetro()
             }
-            .animation(.easeOut(duration: 0.3), value: destinazione)
             .confirmationDialog(Frasi.t("app_ios.crea.scarta.titolo"), isPresented: $chiediScarta, titleVisibility: .visible) {
                 Button(Frasi.t("app_ios.crea.scarta"), role: .destructive) { chiudi() }
                 Button(Frasi.t("app_ios.crea.continua"), role: .cancel) {}
@@ -135,36 +139,31 @@ struct SchermataCrea: View {
             }
         }
         .interactiveDismissDisabled(haContenuto)
-        .onAppear {
-            destinazione = lente
-            scrivendo = true
-        }
+        .onAppear { scrivendo = true }
     }
 
+    /// Il campo di sistema che cresce con il testo.
     private var campo: some View {
-        ZStack(alignment: .topLeading) {
-            if testo.isEmpty {
-                Text(destinazione == .istanza ? Frasi.t("insegna.scrivi") : Frasi.t("app_ui.invito_a_scrivere.rete"))
-                    .font(Tema.misura(24, relativo: .title2))
-                    .opacity(0.75)
-                    .padding(.top, 8)
-                    .accessibilityHidden(true)
-            }
-            TextEditor(text: $testo)
-                .font(Tema.misura(24, relativo: .title2))
-                .lineSpacing(4)
-                .foregroundStyle(sopra)
-                .tint(sopra)
-                .scrollContentBackground(.hidden)
-                .scrollDisabled(true)
-                .frame(minHeight: 160)
-                .padding(.leading, -5)
-                .focused($scrivendo)
-                .onChange(of: testo) { _, _ in errore = nil }
-                .accessibilityLabel(destinazione == .istanza
-                    ? Frasi.t("composer.scrivi_a", ["istanza": casa.nomeIstanza])
-                    : Frasi.t("composer.scrivi_a_seguiti"))
+        TextField(
+            "", text: $testo,
+            prompt: Text(destinazione == .istanza ? Frasi.t("insegna.scrivi") : Frasi.t("app_ui.invito_a_scrivere.rete"))
+                .foregroundStyle(sopra.opacity(0.75)),
+            axis: .vertical
+        )
+        .font(Tema.misura(24, relativo: .title2))
+        .lineSpacing(4)
+        .foregroundStyle(sopra)
+        .tint(sopra)
+        .frame(minHeight: 160, alignment: .topLeading)
+        .contentShape(Rectangle())
+        .onTapGesture { scrivendo = true }
+        .focused($scrivendo)
+        .onChange(of: testo) { _, _ in
+            if errore != nil { errore = nil }
         }
+        .accessibilityLabel(destinazione == .istanza
+            ? Frasi.t("composer.scrivi_a", ["istanza": casa.nomeIstanza])
+            : Frasi.t("composer.scrivi_a_seguiti"))
     }
 
     /// Le foto scelte, in fila: ciascuna dice se sta salendo o se non ce
@@ -296,7 +295,7 @@ struct SchermataCrea: View {
         .foregroundStyle(sopra)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(fondo)
+        .background(fondo.animation(.easeOut(duration: 0.2), value: destinazione))
     }
 
     // MARK: Le foto
@@ -367,20 +366,33 @@ struct SchermataCrea: View {
 }
 
 /// L'azione piena sul foglio colorato: scura quando si può pubblicare, solo
-/// scritta quando manca qualcosa. Su iOS 26 il vetro lo mette la barra.
+/// scritta quando manca qualcosa. I colori si mettono a mano: `glassProminent`
+/// nella barra ignora il nostro, e scriveva bianco sull'ocra.
 private struct AzioneSulFoglio: ViewModifier {
     let acceso: Bool
     let sopra: Color
     let fondo: Color
 
     func body(content: Content) -> some View {
-        if acceso, #available(iOS 26, *) {
-            content.buttonStyle(.glassProminent).tint(sopra).foregroundStyle(fondo)
-        } else if acceso {
-            content.buttonStyle(.borderedProminent).tint(sopra).foregroundStyle(fondo)
+        if acceso {
+            content.buttonStyle(AccesoSulFoglio(sopra: sopra, fondo: fondo))
         } else {
             content.buttonStyle(SpentoSulFoglio(sopra: sopra))
         }
+    }
+}
+
+private struct AccesoSulFoglio: ButtonStyle {
+    let sopra: Color
+    let fondo: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(fondo)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 38)
+            .background(sopra, in: Capsule())
+            .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
 
@@ -391,7 +403,7 @@ private struct SpentoSulFoglio: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(sopra.opacity(0.9))
+            .foregroundStyle(sopra.opacity(0.6))
             .padding(.horizontal, 8)
     }
 }

@@ -34,6 +34,7 @@ targets:
         CFBundleLocalizations: [it, en]
         UILaunchScreen: {}
         NSCameraUsageDescription: ESTIA usa la fotocamera solo per leggere il codice QR con cui entri nella tua Casa.
+        NSPhotoLibraryAddUsageDescription: ESTIA salva una foto nella tua libreria solo quando lo scegli tu, condividendo un tuo post.
         UIAppFonts:
           - Besley.ttf
           - AtkinsonHyperlegibleNext.ttf

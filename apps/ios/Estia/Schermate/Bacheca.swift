@@ -18,13 +18,32 @@ final class StatoBacheca: ObservableObject {
     @Published private(set) var altriInArrivo = false
     private var lente: Lente = .istanza
     private var giro = 0
+    private var corsa: Task<Void, Never>?
+    private var letta: Date?
 
+    /// Tornando sulla bacheca si rilegge solo se è passato un po': i post già
+    /// letti si vedono subito.
+    func caricaSeServe(_ lente: Lente, casa: Casa) async {
+        if let letta, stato == .pronto, Date.now.timeIntervalSince(letta) < 60 { return }
+        await carica(lente, casa: casa)
+    }
+
+    /// La lettura non dipende da chi l'ha chiesta: cambiando scheda o lente a
+    /// metà va avanti, e chi la chiede di nuovo aspetta quella.
     func carica(_ lente: Lente, casa: Casa) async {
+        if let corsa { return await corsa.value }
+        let nuova = Task { await leggi(lente, casa: casa) }
+        corsa = nuova
+        await nuova.value
+        corsa = nil
+    }
+
+    private func leggi(_ lente: Lente, casa: Casa) async {
         self.lente = lente
         giro += 1
         let questo = giro
-        stato = .carico
-        mancanti = []
+        // Con dei post già a schermo si rilegge senza svuotare la pagina.
+        if post.isEmpty { stato = .carico }
         do {
             switch lente {
             case .istanza:
@@ -34,26 +53,29 @@ final class StatoBacheca: ObservableObject {
                 guard questo == giro else { return }
                 post = pagina.posts
                 cursore = pagina.nextCursor
+                mancanti = []
             case .rete:
                 try await caricaRete(casa: casa, giro: questo)
             }
             guard questo == giro else { return }
             stato = .pronto
+            letta = .now
         } catch {
-            // Cambiando lente a metà la domanda si annulla: non è un guasto.
-            guard questo == giro, !Task.isCancelled else { return }
+            guard questo == giro else { return }
             stato = .errore
         }
     }
 
     /// La propria Casa e ogni Casa collegata, insieme; ciascuna aggiunge i
-    /// suoi post appena li ha.
+    /// suoi post appena li ha. Rileggendo, invece, l'elenco si cambia una volta
+    /// sola alla fine: altrimenti i post sparirebbero e tornerebbero uno a uno.
     private func caricaRete(casa: Casa, giro questo: Int) async throws {
         var raccolti: [String: Post] = [:]
         var mancano: [CasaMancante] = []
         let fonti = try? await casa.chiedi(
             FontiBacheca.self, "GET", Percorso.con("/api/v1/posts/sources", [("feed", "seguiti")])
         )
+        let primaVolta = post.isEmpty
         var localeRiuscito = false
         var errori = 0
         await withTaskGroup(of: (FontiBacheca.Remota?, Result<PaginaBacheca, Error>).self) { gruppo in
@@ -79,7 +101,7 @@ final class StatoBacheca: ObservableObject {
                         cursore = pagina.nextCursor
                     }
                     for m in pagina.mancanti ?? [] where !mancano.contains(m) { mancano.append(m) }
-                    post = Self.ordina(Array(raccolti.values))
+                    if primaVolta { post = Self.ordina(Array(raccolti.values)) }
                 case .failure:
                     errori += 1
                     if let remota {
@@ -87,10 +109,13 @@ final class StatoBacheca: ObservableObject {
                         if !mancano.contains(m) { mancano.append(m) }
                     }
                 }
-                mancanti = mancano
+                if primaVolta { mancanti = mancano }
             }
         }
+        guard questo == giro else { return }
         if !localeRiuscito && raccolti.isEmpty && errori > 0 { throw ErroreCasa.irraggiungibile }
+        post = Self.ordina(Array(raccolti.values))
+        mancanti = mancano
     }
 
     nonisolated private static func leggi(_ casa: Casa, _ percorso: String) async -> Result<PaginaBacheca, Error> {
@@ -126,6 +151,7 @@ final class StatoBacheca: ObservableObject {
     }
 
     func togli(_ id: String) {
+        guard post.contains(where: { $0.id == id }) else { return }
         post.removeAll { $0.id == id }
     }
 
@@ -142,73 +168,118 @@ struct Bacheca: View {
     @StateObject private var inCasa = StatoBacheca()
     @StateObject private var inRete = StatoBacheca()
     @AppStorage(Lente.chiave) private var lente: Lente = .istanza
+    /// Dov'è lo scorrimento fra le due pagine. Comanda la lente, che possono
+    /// cambiare anche il profilo o un post pubblicato altrove; solo mentre si
+    /// sfoglia è il dito a comandare lei.
+    @State private var posizione = ScrollPosition()
+    @State private var colDito = false
     @Environment(\.accessibilityReduceMotion) private var fermo
 
     var body: some View {
         NavigationStack {
-            // Le due bacheche stanno una accanto all'altra: cambiando lente
-            // quella nuova entra dal suo lato.
-            ZStack {
-                ColonnaBacheca(lente: lente, bacheca: lente == .istanza ? inCasa : inRete)
-                    .id(lente)
-                    .transition(fermo ? .opacity : .push(from: lente == .rete ? .trailing : .leading))
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Tema.sfondo)
-            .safeAreaInset(edge: .top, spacing: 0) { testata }
-            // La testata è questa, non la barra di sistema; il titolo serve al
-            // pulsante per tornare delle pagine che si aprono da qui.
-            .navigationTitle(Frasi.t("nav.home"))
-            .toolbar(.hidden, for: .navigationBar)
-            .destinazioniEstia()
-            .task(id: lente) {
-                async let nome: Void = casa.aggiornaIstanzaSeManca()
-                await (lente == .istanza ? inCasa : inRete).carica(lente, casa: casa)
-                await nome
-            }
-            .onChange(of: sociale.pubblicato?.id) { _, _ in
-                guard let nuovo = sociale.pubblicato else { return }
-                (nuovo.scope == "local" ? inCasa : inRete).accogli(nuovo)
-            }
-            // Un colpo di dito di lato passa dalla Casa alla Rete.
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 30)
-                    .onEnded { gesto in
-                        guard !Sfoglio.appenaFatto else { return }
-                        let dx = gesto.translation.width
-                        guard abs(dx) > 90, abs(dx) > abs(gesto.translation.height) * 2 else { return }
-                        withAnimation(.snappy(duration: 0.25)) {
-                            lente = dx < 0 ? .rete : .istanza
-                        }
+            pagine
+                .background(Tema.sfondo)
+                .navigationTitle(Frasi.t("nav.home"))
+                .navigationBarTitleDisplayMode(.inline)
+                // La barra è quella di sistema: l'interruttore al posto del
+                // titolo, e a destra si cerca.
+                .toolbar {
+                    ToolbarItem(placement: .principal) {
+                        InterruttoreLente(lente: scelta, pieno: false)
+                            .frame(width: 200)
                     }
-            )
+                    ToolbarItem(placement: .topBarTrailing) {
+                        NavigationLink(value: PaginaEstia.cerca) {
+                            Image(systemName: "magnifyingglass")
+                        }
+                        .accessibilityLabel(Frasi.t("nav.cerca"))
+                    }
+                }
+                .destinazioniEstia()
+        }
+        .task { await casa.aggiornaIstanzaSeManca() }
+        // Prima quella che si guarda, poi l'altra: passando di là è già pronta.
+        .task {
+            let prima = lente
+            await stato(prima).caricaSeServe(prima, casa: casa)
+            let altra: Lente = prima == .istanza ? .rete : .istanza
+            await stato(altra).caricaSeServe(altra, casa: casa)
+        }
+        .task(id: lente) { await stato(lente).caricaSeServe(lente, casa: casa) }
+        .onChange(of: sociale.pubblicato?.id) { _, _ in
+            guard let nuovo = sociale.pubblicato else { return }
+            (nuovo.scope == "local" ? inCasa : inRete).accogli(nuovo)
         }
     }
 
-    /// L'interruttore sta al centro e dice quale bacheca si guarda; a destra
-    /// si cerca. Il nome della Casa è nella prima riga sotto (`RigaCasa`).
-    private var testata: some View {
-        ZStack {
-            InterruttoreLente(lente: $lente, pieno: false)
-                .padding(.horizontal, 60)
-            HStack {
-                Spacer(minLength: 0)
-                NavigationLink(value: PaginaEstia.cerca) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 18, weight: .semibold))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Tema.testo)
-                .modifier(Vetro(forma: Circle()))
-                .accessibilityLabel(Frasi.t("nav.cerca"))
+    private func stato(_ l: Lente) -> StatoBacheca { l == .istanza ? inCasa : inRete }
+
+    private var scelta: Binding<Lente> {
+        Binding(
+            get: { lente },
+            set: { nuova in
+                colDito = false
+                lente = nuova
             }
+        )
+    }
+
+    private func inizio(_ l: Lente, _ larghezza: CGFloat) -> CGFloat { l == .rete ? larghezza : 0 }
+
+    /// La pagina che occupa più di metà schermo.
+    nonisolated private static func sotto(_ g: ScrollGeometry) -> Lente {
+        g.contentOffset.x > g.containerSize.width / 2 ? .rete : .istanza
+    }
+
+    /// Le due bacheche stanno una accanto all'altra e si sfogliano col dito,
+    /// come le pagine di iOS. Restano vive tutte e due: tornando si è dove si
+    /// era. Le pagine arrivano sotto le barre di vetro, e a ciascuna si ridà
+    /// lo spazio che le barre occupano.
+    private var pagine: some View {
+        GeometryReader { spazio in
+            ScrollView(.horizontal) {
+                HStack(spacing: 0) {
+                    ForEach(Lente.allCases) { l in
+                        ColonnaBacheca(lente: l, bacheca: stato(l))
+                            .safeAreaPadding(.top, spazio.safeAreaInsets.top)
+                            .safeAreaPadding(.bottom, spazio.safeAreaInsets.bottom)
+                            .frame(
+                                width: spazio.size.width,
+                                height: spazio.size.height + spazio.safeAreaInsets.top + spazio.safeAreaInsets.bottom
+                            )
+                            .accessibilityHidden(l != lente)
+                    }
+                }
+            }
+            .scrollTargetBehavior(.paging)
+            .scrollPosition($posizione)
+            .defaultScrollAnchor(lente == .rete ? .trailing : .leading, for: .initialOffset)
+            .scrollIndicators(.hidden)
+            // Quando la larghezza si sa (all'apertura, girando l'iPad) ci si
+            // rimette sulla pagina giusta: prima non c'è dove andare.
+            .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.width } action: { _, larga in
+                if larga > 0, !colDito { posizione.scrollTo(x: inizio(lente, larga)) }
+            }
+            .onScrollGeometryChange(for: Lente.self, of: Self.sotto) { _, nuova in
+                if colDito, nuova != lente { lente = nuova }
+            }
+            .onScrollPhaseChange { _, fase, contesto in
+                if fase == .interacting {
+                    colDito = true
+                } else if fase == .idle, colDito {
+                    let arrivata = Self.sotto(contesto.geometry)
+                    if arrivata != lente { lente = arrivata }
+                    colDito = false
+                }
+            }
+            .onChange(of: lente) { _, nuova in
+                guard !colDito else { return }
+                withAnimation(fermo ? nil : .snappy(duration: 0.3)) {
+                    posizione.scrollTo(x: inizio(nuova, spazio.size.width))
+                }
+            }
+            .ignoresSafeArea(.container, edges: .vertical)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 4)
-        .colonna()
-        .background(Tema.sfondo)
     }
 }
 
@@ -225,6 +296,7 @@ private struct ColonnaBacheca: View {
         ScrollView {
             LazyVStack(spacing: 0) {
                 RigaCasa(lente: lente)
+                RigaScrivi(lente: lente)
                 if bacheca.post.isEmpty {
                     senzaPost
                 } else {
@@ -234,7 +306,7 @@ private struct ColonnaBacheca: View {
                             .padding(.top, 8)
                     }
                     ForEach(bacheca.post) { p in
-                        SchedaPost(post: p, cambiato: { bacheca.sostituisci($0) }, eliminato: { bacheca.togli($0) })
+                        SchedaPost(post: p)
                         Divider().overlay(Tema.bordo)
                             .onAppear {
                                 if p.id == bacheca.post.last?.id {
@@ -252,6 +324,14 @@ private struct ColonnaBacheca: View {
             .colonna()
         }
         .refreshable { await bacheca.carica(lente, casa: casa) }
+        // Il cuore messo o la risposta scritta nel post aperto si ritrovano qui.
+        .onReceive(NovitaPost.canale) { novita in
+            switch novita {
+            case let .cambiato(post): bacheca.sostituisci(post)
+            case let .eliminato(id): bacheca.togli(id)
+            case .commenti: break
+            }
+        }
     }
 
     /// In fondo la bacheca finisce, e lo dice. In Casa c'è il suo pavimento;
@@ -409,7 +489,42 @@ private struct RigaCasa: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Filo.margine)
+            Divider().overlay(Tema.bordo)
+        }
+    }
+}
+
+/// La riga per scrivere in cima ai post, come in Threads: apre il foglio di
+/// Scrivi, già sulla bacheca che si sta guardando.
+private struct RigaScrivi: View {
+    @EnvironmentObject private var casa: Casa
+    @EnvironmentObject private var sociale: Sociale
+    let lente: Lente
+
+    var body: some View {
+        if let io = casa.utente {
+            Button { sociale.scrivi() } label: {
+                HStack(alignment: .top, spacing: Filo.spazio) {
+                    Avatar(nome: io.displayName, chiave: io.username, lato: Filo.avatar, foto: io.avatarId)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(io.displayName)
+                            .font(Filo.nome)
+                            .foregroundStyle(Tema.testo)
+                            .lineLimit(1)
+                        Text(lente == .istanza
+                            ? Frasi.t("insegna.scrivi") : Frasi.t("app_ui.invito_a_scrivere.rete"))
+                            .font(Filo.carattere)
+                            .foregroundStyle(Tema.testoTenue)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, Filo.margine)
+                .padding(.vertical, Filo.sopra)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
             Divider().overlay(Tema.bordo)
         }
     }

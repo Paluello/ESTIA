@@ -6,21 +6,26 @@ import SwiftUI
 
 @MainActor
 final class Sociale: ObservableObject {
-    /// Il compositore è aperto, dalla scheda «Scrivi» o da un invito a scrivere.
-    @Published var compositoreAperto = false
+    /// Il compositore, che si apre dal + o da un invito a scrivere. Sta in un
+    /// oggetto suo: aprirlo non deve far ridisegnare i post, che guardano `Sociale`.
+    let compositore = Compositore()
+    /// La riga che compare in fondo dopo aver condiviso.
+    let avvisi = Avvisi()
+    /// I post arrivati nelle chat già letti da qui: scorrendo non lampeggiano.
+    var cartoline: [PostCondiviso: PostAperto] = [:]
     /// L'ultimo post pubblicato da qui: la bacheca della sua lente lo accoglie.
     @Published var pubblicato: Post?
     /// Chi segui e chi ti segue: decide il pulsante accanto a ogni persona.
     @Published private(set) var relazioni: Relazioni?
 
-    func scrivi() { compositoreAperto = true }
+    func scrivi() { compositore.aperto = true }
 
     /// Da un profilo si è chiesto di scrivere a questa persona: `Dentro` passa
     /// ai Messaggi, e l'elenco apre la conversazione o la sua bozza.
     @Published var scriviA: Destinatario?
 
     func caricaRelazioni(_ casa: Casa) async {
-        if let lette = try? await casa.chiedi(Relazioni.self, "GET", "/api/v1/profile/follows") {
+        if let lette = try? await casa.chiedi(Relazioni.self, "GET", "/api/v1/profile/follows"), lette != relazioni {
             relazioni = lette
         }
     }
@@ -46,6 +51,27 @@ final class Sociale: ObservableObject {
     func dimentica() {
         relazioni = nil
         pubblicato = nil
+    }
+}
+
+@MainActor
+final class Compositore: ObservableObject {
+    @Published var aperto = false
+}
+
+/// Il foglio di Scrivi, sopra qualunque scheda.
+struct FoglioScrivi: ViewModifier {
+    @ObservedObject var compositore: Compositore
+    @EnvironmentObject private var casa: Casa
+    let sociale: Sociale
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: $compositore.aperto) {
+            SchermataCrea()
+                .environmentObject(casa)
+                .environmentObject(sociale)
+                .presentationDetents([.large])
+        }
     }
 }
 
