@@ -38,7 +38,6 @@ export function RestoreIdentity({ onRestore, onSkip }: RestoreIdentityProps): Re
       <div className="card">
         <h1>{t("ripristino.titolo")}</h1>
         <p className="muted chiavi__testo">{t("ripristino.testo")}</p>
-        <p className="muted chiavi__testo">{t("ripristino.cronologia")}</p>
 
         {errore !== undefined && <Alert tone="error">{errore}</Alert>}
 
@@ -61,7 +60,9 @@ export function RestoreIdentity({ onRestore, onSkip }: RestoreIdentityProps): Re
         </form>
       </div>
 
-      <p className="muted center chiavi__testo">{t("ripristino.conseguenza")}</p>
+      {/* Dopo i pulsanti: chi vuole solo entrare non deve passare di qui. */}
+      <p className="muted chiavi__testo">{t("ripristino.conseguenza")}</p>
+      <p className="muted chiavi__testo">{t("ripristino.cronologia")}</p>
     </main>
   );
 }

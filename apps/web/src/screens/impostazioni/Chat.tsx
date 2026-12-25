@@ -189,7 +189,7 @@ export function Chat(): React.ReactElement {
             type="password"
             value={fraseSegreta}
           />
-          <div className="button-group">
+          <div className="cluster">
             <Button
               disabled={inLavorazione || fraseSegreta.trim().length < FRASE_MINIMA}
               type="submit"
