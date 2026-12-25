@@ -112,6 +112,10 @@ struct Nuvoletta: View {
 
     private var m: Messaggio { voce.messaggio }
     private var mio: Bool { m.mio }
+    /// Il messaggio è un post condiviso: si disegna come una cartolina.
+    private var condiviso: PostCondiviso? {
+        m.stato == .letto ? m.testo.flatMap(PostCondiviso.init(messaggio:)) : nil
+    }
 
     private var ora: String {
         Quando.data(m.creatoIl).map(Quando.ora) ?? ""
@@ -172,7 +176,8 @@ struct Nuvoletta: View {
             nuvola
             if !mio { Spacer(minLength: 52) }
         }
-        .accessibilityElement(children: .ignore)
+        // Dentro una cartolina c'è un pulsante: VoiceOver deve arrivarci.
+        .accessibilityElement(children: condiviso == nil ? .ignore : .contain)
         .accessibilityLabel(etichetta)
         .accessibilityActions { azioni }
     }
@@ -214,10 +219,17 @@ struct Nuvoletta: View {
             // L'ora e le spunte stanno nell'angolo in basso a destra, sopra
             // uno spazio trasparente in coda al testo: se l'ultima riga è
             // corta ci stanno accanto, altrimenti vanno sotto da sole.
-            ZStack(alignment: .bottomTrailing) {
-                contenuto
+            if let condiviso {
+                CartolinaPost(dove: condiviso)
+                    .padding(.top, 3)
                 meta
-                    .offset(y: 2)
+                    .frame(width: CartolinaPost.larghezza, alignment: .trailing)
+            } else {
+                ZStack(alignment: .bottomTrailing) {
+                    contenuto
+                    meta
+                        .offset(y: 2)
+                }
             }
         }
         .padding(.horizontal, 12)
@@ -356,7 +368,7 @@ struct Nuvoletta: View {
                 Label(Frasi.t("app_chat.rispondi"), systemImage: "arrowshape.turn.up.left")
             }
         }
-        if m.stato == .letto, let testo = m.testo, !testo.isEmpty {
+        if m.stato == .letto, condiviso == nil, let testo = m.testo, !testo.isEmpty {
             Button {
                 UIPasteboard.general.string = testo
             } label: {
@@ -382,7 +394,7 @@ struct Nuvoletta: View {
             parti.append(Frasi.t("messaggi.risposta_a", ["nome": citazione.autore ?? ""]))
         }
         switch m.stato {
-        case .letto: parti.append(m.testo ?? "")
+        case .letto: parti.append(PostCondiviso.inBreve(m.testo ?? ""))
         case .nonSiApre: parti.append(Frasi.t("messaggi.non_si_apre.titolo"))
         case .nonDisponibile: parti.append(Frasi.t("messaggi.non_disponibile.titolo"))
         }

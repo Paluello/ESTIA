@@ -35,7 +35,16 @@ export function Chat(): React.ReactElement {
   useT();
   const { token, user } = useSignedIn();
   const { errore: mostraErrore, successo: mostraSuccesso } = useAvvisi();
-  const { copiaEsiste, daAutorizzare, ilMioCodice, inLettura, ricarica, stato } = useChiavi(token);
+  const {
+    copiaEsiste,
+    daAutorizzare,
+    daRimettere,
+    ilMioCodice,
+    inLettura,
+    quiCiSono,
+    ricarica,
+    stato,
+  } = useChiavi(token);
   const [fraseSegreta, setFraseSegreta] = useState("");
   const [inLavorazione, setInLavorazione] = useState(false);
 
@@ -152,68 +161,73 @@ export function Chat(): React.ReactElement {
         </>
       )}
 
-      <div className="card stack" id="chiavi">
-        <h2 className="gruppo">{t("chat_chiavi.le_chiavi")}</h2>
-        {inLettura ? (
-          <p className="empty-inline">{t("comune.un_momento")}</p>
-        ) : (
-          <Alert tone={racconto.tono}>
-            <div className="stack stack--tight">
-              <strong>{racconto.titolo}</strong>
-              <p className="chiavi__testo">{racconto.testo}</p>
-              {racconto.cosaFare !== undefined && (
-                <p className="chiavi__testo">{racconto.cosaFare}</p>
-              )}
-            </div>
-          </Alert>
-        )}
-        <p className="muted chiavi__testo">{comeFunzionano()}</p>
-      </div>
+      {/* Se si possono rimettere, lo dice già il riquadro in cima alla pagina. */}
+      {!daRimettere && (
+        <div className="card stack" id="chiavi">
+          <h2 className="gruppo">{t("chat_chiavi.le_chiavi")}</h2>
+          {inLettura ? (
+            <p className="empty-inline">{t("comune.un_momento")}</p>
+          ) : (
+            <Alert tone={racconto.tono}>
+              <div className="stack stack--tight">
+                <strong>{racconto.titolo}</strong>
+                <p className="chiavi__testo">{racconto.testo}</p>
+                {racconto.cosaFare !== undefined && (
+                  <p className="chiavi__testo">{racconto.cosaFare}</p>
+                )}
+              </div>
+            </Alert>
+          )}
+          <p className="muted chiavi__testo">{comeFunzionano()}</p>
+        </div>
+      )}
 
       <StatoDelRecupero />
 
-      <div className="card">
-        <h2 className="gruppo">{t("chat_chiavi.copia.titolo")}</h2>
-        <p className="muted chiavi__testo">
-          {tc("chat_chiavi.copia.testo", {
-            senza_aprire: <strong>{t("chat_chiavi.copia.senza_aprire")}</strong>,
-            non_conversazioni: <strong>{t("chat_chiavi.copia.non_conversazioni")}</strong>,
-          })}
-        </p>
-        <form onSubmit={(e) => void salvaCopia(e)}>
-          <TextField
-            hint={t("chat_chiavi.frase.aiuto")}
-            label={t("chat_chiavi.frase.etichetta")}
-            onChange={(e) => setFraseSegreta(e.target.value)}
-            placeholder={t("comune.password_minimo", { n: FRASE_MINIMA })}
-            type="password"
-            value={fraseSegreta}
-          />
-          <div className="button-group">
-            <Button
-              disabled={inLavorazione || fraseSegreta.trim().length < FRASE_MINIMA}
-              type="submit"
-              variant="primary"
-            >
-              {inLavorazione
-                ? t("comune.un_momento")
-                : copiaEsiste
-                  ? t("chat_chiavi.copia.aggiorna")
-                  : t("chat_chiavi.copia.crea")}
-            </Button>
-            {copiaEsiste && (
+      {quiCiSono && (
+        <div className="card">
+          <h2 className="gruppo">{t("chat_chiavi.copia.titolo")}</h2>
+          <p className="muted chiavi__testo">
+            {tc("chat_chiavi.copia.testo", {
+              senza_aprire: <strong>{t("chat_chiavi.copia.senza_aprire")}</strong>,
+              non_conversazioni: <strong>{t("chat_chiavi.copia.non_conversazioni")}</strong>,
+            })}
+          </p>
+          <form onSubmit={(e) => void salvaCopia(e)}>
+            <TextField
+              hint={t("chat_chiavi.frase.aiuto")}
+              label={t("chat_chiavi.frase.etichetta")}
+              onChange={(e) => setFraseSegreta(e.target.value)}
+              placeholder={t("comune.password_minimo", { n: FRASE_MINIMA })}
+              type="password"
+              value={fraseSegreta}
+            />
+            <div className="cluster">
               <Button
-                disabled={inLavorazione || fraseSegreta.length === 0}
-                onClick={() => void rimettiLeChiavi()}
-                type="button"
-                variant="secondary"
+                disabled={inLavorazione || fraseSegreta.trim().length < FRASE_MINIMA}
+                type="submit"
+                variant="primary"
               >
-                {t("chat_chiavi.rimetti")}
+                {inLavorazione
+                  ? t("comune.un_momento")
+                  : copiaEsiste
+                    ? t("chat_chiavi.copia.aggiorna")
+                    : t("chat_chiavi.copia.crea")}
               </Button>
-            )}
-          </div>
-        </form>
-      </div>
+              {copiaEsiste && (
+                <Button
+                  disabled={inLavorazione || fraseSegreta.length === 0}
+                  onClick={() => void rimettiLeChiavi()}
+                  type="button"
+                  variant="secondary"
+                >
+                  {t("chat_chiavi.rimetti")}
+                </Button>
+              )}
+            </div>
+          </form>
+        </div>
+      )}
     </Parte>
   );
 }

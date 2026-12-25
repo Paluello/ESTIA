@@ -18,7 +18,17 @@ struct SchermataPersona: View {
     /// È la radice della scheda Profilo: lì sta l'ingranaggio.
     var radice = false
 
-    enum Vista { case post, foto }
+    enum Vista: CaseIterable {
+        case post, foto
+        var nome: String { self == .post ? Frasi.t("app_ios.profilo.post") : Frasi.t("app_ios.profilo.foto") }
+    }
+
+    private static var vistaIniziale: Vista {
+        #if DEBUG
+        if Demo.schermata == "profilo-foto" { return .foto }
+        #endif
+        return .post
+    }
 
     @State private var persona: PersonaVista?
     @State private var post: [Post] = []
@@ -28,10 +38,10 @@ struct SchermataPersona: View {
     @State private var errore: String?
     @State private var nota: String?
     @State private var lavoro: String?
-    @State private var vista: Vista = .post
+    @State private var vista: Vista = Self.vistaIniziale
     @State private var modifica = false
+    @Namespace private var rigaScheda
     @State private var elenco: ElencoRelazioni.Quale?
-    @State private var visore: (post: Post, indice: Int)?
     /// Solo sul proprio: se chi chiede di seguirti entra subito.
     @State private var apertiAiFollow: Bool?
 
@@ -45,20 +55,20 @@ struct SchermataPersona: View {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: []) {
                 if let persona {
                     testa(persona)
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, Filo.margine)
                         .padding(.top, 8)
                     if mio { richieste }
                     if let nota {
-                        Nota(testo: nota).padding(.horizontal, 16).padding(.top, 10)
+                        Nota(testo: nota).padding(.horizontal, Filo.margine).padding(.top, 10)
                     }
                     if let errore {
-                        Nota(testo: errore, guasto: true).padding(.horizontal, 16).padding(.top, 10)
+                        Nota(testo: errore, guasto: true).padding(.horizontal, Filo.margine).padding(.top, 10)
                     }
                     if let mancante {
                         Nota(testo: Frasi.t("profilo.mancante", [
                             "casa": mancante.isEmpty ? Frasi.t("profilo.quell_istanza") : mancante,
                         ]))
-                        .padding(.horizontal, 16).padding(.top, 10)
+                        .padding(.horizontal, Filo.margine).padding(.top, 10)
                     }
                     schede
                     contenuto(persona)
@@ -112,10 +122,12 @@ struct SchermataPersona: View {
         .sheet(item: $elenco) { quale in
             ElencoRelazioni(quale: quale)
         }
-        .fullScreenCover(isPresented: Binding(get: { visore != nil }, set: { if !$0 { visore = nil } })) {
-            if let visore {
-                VisoreImmagini(post: visore.post, iniziale: visore.indice)
-                    .environmentObject(casa)
+        .onReceive(NovitaPost.canale) { novita in
+            switch novita {
+            case let .cambiato(nuovo):
+                if let i = post.firstIndex(where: { $0.id == nuovo.id }) { post[i] = nuovo }
+            case let .eliminato(id): post.removeAll { $0.id == id }
+            case .commenti: break
             }
         }
     }
@@ -322,18 +334,19 @@ struct SchermataPersona: View {
             }
             .padding(14)
             .background(Tema.superficie2, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Filo.margine)
             .padding(.top, 14)
         }
     }
 
     // MARK: I post
 
-    /// L'interruttore Casa | Rete, la riga spessa nel colore di quello
-    /// acceso, e sotto chi lo legge. L'icona a destra passa alle sole foto.
+    /// L'interruttore Casa | Rete con sotto chi legge, e poi le due schede a
+    /// tutta larghezza, come in Threads: i post, o le sole foto. La riga sotto
+    /// quella accesa ha il colore del mucchio che si guarda.
     private var schede: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
+            Group {
                 if remoto {
                     HStack(spacing: 8) {
                         Bollino(lente: .rete, lato: 24)
@@ -347,33 +360,37 @@ struct SchermataPersona: View {
                 } else {
                     InterruttoreLente(lente: $lente)
                 }
-                Spacer(minLength: 0)
-                Button {
-                    vista = vista == .post ? .foto : .post
-                } label: {
-                    Image(systemName: vista == .post ? "square.grid.2x2" : "list.bullet")
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(Tema.testo)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(vista == .post ? Frasi.t("app_ios.profilo.foto") : Frasi.t("app_ios.profilo.post"))
+                Text(chiLegge)
+                    .font(Tema.corpo(.footnote))
+                    .foregroundStyle(Tema.testoTenue)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 8)
             }
-            .padding(.leading, 16)
-            .padding(.trailing, 8)
-            .padding(.bottom, 6)
-            Rectangle()
-                .fill(Tema.pieno(scheda))
-                .frame(height: 3)
-            Text(chiLegge)
-                .font(Tema.corpo(.subheadline))
-                .foregroundStyle(Tema.testoTenue)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.top, 10)
-                .padding(.bottom, 12)
+            .padding(.horizontal, Filo.margine)
+            HStack(spacing: 0) {
+                ForEach(Vista.allCases, id: \.self) { v in
+                    Button {
+                        withAnimation(.snappy(duration: 0.25)) { vista = v }
+                    } label: {
+                        Text(v.nome)
+                            .font(Filo.nome)
+                            .foregroundStyle(vista == v ? Tema.testo : Tema.testoTenue)
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .overlay(alignment: .bottom) {
+                                if vista == v {
+                                    Rectangle()
+                                        .fill(Tema.pieno(scheda))
+                                        .frame(height: 2)
+                                        .matchedGeometryEffect(id: "scheda", in: rigaScheda)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(vista == v ? .isSelected : [])
+                }
+            }
+            .padding(.top, 8)
             Divider().overlay(Tema.bordo)
         }
         .padding(.top, 20)
@@ -401,14 +418,7 @@ struct SchermataPersona: View {
             }
         } else if vista == .post {
             ForEach(post) { item in
-                SchedaPost(
-                    post: item,
-                    cambiato: { nuovo in
-                        if let i = post.firstIndex(where: { $0.id == nuovo.id }) { post[i] = nuovo }
-                    },
-                    eliminato: { id in post.removeAll { $0.id == id } },
-                    senzaAutore: true
-                )
+                SchedaPost(post: item)
                 Divider().overlay(Tema.bordo)
                     .onAppear {
                         if item.id == post.last?.id { Task { await ancora() } }
@@ -419,52 +429,65 @@ struct SchermataPersona: View {
         }
     }
 
+    /// Tre colonne di quadrati, da bordo a bordo, come la griglia di
+    /// Instagram. Un tocco apre il post.
     private var griglia: some View {
         let conFoto = post.filter { !$0.images.isEmpty }
-        return Group {
-            if conFoto.isEmpty {
+        return VStack(spacing: 0) {
+            if conFoto.isEmpty && cursore == nil {
                 Text(Frasi.t("app_ui.nessuna_foto"))
                     .font(Tema.corpo())
                     .foregroundStyle(Tema.testoTenue)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, Filo.margine)
                     .padding(.vertical, 24)
-            } else {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 2), spacing: 3) {
-                    ForEach(conFoto) { item in
-                        Button {
-                            visore = (item, 0)
-                        } label: {
-                            Color.clear
-                                .aspectRatio(1, contentMode: .fit)
-                                .overlay {
-                                    ImmagineDellaCasa(
-                                        percorso: item.sorgente(item.images[0]).percorso(miniatura: true),
-                                        lato: 260
-                                    )
-                                }
-                                .clipped()
-                                .overlay(alignment: .topTrailing) {
-                                    if item.images.count > 1 {
-                                        Image(systemName: "square.on.square.fill")
-                                            .font(.caption)
-                                            .foregroundStyle(.white)
-                                            .shadow(radius: 2)
-                                            .padding(6)
-                                    }
-                                }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(item.images[0].altText.isEmpty
-                            ? Frasi.t("post.immagine_di", ["nome": item.author.displayName])
-                            : item.images[0].altText)
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
+                ForEach(conFoto) { item in
+                    riquadro(item)
                         .onAppear {
                             if item.id == conFoto.last?.id { Task { await ancora() } }
                         }
-                    }
                 }
             }
+            if cursore != nil {
+                ProgressView().padding(24)
+            }
         }
+        // I post di solo testo qui non si vedono: si continua a leggere finché
+        // le foto riempiono lo schermo, o finché i post finiscono.
+        .task(id: post.count) {
+            if conFoto.count < 18, cursore != nil { await ancora() }
+        }
+    }
+
+    private func riquadro(_ item: Post) -> some View {
+        NavigationLink(value: PostAperto(post: item)) {
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    ImmagineDellaCasa(
+                        percorso: item.sorgente(item.images[0]).percorso(miniatura: true),
+                        lato: 220
+                    )
+                }
+                .clipped()
+                .overlay(alignment: .topTrailing) {
+                    if item.images.count > 1 {
+                        Image(systemName: "square.on.square.fill")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.4), radius: 2)
+                            .padding(7)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(item.images[0].altText.isEmpty
+            ? Frasi.t("post.immagine_di", ["nome": item.author.displayName])
+            : item.images[0].altText)
     }
 
     private func vuoto(_ p: PersonaVista) -> some View {
@@ -501,7 +524,7 @@ struct SchermataPersona: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Filo.margine)
         .padding(.vertical, 24)
     }
 
@@ -563,6 +586,8 @@ struct SchermataPersona: View {
             post.append(contentsOf: pagina.posts.filter { !visti.contains($0.id) })
             cursore = pagina.nextCursor
         } catch {
+            // Passando da una scheda all'altra la domanda si annulla.
+            guard !Task.isCancelled else { return }
             errore = Frasi.errore(error, ripiego: Frasi.t("profilo.errore_altri"))
         }
     }

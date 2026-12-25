@@ -1,37 +1,38 @@
-// La prima schermata: collegare il telefono alla propria Casa con il codice
-// monouso del QR (ADR 0044, docs/ACCESSO_DEL_DISPOSITIVO.md). Il QR si
-// inquadra con la fotocamera di sistema, che apre `estia://ingresso`; in
-// alternativa il collegamento si incolla qui.
+// L'ingresso, un passo alla volta, come sull'iPhone: ogni pagina chiede una
+// cosa sola, e si torna indietro con la freccia o col gesto.
 //
-// Prima di tutto, due porte (ADR 0054): «Ho già un account», con la Casa, nome
-// e password, e «Ho un invito», con un invito o un QR d'ingresso.
+// Due strade (ADR 0054): «Ho un invito», per chi chiede di entrare, e «Ho già
+// un account», con il QR della Casa, nome e password. Il QR si inquadra
+// dall'app (`Scanner`) o con la fotocamera del telefono, che apre `estia://…`;
+// oppure si incolla il collegamento. Qualunque QR arrivi, ognuno porta alla
+// sua pagina, anche se si è presa l'altra strada.
 
 package org.estia.app.schermate
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,544 +44,476 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.text.Normalizer
+import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.estia.app.Casa
 import org.estia.app.Frasi
+import org.estia.app.aspetto.Pavimento
+import org.estia.app.aspetto.PulsanteLargo
+import org.estia.app.aspetto.Segni
 import org.estia.nucleo.ErroreNucleo
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import org.estia.nucleo.EsitoAccesso
 
-@Composable
-fun SchermataIngresso(casa: Casa) {
-    var modo by rememberSaveable { mutableStateOf("scelta") }
-    var casaDellAccount by rememberSaveable { mutableStateOf("") }
-    val arrivato by casa.collegamentoArrivato.collectAsState()
+/** Le pagine dopo il benvenuto. */
+internal enum class Passo {
+    /** Aprire l'invito, poi le tre domande. */
+    Invito, Nome, Password, Presentati,
 
-    // Il QR della Casa è per chi ha già un account; il resto va alla porta di
-    // chi entra la prima volta, che lo legge da sé.
-    LaunchedEffect(arrivato) {
-        val testo = arrivato?.trim() ?: return@LaunchedEffect
-        if (testo.startsWith("estia://casa?") || (modo == "account" && testo.startsWith("estia://invito?"))) {
-            casaDellAccount = testo
-            casa.collegamentoArrivato.value = null
-            modo = "account"
-        } else {
-            modo = "prima"
-        }
-    }
-
-    when (modo) {
-        "account" -> SchermataAccount(casa, casaDellAccount, { casaDellAccount = it }) { modo = "scelta" }
-        "prima" -> SchermataPrimaVolta(casa) { modo = "scelta" }
-        else -> Benvenuto(account = { modo = "account" }, primaVolta = { modo = "prima" })
-    }
+    /** Trovare la Casa, poi nome utente e password di sempre. */
+    Rientra, Credenziali,
 }
 
-/** Le due porte. */
-@Composable
-private fun Benvenuto(account: () -> Unit, primaVolta: () -> Unit) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding(),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            Modifier
-                .widthIn(max = 560.dp)
-                .fillMaxWidth()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Surface(
-                color = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.size(64.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Home, contentDescription = null, modifier = Modifier.size(34.dp))
-                }
+/**
+ * Un collegamento di ESTIA, anche in mezzo ad altro testo: chi riceve un
+ * invito copia spesso il messaggio intero.
+ */
+internal data class CollegamentoIngresso(val porta: Porta, val testo: String) {
+    enum class Porta {
+        /** `estia://casa`: dice solo dov'è la Casa. */
+        Casa,
+
+        /** `estia://invito`: chi non è ancora membro chiede di entrare. */
+        Invito,
+
+        /** `estia://ingresso`: il QR «Aggiungi un dispositivo», che entra da sé. */
+        Dispositivo,
+    }
+
+    companion object {
+        private val forma = Regex("""estia://(casa|invito|ingresso)\?[^\s<>"«»]+""")
+
+        fun leggi(testo: String): CollegamentoIngresso? {
+            val trovato = forma.find(testo) ?: return null
+            val porta = when (trovato.groupValues[1]) {
+                "casa" -> Porta.Casa
+                "invito" -> Porta.Invito
+                else -> Porta.Dispositivo
             }
-            Text(
-                Frasi.t("ingresso_app.benvenuto.titolo"),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                Frasi.t("ingresso_app.benvenuto.testo"),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Button(onClick = account, modifier = Modifier.fillMaxWidth()) {
-                Text(Frasi.t("ingresso_app.benvenuto.ho_un_account"), modifier = Modifier.padding(vertical = 6.dp))
-            }
-            OutlinedButton(onClick = primaVolta, modifier = Modifier.fillMaxWidth()) {
-                Text(Frasi.t("ingresso_app.benvenuto.prima_volta"), modifier = Modifier.padding(vertical = 6.dp))
-            }
-            Text(
-                Frasi.t("ingresso_app.benvenuto.prima_volta_nota"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+            return CollegamentoIngresso(porta, trovato.value)
         }
     }
 }
 
-/** «Ho già un account»: la Casa, poi nome e password. */
-@Composable
-private fun SchermataAccount(casa: Casa, collegamento: String, cambia: (String) -> Unit, indietro: () -> Unit) {
-    var username by rememberSaveable { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var inCorso by remember { mutableStateOf(false) }
-    var errore by remember { mutableStateOf<String?>(null) }
-    val ambito = rememberCoroutineScope()
+/**
+ * La forma di un nome utente, come `USERNAME_PATTERN` in packages/contracts:
+ * la Casa controlla comunque, qui serve a dirlo prima di mandare.
+ */
+internal object NomeUtente {
+    private val forma = Regex("^[a-z0-9][a-z0-9_.-]{1,30}[a-z0-9]$")
+    private val accenti = Regex("\\p{Mn}+")
+    private val altro = Regex("[^a-z0-9]+")
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding()
-            .imePadding(),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Column(
-            Modifier
-                .widthIn(max = 560.dp)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            TextButton(onClick = indietro) { Text(Frasi.t("comune.indietro")) }
-            Text(
-                Frasi.t("ingresso_app.account.titolo"),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                Frasi.t("ingresso_app.account.spiegazione"),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedTextField(
-                value = collegamento,
-                onValueChange = cambia,
-                label = { Text(Frasi.t("ingresso_app.collegamento_incolla")) },
-                placeholder = { Text("estia://casa?…") },
-                maxLines = 4,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.None,
-                    autoCorrectEnabled = false,
-                    keyboardType = KeyboardType.Uri,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = username,
-                onValueChange = { username = it },
-                label = { Text(Frasi.t("ingresso_app.invito.username")) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
-                label = { Text(Frasi.t("ingresso_app.account.password")) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            errore?.let { RiquadroErrore(it) }
-            Button(
-                onClick = {
-                    if (inCorso) return@Button
-                    inCorso = true
-                    errore = null
-                    ambito.launch {
-                        try {
-                            casa.accedi(collegamento, username, password)
-                        } catch (e: ErroreNucleo.Formato) {
-                            errore = Frasi.t("ingresso_app.account.casa_non_valida")
-                        } catch (e: ErroreNucleo.Casa) {
-                            errore = when (codiceDellaCasa(e)) {
-                                "invalid_credentials" -> Frasi.t("errori.invalid_credentials")
-                                else -> Frasi.t("ingresso_app.non_raggiungibile")
-                            }
-                        } catch (e: Exception) {
-                            errore = Frasi.t("ingresso_app.non_raggiungibile")
-                        } finally {
-                            inCorso = false
-                        }
-                    }
-                },
-                enabled = !inCorso && collegamento.isNotBlank() && username.isNotBlank() && password.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    Frasi.t(if (inCorso) "ingresso_app.collego" else "ingresso_app.account.continua"),
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(vertical = 6.dp),
-                )
-            }
-        }
-    }
+    fun vale(testo: String): Boolean = forma.matches(testo)
+
+    /** «Sara Lodi» diventa «sara.lodi». */
+    fun proposto(nome: String): String = Normalizer.normalize(nome, Normalizer.Form.NFD)
+        .replace(accenti, "")
+        .lowercase(Locale.ROOT)
+        .replace(altro, ".")
+        .trim('.')
+        .take(32)
+        .trimEnd('.')
+}
+
+private const val PASSWORD_MINIMA = 12
+
+private enum class Spiegazione(val titolo: String, vararg val paragrafi: String) {
+    SenzaInvito(
+        "ingresso_passi.senza_invito.titolo",
+        "ingresso_passi.senza_invito.uno",
+        "ingresso_passi.senza_invito.due",
+        "ingresso_passi.senza_invito.tre",
+    ),
+    SenzaQr("ingresso_passi.senza_qr.titolo", "ingresso_passi.senza_qr.uno", "ingresso_passi.senza_qr.due", "ingresso_passi.senza_qr.tre"),
+    Dimenticata("ingresso_passi.dimenticata.titolo", "ingresso_passi.dimenticata.uno", "ingresso_passi.dimenticata.due"),
 }
 
 @Composable
-private fun RiquadroErrore(testo: String) {
-    Surface(
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text(testo, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
-    }
-}
+fun SchermataIngresso(casa: Casa) = Ingresso(casa, emptyList())
 
-/** «Ho un invito»: un invito, o il QR di un dispositivo già dentro. */
+/** `inizio` serve alle foto di prova: di solito si parte dal benvenuto. */
 @Composable
-private fun SchermataPrimaVolta(casa: Casa, indietro: () -> Unit) {
+internal fun Ingresso(casa: Casa, inizio: List<Passo>) {
+    var percorso by rememberSaveable { mutableStateOf(inizio) }
     var collegamento by rememberSaveable { mutableStateOf("") }
+    // Ciò che si sta scrivendo nel campo, prima che diventi un collegamento.
+    var incollato by rememberSaveable { mutableStateOf("") }
+    var nome by rememberSaveable { mutableStateOf("") }
+    var username by rememberSaveable { mutableStateOf("") }
+    // Il nome utente segue il nome finché non lo si tocca.
+    var usernameScelto by rememberSaveable { mutableStateOf(false) }
+    // La password non si scrive nello stato che Android conserva.
+    var password by remember { mutableStateOf("") }
+    var messaggio by rememberSaveable { mutableStateOf("") }
     var inCorso by remember { mutableStateOf(false) }
     var errore by remember { mutableStateOf<String?>(null) }
-    var username by rememberSaveable { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var nome by rememberSaveable { mutableStateOf("") }
-    var messaggio by rememberSaveable { mutableStateOf("") }
-    // Un QR d'invito: chi non è ancora membro chiede di entrare.
-    val conInvito = collegamento.trim().startsWith("estia://invito?")
+    var scanner by remember { mutableStateOf(false) }
+    var spiega by remember { mutableStateOf<Spiegazione?>(null) }
     val ambito = rememberCoroutineScope()
     val arrivato by casa.collegamentoArrivato.collectAsState()
 
-    fun collega() {
+    LaunchedEffect(Unit) {
+        // Android ha chiuso l'app a metà: la password va scritta di nuovo.
+        if (percorso.lastOrNull() == Passo.Presentati && password.isEmpty()) percorso = percorso - Passo.Presentati
+    }
+
+    fun vai(passo: Passo) {
+        // Due tocchi veloci non aprono due pagine.
+        if (percorso.lastOrNull() == passo) return
+        errore = null
+        percorso = percorso + passo
+    }
+
+    /** Torna a una pagina di prima, con l'errore da mostrare lì. */
+    fun torna(passi: List<Passo>, testo: String) {
+        percorso = passi
+        errore = testo
+    }
+
+    fun indietro() {
+        if (inCorso) return
+        errore = null
+        percorso = percorso.dropLast(1)
+    }
+
+    /** Una chiamata alla Casa alla volta, con l'errore detto da chi la fa. */
+    fun prova(azione: suspend () -> Unit, seFallisce: (Exception) -> Unit) {
         if (inCorso) return
         inCorso = true
         errore = null
         ambito.launch {
-            if (conInvito) {
-                try {
-                    casa.chiediDiEntrare(collegamento, username, password, nome, messaggio)
-                } catch (e: ErroreNucleo.InvitoNonAccettato) {
-                    errore = Frasi.t("ingresso_app.invito.non_accettato")
-                } catch (e: ErroreNucleo.Formato) {
-                    errore = Frasi.t("ingresso_app.invito.non_accettato")
-                } catch (e: ErroreNucleo.Casa) {
-                    errore = when (codiceDellaCasa(e)) {
-                        "username_taken" -> Frasi.t("errori.username_taken")
-                        "invite_requests_full" -> Frasi.t("errori.invite_requests_full")
-                        else -> Frasi.t("ingresso_app.invito.non_accettato")
-                    }
-                } catch (e: Exception) {
-                    errore = Frasi.t("ingresso_app.non_raggiungibile")
-                } finally {
-                    inCorso = false
-                }
-                return@launch
-            }
             try {
-                casa.entra(collegamento)
-            } catch (e: ErroreNucleo.CodiceNonAccettato) {
-                // La Casa non dice perché ha rifiutato, e nemmeno l'app lo inventa.
-                errore = Frasi.t("ingresso_app.non_accettato")
-            } catch (e: ErroreNucleo.Formato) {
-                errore = Frasi.t("ingresso_app.non_accettato")
+                azione()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                errore = Frasi.t("ingresso_app.non_raggiungibile")
+                seFallisce(e)
             } finally {
                 inCorso = false
             }
         }
     }
 
+    /** Il QR «Aggiungi un dispositivo». */
+    fun entra() = prova({ casa.entra(collegamento) }) { e ->
+        // La Casa non dice perché ha rifiutato, e nemmeno l'app lo inventa.
+        errore = Frasi.t(
+            if (e is ErroreNucleo.CodiceNonAccettato || e is ErroreNucleo.Formato) {
+                "ingresso_app.non_accettato"
+            } else {
+                "ingresso_app.non_raggiungibile"
+            },
+        )
+    }
+
+    fun chiediDiEntrare() = prova({
+        casa.chiediDiEntrare(collegamento, username, password, nome.trim(), messaggio.trim())
+    }) { e ->
+        when {
+            e is ErroreNucleo.Casa && codiceDellaCasa(e) == "username_taken" ->
+                torna(listOf(Passo.Invito, Passo.Nome), Frasi.t("errori.username_taken"))
+            e is ErroreNucleo.Casa && codiceDellaCasa(e) == "invite_requests_full" -> errore = Frasi.t("errori.invite_requests_full")
+            e is ErroreNucleo.InvitoNonAccettato || e is ErroreNucleo.Formato || e is ErroreNucleo.Casa ->
+                torna(listOf(Passo.Invito), Frasi.t("ingresso_app.invito.non_accettato"))
+            else -> errore = Frasi.t("ingresso_app.non_raggiungibile")
+        }
+    }
+
+    fun entraNellAccount() = prova({ casa.accedi(collegamento, username, password) }) { e ->
+        when {
+            e is ErroreNucleo.Formato -> torna(listOf(Passo.Rientra), Frasi.t("ingresso_app.account.casa_non_valida"))
+            e is ErroreNucleo.Casa && codiceDellaCasa(e) == "invalid_credentials" -> errore = Frasi.t("errori.invalid_credentials")
+            else -> errore = Frasi.t("ingresso_app.non_raggiungibile")
+        }
+    }
+
+    /** Un collegamento inquadrato, incollato o aperto da fuori. */
+    fun arriva(testo: String) {
+        if (inCorso) return
+        errore = null
+        val letto = CollegamentoIngresso.leggi(testo)
+        if (letto == null) {
+            incollato = testo
+            val dove = percorso.lastOrNull()
+            torna(
+                if (dove == Passo.Invito || dove == Passo.Rientra) percorso else listOf(Passo.Invito),
+                Frasi.t("ingresso_passi.non_estia"),
+            )
+            return
+        }
+        incollato = ""
+        collegamento = letto.testo
+        when (letto.porta) {
+            CollegamentoIngresso.Porta.Casa -> percorso = listOf(Passo.Rientra, Passo.Credenziali)
+            // Con un account, anche un invito dice soltanto dov'è la Casa.
+            CollegamentoIngresso.Porta.Invito -> percorso =
+                if (percorso.firstOrNull() == Passo.Rientra) listOf(Passo.Rientra, Passo.Credenziali) else listOf(Passo.Invito, Passo.Nome)
+            CollegamentoIngresso.Porta.Dispositivo -> {
+                val dove = percorso.lastOrNull()
+                if (dove != Passo.Invito && dove != Passo.Rientra) percorso = listOf(Passo.Rientra)
+                entra()
+            }
+        }
+    }
+
     LaunchedEffect(arrivato) {
         val testo = arrivato ?: return@LaunchedEffect
-        collegamento = testo
         casa.collegamentoArrivato.value = null
-        // Un QR d'invito aspetta il modulo; quello d'ingresso entra subito.
-        if (!testo.trim().startsWith("estia://invito?")) collega()
+        arriva(testo)
     }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding()
-            .imePadding(),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Column(
-            Modifier
-                .widthIn(max = 560.dp)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            TextButton(onClick = indietro) { Text(Frasi.t("comune.indietro")) }
-            Surface(
-                color = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.size(64.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Home, contentDescription = null, modifier = Modifier.size(34.dp))
+    BackHandler(enabled = percorso.isNotEmpty() && !scanner, onBack = ::indietro)
+
+    val trova: @Composable ColumnScope.(String) -> Unit = { esempio ->
+        PulsanteLargo(Frasi.t("ingresso_app.scanner.apri"), { scanner = true }, acceso = !inCorso, icona = Segni.Qr)
+        CampoDiPasso(
+            Frasi.t("ingresso_app.collegamento_incolla"),
+            incollato,
+            { incollato = it },
+            esempio = esempio,
+            acceso = !inCorso,
+            tastiera = KeyboardOptions(
+                capitalization = KeyboardCapitalization.None,
+                autoCorrectEnabled = false,
+                keyboardType = KeyboardType.Uri,
+                imeAction = ImeAction.Go,
+            ),
+            onInvio = { if (incollato.isNotBlank()) arriva(incollato) },
+            accanto = { Incolla(acceso = !inCorso) { arriva(it) } },
+        )
+        if (inCorso) StoCollegando()
+        errore?.let { AvvisoErrore(it) }
+    }
+
+    AnimatedContent(
+        targetState = percorso,
+        transitionSpec = {
+            val avanti = targetState.size >= initialState.size
+            val passo = tween<IntOffset>(300, easing = FastOutSlowInEasing)
+            slideInHorizontally(passo) { if (avanti) it else -it / 4 } togetherWith
+                slideOutHorizontally(passo) { if (avanti) -it / 4 else it } using null
+        },
+        contentKey = { it.lastOrNull() },
+        label = "passo",
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+    ) { qui ->
+        when (qui.lastOrNull()) {
+            null -> Benvenuto(
+                onInvito = { vai(Passo.Invito) },
+                onAccount = { vai(Passo.Rientra) },
+                onSenzaInvito = { spiega = Spiegazione.SenzaInvito },
+            )
+            Passo.Invito -> PaginaDiPasso("ingresso_passi.invito.titolo", "ingresso_passi.invito.testo", ::indietro) {
+                trova("estia://invito?…")
+            }
+            Passo.Nome -> {
+                val completo = nome.isNotBlank() && NomeUtente.vale(username) && errore == null
+                val sulNome = remember { FocusRequester() }
+                val sulloUsername = remember { FocusRequester() }
+                LaunchedEffect(Unit) {
+                    delay(350)
+                    runCatching { if (errore != null) sulloUsername.requestFocus() else if (nome.isEmpty()) sulNome.requestFocus() }
                 }
-            }
-
-            Text(
-                Frasi.t(if (conInvito) "ingresso_app.invito.titolo" else "ingresso_app.titolo"),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                Frasi.t(if (conInvito) "ingresso_app.invito.spiegazione" else "ingresso_app.spiegazione"),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            OutlinedTextField(
-                value = collegamento,
-                onValueChange = { collegamento = it },
-                label = { Text(Frasi.t("ingresso_app.collegamento")) },
-                placeholder = { Text("estia://ingresso?…") },
-                maxLines = 4,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.None,
-                    autoCorrectEnabled = false,
-                    keyboardType = KeyboardType.Uri,
-                    imeAction = ImeAction.Go,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            if (conInvito) {
-                OutlinedTextField(
-                    value = username,
-                    onValueChange = { username = it },
-                    label = { Text(Frasi.t("ingresso_app.invito.username")) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.None,
-                        autoCorrectEnabled = false,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text(Frasi.t("ingresso_app.invito.password")) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = nome,
-                    onValueChange = { nome = it },
-                    label = { Text(Frasi.t("ingresso_app.invito.nome")) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = messaggio,
-                    onValueChange = { messaggio = it },
-                    label = { Text(Frasi.t("ingresso_app.invito.messaggio")) },
-                    maxLines = 3,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
-            errore?.let {
-                Surface(
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                PaginaDiPasso(
+                    "ingresso_passi.nome.titolo",
+                    "ingresso_passi.nome.testo",
+                    ::indietro,
+                    piede = { PulsanteLargo(Frasi.t("ingresso_app.account.continua"), { vai(Passo.Password) }, acceso = completo) },
                 ) {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
+                    CampoDiPasso(
+                        Frasi.t("ingresso_passi.nome.campo"),
+                        nome,
+                        {
+                            nome = it
+                            if (!usernameScelto) username = NomeUtente.proposto(it)
+                        },
+                        esempio = Frasi.t("ingresso_passi.nome.esempio"),
+                        contenuto = ContentType.PersonFullName,
+                        tastiera = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Words,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Next,
+                        ),
+                        fuoco = sulNome,
+                    )
+                    CampoDiPasso(
+                        Frasi.t("ingresso_app.invito.username"),
+                        username,
+                        {
+                            if (it != username) {
+                                username = it.lowercase(Locale.ROOT)
+                                usernameScelto = it.isNotEmpty()
+                                errore = null
+                            }
+                        },
+                        contenuto = ContentType.NewUsername,
+                        tastiera = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.None,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Next,
+                        ),
+                        onInvio = { if (completo) vai(Passo.Password) },
+                        fuoco = sulloUsername,
+                        aiuto = errore?.let { Aiuto.No(it) }
+                            ?: if (username.isEmpty() || NomeUtente.vale(username)) {
+                                Aiuto.Testo(Frasi.t("ingresso_passi.username.aiuto"))
+                            } else {
+                                Aiuto.No(Frasi.t("ingresso_passi.username.non_vale"))
+                            },
+                    )
                 }
             }
-
-            Button(
-                onClick = { collega() },
-                enabled = !inCorso && collegamento.isNotBlank() &&
-                    (!conInvito || (username.isNotBlank() && password.length >= 12)),
-                modifier = Modifier.fillMaxWidth(),
+            Passo.Password -> {
+                val basta = password.length >= PASSWORD_MINIMA
+                PaginaDiPasso(
+                    "ingresso_passi.password.titolo",
+                    "ingresso_passi.password.testo",
+                    ::indietro,
+                    piede = { PulsanteLargo(Frasi.t("ingresso_app.account.continua"), { vai(Passo.Presentati) }, acceso = basta) },
+                ) {
+                    CampoPassword(
+                        password,
+                        { password = it },
+                        nuova = true,
+                        onInvio = { if (basta) vai(Passo.Presentati) },
+                        fuocoSubito = true,
+                        aiuto = when {
+                            basta -> Aiuto.Si(Frasi.t("ingresso_passi.password.basta"))
+                            password.isEmpty() -> Aiuto.Testo(Frasi.t("ingresso_passi.password.minimo"))
+                            else -> Aiuto.Testo(Frasi.n("ingresso_passi.password.manca", PASSWORD_MINIMA - password.length))
+                        },
+                    )
+                }
+            }
+            Passo.Presentati -> PaginaDiPasso(
+                "ingresso_passi.presentati.titolo",
+                "ingresso_passi.presentati.testo",
+                ::indietro,
+                piede = {
+                    PulsanteCheAspetta("ingresso_passi.presentati.invia", "ingresso_app.invito.invio", inCorso, onClick = ::chiediDiEntrare)
+                },
             ) {
-                Text(
-                    when {
-                        conInvito && inCorso -> Frasi.t("ingresso_app.invito.invio")
-                        conInvito -> Frasi.t("ingresso_app.invito.chiedi")
-                        inCorso -> Frasi.t("ingresso_app.collego")
-                        else -> Frasi.t("ingresso_app.collega")
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(vertical = 6.dp),
+                CampoDiPasso(
+                    Frasi.t("ingresso_passi.presentati.campo"),
+                    messaggio,
+                    { messaggio = it },
+                    esempio = Frasi.t("ingresso_passi.presentati.esempio"),
+                    acceso = !inCorso,
+                    righe = 4,
+                    tastiera = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
+                errore?.let { AvvisoErrore(it) }
+            }
+            Passo.Rientra -> PaginaDiPasso("ingresso_passi.rientra.titolo", "ingresso_passi.rientra.testo", ::indietro) {
+                trova("estia://casa?…")
+                PulsanteDiTesto("ingresso_passi.senza_qr") { spiega = Spiegazione.SenzaQr }
+            }
+            Passo.Credenziali -> {
+                val pronte = username.isNotBlank() && password.isNotEmpty() && !inCorso
+                val sulloUsername = remember { FocusRequester() }
+                LaunchedEffect(Unit) {
+                    delay(350)
+                    if (username.isEmpty()) runCatching { sulloUsername.requestFocus() }
+                }
+                PaginaDiPasso(
+                    "ingresso_app.account.titolo",
+                    "ingresso_passi.credenziali.testo",
+                    ::indietro,
+                    piede = {
+                        PulsanteCheAspetta(
+                            "ingresso_app.account.continua",
+                            "ingresso_app.collego",
+                            inCorso,
+                            acceso = pronte,
+                            onClick = ::entraNellAccount,
+                        )
+                    },
+                ) {
+                    CampoDiPasso(
+                        Frasi.t("ingresso_app.invito.username"),
+                        username,
+                        { username = it },
+                        contenuto = ContentType.Username,
+                        acceso = !inCorso,
+                        tastiera = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.None,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Next,
+                        ),
+                        fuoco = sulloUsername,
+                    )
+                    CampoPassword(
+                        password,
+                        { password = it },
+                        nuova = false,
+                        acceso = !inCorso,
+                        onInvio = { if (pronte) entraNellAccount() },
+                        aiuto = errore?.let { Aiuto.No(it) },
+                    )
+                    PulsanteDiTesto("ingresso_passi.dimenticata") { spiega = Spiegazione.Dimenticata }
+                }
             }
         }
     }
-}
 
-/**
- * Dopo la domanda con invito: l'amministratore deve ancora decidere. L'app
- * riprova da sola; da qui si può controllare subito o smettere di aspettare.
- */
-@Composable
-fun SchermataInAttesa(casa: Casa) {
-    val accesso by casa.accesso.collectAsState()
-    accesso?.let {
-        SchermataConferma(casa, it)
-        return
+    spiega?.let { quale -> FoglioSpiega(quale.titolo, quale.paragrafi.toList()) { spiega = null } }
+    if (scanner) {
+        Scanner(
+            onChiudi = { scanner = false },
+            onTrovato = {
+                scanner = false
+                arriva(it)
+            },
+        )
     }
-    SchermataAttesaInvito(casa)
 }
 
-/**
- * «Ho già un account»: il numero da toccare sul dispositivo vecchio
- * (ADR 0054), o le altre due strade quando non ce n'è nessuno.
- */
 @Composable
-private fun SchermataConferma(casa: Casa, accesso: EsitoAccesso) {
-    var codice by remember { mutableStateOf(false) }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding(),
-        contentAlignment = Alignment.TopCenter,
-    ) {
+private fun Benvenuto(onInvito: () -> Unit, onAccount: () -> Unit, onSenzaInvito: () -> Unit) {
+    val pulsanti: @Composable ColumnScope.() -> Unit = {
+        PulsanteLargo(Frasi.t("ingresso_app.benvenuto.prima_volta"), onInvito)
+        PulsanteLargo(Frasi.t("ingresso_app.benvenuto.ho_un_account"), onAccount, tenue = true)
+        TextButton(onSenzaInvito, Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)) {
+            Text(Frasi.t("ingresso_passi.senza_invito"), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+        }
+    }
+    val fissi = piedeFisso()
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
-            Modifier
-                .widthIn(max = 560.dp)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                Frasi.t("ingresso_app.conferma.titolo"),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            val numero = accesso.numero
-            if (numero != null && accesso.dispositivi.isNotEmpty()) {
-                Text(
-                    Frasi.t("ingresso_app.conferma.testo", mapOf("dispositivi" to accesso.dispositivi.joinToString(", "))),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    numero.toString(),
-                    style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.semantics {
-                        contentDescription = Frasi.t("ingresso_app.conferma.numero", mapOf("numero" to numero.toString()))
-                    },
-                )
-                CircularProgressIndicator()
-            } else {
-                Text(
-                    Frasi.t("ingresso_app.conferma.nessun_dispositivo"),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            if (accesso.recupero) {
-                OutlinedButton(onClick = { codice = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(Frasi.t("ingresso_app.conferma.usa_codice"), modifier = Modifier.padding(vertical = 6.dp))
-                }
-            }
-            Text(
-                Frasi.t("ingresso_app.conferma.amministratore"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            TextButton(onClick = { casa.smettiDiAspettare() }) {
-                Text(Frasi.t("ingresso_app.attesa.annulla"))
-            }
-        }
-    }
-    if (codice) DialogoUsaCodice(casa) { codice = false }
-}
-
-@Composable
-private fun SchermataAttesaInvito(casa: Casa) {
-    var controllo by remember { mutableStateOf(false) }
-    var dettagli by remember { mutableStateOf(false) }
-    val ambito = rememberCoroutineScope()
-
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding(),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Column(
-            Modifier
-                .widthIn(max = 560.dp)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            Text(
-                Frasi.t("ingresso_app.attesa.titolo"),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                Frasi.t("ingresso_app.attesa.testo"),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Button(
-                onClick = {
-                    controllo = true
-                    ambito.launch {
-                        casa.controllaRichiesta()
-                        controllo = false
-                    }
-                },
-                enabled = !controllo,
-                modifier = Modifier.fillMaxWidth(),
+            Pavimento("estia", Modifier.fillMaxWidth().height(300.dp))
+            Column(
+                Modifier.widthIn(max = LARGHEZZA).fillMaxWidth().padding(horizontal = 20.dp).padding(top = 28.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    Frasi.t("ingresso_app.attesa.controlla"),
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(vertical = 6.dp),
+                    Frasi.t("ingresso_passi.benvenuto.titolo"),
+                    style = MaterialTheme.typography.headlineLarge.copy(fontSize = 36.sp, lineHeight = 41.sp),
+                    modifier = Modifier.semantics { heading() },
                 )
+                Text(
+                    Frasi.t("ingresso_passi.benvenuto.testo"),
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 19.sp, lineHeight = 26.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (!fissi) pulsanti()
             }
-            TextButton(onClick = { casa.smettiDiAspettare() }, modifier = Modifier.fillMaxWidth()) {
-                Text(Frasi.t("ingresso_app.attesa.annulla"))
-            }
-            TextButton(onClick = { dettagli = !dettagli }, modifier = Modifier.fillMaxWidth()) {
-                Text(Frasi.t("app_ui.diagnostica"))
-            }
-            if (dettagli) ContenutoDiagnostica(casa)
         }
+        if (fissi) Piede(pulsanti)
     }
 }

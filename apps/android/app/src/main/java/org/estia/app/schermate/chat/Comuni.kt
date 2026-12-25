@@ -6,9 +6,7 @@ package org.estia.app.schermate.chat
 
 import android.content.Context
 import android.text.format.DateFormat
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,6 +31,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -46,8 +45,10 @@ import java.time.format.FormatStyle
 import java.util.Locale
 import org.estia.app.Frasi
 import org.estia.app.aspetto.Atkinson
+import org.estia.app.aspetto.LocalNotte
 import org.estia.app.schermate.coloriAvatar
 import org.estia.app.schermate.coloriAvatarScuri
+import org.estia.app.schermate.sociale.PostCondiviso
 import org.estia.nucleo.Conversazione
 import org.estia.nucleo.Io
 import org.estia.nucleo.Messaggio
@@ -77,7 +78,7 @@ internal fun nomeNellaConversazione(c: Conversazione, membro: String?): String {
 
 /** Ciò che una riga dice di sé in un'anteprima: il testo, o perché non c'è. */
 internal fun anteprima(m: Messaggio): String = when (m.stato) {
-    StatoMessaggio.LETTO -> m.testo ?: ""
+    StatoMessaggio.LETTO -> PostCondiviso.inBreve(m.testo ?: "")
     StatoMessaggio.NON_SI_APRE -> Frasi.t("messaggi.non_si_apre.titolo")
     StatoMessaggio.NON_DISPONIBILE -> Frasi.t("messaggi.non_disponibile.titolo")
 }
@@ -154,7 +155,7 @@ internal fun iniziali(nome: String): String {
 internal fun coloriDi(chiave: String): Pair<Color, Color> {
     var somma = 0
     for (c in chiave) somma = (somma * 31 + c.code) and 0xFFFF
-    val tavolozza = if (isSystemInDarkTheme()) coloriAvatarScuri else coloriAvatar
+    val tavolozza = if (LocalNotte.current) coloriAvatarScuri else coloriAvatar
     return tavolozza[somma % tavolozza.size]
 }
 

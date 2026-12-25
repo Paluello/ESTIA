@@ -9,7 +9,11 @@
 .sito {
   position: fixed;
   inset: 0;
+  /* `clip`, non `hidden`: con `hidden` il browser può ancora farlo scorrere da
+     solo, quando un campo prende il fuoco mentre il pannello sta entrando, e
+     tutta la scena resta spostata. */
   overflow: hidden;
+  overflow: clip;
   background: var(--p-terra);
 }
 
@@ -168,6 +172,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  overflow: clip;
   border-radius: 16px;
   background: var(--surface);
   color: var(--text);
@@ -314,6 +319,14 @@
   box-shadow: none;
 }
 
+.sito__foglio > .column > .card > form {
+  margin-block-start: var(--s-5);
+}
+
+.sito__foglio > .column > .card ~ p {
+  margin-block-start: var(--s-4);
+}
+
 .sito__foglio > .column > .card + .card {
   padding-block-start: var(--s-5);
   border-block-start: 1px solid var(--border);
@@ -371,6 +384,21 @@
     border-radius: 18px 18px 0 0;
     padding-block-end: env(safe-area-inset-bottom);
     transform: translateY(110%);
+  }
+}
+
+/* Da chi è sulla soglia la vista non deve mostrare niente: il pannello prende
+   lo spazio che gli serve, così i pulsanti non finiscono sotto il bordo. */
+@media (max-width: 760px) {
+  .sito[data-vista="soglia"] .sito__foglio {
+    block-size: auto;
+    min-block-size: 60%;
+    max-block-size: 82%;
+  }
+
+  .sito[data-vista="soglia"] .sito__foglio > .column,
+  .sito[data-vista="soglia"] .sito__foglio > .porta {
+    flex: 1 1 auto;
   }
 }
 

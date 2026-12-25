@@ -36,8 +36,8 @@ struct DestinazioniEstia: ViewModifier {
             .navigationDestination(for: RiferimentoPersona.self) { chi in
                 SchermataPersona(chi: chi)
             }
-            .navigationDestination(for: Post.self) { post in
-                PaginaPost(post: post)
+            .navigationDestination(for: PostAperto.self) { aperto in
+                PaginaPost(aperto)
             }
             .navigationDestination(for: PaginaEstia.self) { pagina in
                 switch pagina {

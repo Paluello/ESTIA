@@ -32,7 +32,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -86,9 +85,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.estia.app.Casa
 import org.estia.app.Frasi
-import org.estia.app.schermate.sociale.Chi
 import org.estia.app.InUscita
+import org.estia.app.aspetto.Segni
 import org.estia.app.schermate.InfoGruppo
+import org.estia.app.schermate.sociale.CartolinaPost
+import org.estia.app.schermate.sociale.Chi
+import org.estia.app.schermate.sociale.PostAperto
 import org.estia.nucleo.Apertura
 import org.estia.nucleo.Conversazione
 import org.estia.nucleo.ErroreNucleo
@@ -156,6 +158,7 @@ internal fun SchermataConversazione(
     nomiCase: Map<String, String> = emptyMap(),
     // Nelle conversazioni a due, il titolo porta al profilo dell'altra persona.
     onApriPersona: (Chi) -> Unit = {},
+    onApriPost: (PostAperto) -> Unit = {},
 ) {
     var messaggi by remember { mutableStateOf<List<Messaggio>>(emptyList()) }
     var ultimaPagina by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -573,7 +576,7 @@ internal fun SchermataConversazione(
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onIndietro) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Frasi.t("messaggi.torna_elenco"))
+                        Icon(Segni.Indietro, contentDescription = Frasi.t("messaggi.torna_elenco"))
                     }
                 },
                 title = {
@@ -695,6 +698,7 @@ internal fun SchermataConversazione(
                                     onRitira = { daRitirare = m },
                                     onCitazione = { vaiA(it) },
                                     onNonInviato = { nonPartito = riga.locale },
+                                    cartolina = { CartolinaPost(casa, it, io?.casa, onApriPost) },
                                 )
                             }
                         }

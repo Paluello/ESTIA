@@ -34,15 +34,19 @@ enum Demo {
     private static func post(
         _ id: String, _ nome: String, _ utente: String, _ testo: String, ore: Double,
         ambito: String = "local", cuori: Int = 0, amato: Bool = false, risposte: Int = 0,
-        foto: Bool = false, casa: [String: String]? = nil
+        foto: Int = 0, casa: [String: String]? = nil
     ) -> [String: Any] {
         var p: [String: Any] = [
             "id": id, "author": ["id": utente, "username": utente, "displayName": nome],
             "body": testo, "scope": ambito, "createdAt": fa(ore), "likeCount": cuori, "liked": amato,
             "commentCount": risposte, "canDelete": utente == "mattia",
         ]
-        if foto {
-            p["images"] = [["id": "foto-\(id)", "width": 1200, "height": 880, "altText": "Una foto di prova"]]
+        if foto > 0 {
+            // Orizzontale, verticale, quadrata: la striscia le tiene alte uguale.
+            let misure = [(1200, 880), (880, 1200), (1000, 1000)]
+            p["images"] = (0..<foto).map { i -> [String: Any] in
+                ["id": "foto-\(id)-\(i)", "width": misure[i % 3].0, "height": misure[i % 3].1, "altText": "Una foto di prova"]
+            }
         }
         if let casa {
             p["remoto"] = ["instanceKey": casa["instanceKey"]!, "istanza": casa["istanza"]!,
@@ -52,13 +56,13 @@ enum Demo {
     }
 
     private static let inCasa = [
-        post("p1", "Marta Riva", "marta", "La caldaia è ripartita. Se stasera l'acqua torna fredda, scrivetemi prima di chiamare il tecnico.", ore: 0.4, cuori: 6, amato: true, risposte: 3),
-        post("p2", "Giulio Ferri", "giulio", "Il gatto del secondo piano ha scelto il mio davanzale.", ore: 3, cuori: 9, risposte: 2, foto: true),
+        post("p1", "Marta Riva", "marta", "La caldaia è ripartita. Se stasera l'acqua torna fredda, scrivetemi prima di chiamare il tecnico.", ore: 0.4, cuori: 6, amato: true, risposte: 5),
+        post("p2", "Giulio Ferri", "giulio", "Il gatto del secondo piano ha scelto il mio davanzale.", ore: 3, cuori: 9, risposte: 2, foto: 1),
         post("p3", "Mattia", "mattia", "Sabato metto ordine in cantina. Chi ha roba lì sotto passi a dirmelo.", ore: 20, cuori: 4),
     ]
     private static let inRete = [
         post("r1", "Bruno Costa", "bruno", "In officina è arrivato un tornio del 1961. Domenica lo accendiamo, chi vuole viene a sentirlo.", ore: 1, ambito: "followers", cuori: 12, risposte: 4, casa: stadera),
-        post("r2", "Mattia", "mattia", "Rifatto il pavimento del ballatoio, un mattone alla volta. Ci ho messo tre settimane.", ore: 26, ambito: "followers", cuori: 19, amato: true, risposte: 1, foto: true),
+        post("r2", "Mattia", "mattia", "Rifatto il pavimento del ballatoio, un mattone alla volta. Ci ho messo tre settimane.", ore: 26, ambito: "followers", cuori: 19, amato: true, risposte: 1, foto: 3),
     ]
 
     private static func persona(
@@ -106,7 +110,11 @@ enum Demo {
                 corpo = ["posts": rete ? [inRete[1]] : inCasa]
             }
         case "/api/v1/profiles/mattia/posts":
-            corpo = ["posts": rete ? [inRete[1]] : [inCasa[2]]]
+            // Tanti post con foto, per vedere la griglia piena.
+            let conFoto = (1...11).map { n -> [String: Any] in
+                post("g\(n)", "Mattia", "mattia", "Il cortile, giorno \(n).", ore: 24 * Double(n), cuori: n, foto: n % 4 == 0 ? 2 : 1)
+            }
+            corpo = ["posts": rete ? [inRete[1]] : [inCasa[2]] + conFoto]
         case "/api/v1/remote/officina-stadera/bruno/posts":
             corpo = ["posts": [inRete[0]]]
         case "/api/v1/profiles/mattia":
@@ -138,12 +146,32 @@ enum Demo {
                 "nuove": 0, "altrove": 0]
         case "/api/v1/notifiche/nuove":
             corpo = ["nuove": 2, "istanza": 1, "rete": 1]
+        case "/api/v1/posts/p2":
+            corpo = inCasa[1]
         case "/api/v1/posts/p1/comments":
             corpo = ["comments": [
                 ["id": "c1", "author": ["id": "nadia", "username": "nadia", "displayName": "Nadia Haddad"],
                  "body": "Al terzo è tiepida, ma va.", "createdAt": fa(0.3), "likeCount": 1],
                 ["id": "c2", "parentId": "c1", "author": ["id": "marta", "username": "marta", "displayName": "Marta Riva"],
                  "body": "Dalle ancora mezz'ora.", "createdAt": fa(0.2)],
+                ["id": "c3", "parentId": "c2", "author": ["id": "nadia", "username": "nadia", "displayName": "Nadia Haddad"],
+                 "body": "Adesso scotta. Grazie!", "createdAt": fa(0.1), "likeCount": 2, "liked": true],
+                ["id": "c4", "parentId": "c1", "author": ["id": "pietro", "username": "pietro", "displayName": "Pietro Sala"],
+                 "body": "Anche da me.", "createdAt": fa(0.15)],
+                ["id": "c5", "author": ["id": "giulio", "username": "giulio", "displayName": "Giulio Ferri"],
+                 "body": "Il numero del tecnico è sulla porta della cantina, se serve.", "createdAt": fa(0.25), "likeCount": 3],
+            ]]
+        case "/api/v1/posts/p2/comments":
+            corpo = ["comments": [
+                ["id": "c6", "author": ["id": "marta", "username": "marta", "displayName": "Marta Riva"],
+                 "body": "Ieri era sul mio. Fa il giro.", "createdAt": fa(2.5), "likeCount": 4],
+                ["id": "c7", "author": ["id": "lucia", "username": "lucia", "displayName": "Lucia Conti"],
+                 "body": "Si chiama Brace, se vi serve chiamarlo.", "createdAt": fa(2)],
+            ]]
+        case "/api/v1/posts/r2/comments":
+            corpo = ["comments": [
+                ["id": "c8", "author": ["id": "marta", "username": "marta", "displayName": "Marta Riva"],
+                 "body": "Adesso ci si cammina volentieri.", "createdAt": fa(20), "likeCount": 2],
             ]]
         case "/api/v1/admin/invites":
             corpo = ["code": "prova", "joinUrl": "https://esempio.invalid/entra", "qr": "estia://invito?prova=1"]
@@ -158,7 +186,10 @@ enum Demo {
         let formato = UIGraphicsImageRendererFormat()
         formato.scale = 1
         return UIGraphicsImageRenderer(size: lato, format: formato).jpegData(withCompressionQuality: 0.8) { ctx in
-            UIColor(esadecimale: percorso.contains("p2") ? 0x8DA6A0 : 0xA35A3C).setFill()
+            // Un colore per foto, sempre lo stesso.
+            let colori: [UInt32] = [0xA35A3C, 0x8DA6A0, 0x5C7A94, 0xC29A4B, 0x6F8256]
+            let somma = percorso.unicodeScalars.reduce(0) { $0 + Int($1.value) }
+            UIColor(esadecimale: colori[somma % colori.count]).setFill()
             ctx.fill(CGRect(origin: .zero, size: lato))
             UIColor(white: 1, alpha: 0.22).setFill()
             for i in 0..<7 {
@@ -169,7 +200,7 @@ enum Demo {
 
     /// Le schermate che stanno su una scheda; le altre sono pagine.
     private static let schede: Set<String> = [
-        "home", "rete", "messaggi", "conversazione", "notifiche", "profilo", "profilo-rete", "scrivi", "scrivi-rete",
+        "home", "rete", "messaggi", "conversazione", "notifiche", "profilo", "profilo-rete", "profilo-foto", "scrivi", "scrivi-rete",
     ]
     static var ePagina: Bool { schermata.map { !schede.contains($0) } ?? false }
 
@@ -209,10 +240,18 @@ enum Demo {
         case "cerca": percorso.append(PaginaEstia.cerca)
         case "persona": percorso.append(RiferimentoPersona(username: "bruno", instanceKey: "officina-stadera"))
         case "vicino": percorso.append(RiferimentoPersona(username: "marta", instanceKey: nil))
-        case "post":
-            if let dati = try? JSONSerialization.data(withJSONObject: inCasa[0]),
+        case "post", "post-risposta", "post-foto":
+            let quale = schermata == "post-foto" ? inRete[1] : inCasa[0]
+            if let dati = try? JSONSerialization.data(withJSONObject: quale),
                let post = try? JSONDecoder().decode(Post.self, from: dati) {
-                percorso.append(post)
+                var aperto = PostAperto(post: post)
+                if schermata == "post-risposta",
+                   let letta = try? risposta("GET", "/api/v1/posts/p1/comments"),
+                   let elenco = try? JSONDecoder().decode(ElencoCommenti.self, from: letta.corpo) {
+                    aperto.fuoco = "c2"
+                    aperto.commenti = elenco.comments
+                }
+                percorso.append(aperto)
             }
         default: break
         }
@@ -267,12 +306,19 @@ extension Demo {
             messaggio("m2", "Per ora sì. Al terzo piano arriva tiepida.", di: "marta", ore: 1.9),
             messaggio("m3", "Allora stasera passo a vedere la pressione.", di: "mattia", ore: 1.8),
             messaggio("m4", "Perfetto, dopo le sette ci sono.", di: "marta", ore: 0.3),
+            messaggio("m6", "Un post di Giulio Ferri\nestia://post?casa=via-padova-12&utente=giulio&id=p2&foto=1", di: "marta", ore: 0.25),
             messaggio("m5", "Ti lascio la chiave della cantina sotto il vaso, quello rosso vicino alle biciclette.", di: "marta", ore: 0.2),
         ]
     }
 }
 
 extension Demo {
+    /// Un post di Marta, o uno di Mattia con le foto.
+    static func post(foto: Bool) -> Post? {
+        guard let dati = try? JSONSerialization.data(withJSONObject: foto ? inRete[1] : inCasa[0]) else { return nil }
+        return try? JSONDecoder().decode(Post.self, from: dati)
+    }
+
     /// Bruno, che ha già teso la mano.
     static var bruno: PersonaVista? {
         guard let r = try? risposta("GET", "/api/v1/remote/officina-stadera/bruno") else { return nil }
@@ -326,6 +372,10 @@ struct DemoPagina: View {
                 NavigationStack { SchermataPresenza() }
             } else if Demo.schermata == "nuovo-messaggio" {
                 NuovoMessaggio(io: Demo.io, conversazioni: Demo.conversazioni, scegli: { _ in }, nuovoGruppo: {})
+            } else if Demo.schermata == "condividi", let post = Demo.post(foto: false) {
+                Tema.sfondo.sheet(isPresented: .constant(true)) { FoglioCondividi(cosa: DaCondividere(post: post)) }
+            } else if Demo.schermata == "visore", let post = Demo.post(foto: true) {
+                VisoreImmagini(post: post, iniziale: 0, errore: nil, cuore: {}, commenta: nil)
             } else if Demo.schermata == "bozza" {
                 NavigationStack {
                     BozzaConversazione(destinatario: Destinatario(username: "marta", casa: nil, nome: "Marta Riva")) { _, _ in }

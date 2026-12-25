@@ -151,6 +151,7 @@ final class StatoBacheca: ObservableObject {
     }
 
     func togli(_ id: String) {
+        guard post.contains(where: { $0.id == id }) else { return }
         post.removeAll { $0.id == id }
     }
 
@@ -295,6 +296,7 @@ private struct ColonnaBacheca: View {
         ScrollView {
             LazyVStack(spacing: 0) {
                 RigaCasa(lente: lente)
+                RigaScrivi(lente: lente)
                 if bacheca.post.isEmpty {
                     senzaPost
                 } else {
@@ -304,7 +306,7 @@ private struct ColonnaBacheca: View {
                             .padding(.top, 8)
                     }
                     ForEach(bacheca.post) { p in
-                        SchedaPost(post: p, cambiato: { bacheca.sostituisci($0) }, eliminato: { bacheca.togli($0) })
+                        SchedaPost(post: p)
                         Divider().overlay(Tema.bordo)
                             .onAppear {
                                 if p.id == bacheca.post.last?.id {
@@ -322,6 +324,14 @@ private struct ColonnaBacheca: View {
             .colonna()
         }
         .refreshable { await bacheca.carica(lente, casa: casa) }
+        // Il cuore messo o la risposta scritta nel post aperto si ritrovano qui.
+        .onReceive(NovitaPost.canale) { novita in
+            switch novita {
+            case let .cambiato(post): bacheca.sostituisci(post)
+            case let .eliminato(id): bacheca.togli(id)
+            case .commenti: break
+            }
+        }
     }
 
     /// In fondo la bacheca finisce, e lo dice. In Casa c'è il suo pavimento;
@@ -479,7 +489,42 @@ private struct RigaCasa: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Filo.margine)
+            Divider().overlay(Tema.bordo)
+        }
+    }
+}
+
+/// La riga per scrivere in cima ai post, come in Threads: apre il foglio di
+/// Scrivi, già sulla bacheca che si sta guardando.
+private struct RigaScrivi: View {
+    @EnvironmentObject private var casa: Casa
+    @EnvironmentObject private var sociale: Sociale
+    let lente: Lente
+
+    var body: some View {
+        if let io = casa.utente {
+            Button { sociale.scrivi() } label: {
+                HStack(alignment: .top, spacing: Filo.spazio) {
+                    Avatar(nome: io.displayName, chiave: io.username, lato: Filo.avatar, foto: io.avatarId)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(io.displayName)
+                            .font(Filo.nome)
+                            .foregroundStyle(Tema.testo)
+                            .lineLimit(1)
+                        Text(lente == .istanza
+                            ? Frasi.t("insegna.scrivi") : Frasi.t("app_ui.invito_a_scrivere.rete"))
+                            .font(Filo.carattere)
+                            .foregroundStyle(Tema.testoTenue)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, Filo.margine)
+                .padding(.vertical, Filo.sopra)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
             Divider().overlay(Tema.bordo)
         }
     }

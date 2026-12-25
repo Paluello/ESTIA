@@ -276,14 +276,9 @@ export function App(): React.ReactElement {
           <Sito
             avviso={avvisoUscita}
             fase={
-              user === undefined || deviceIdentityState === "ready"
-                ? "pronto"
-                : deviceIdentityState === "loading"
-                  ? "attesa"
-                  : "ripristino"
+              // Senza chiavi si entra lo stesso: si rimettono da Dispositivi e chat.
+              user !== undefined && deviceIdentityState === "loading" ? "attesa" : "pronto"
             }
-            onRestore={handleRestore}
-            onSkip={() => void handleSkipRestore()}
           />
         </AvvisiProvider>
       </AppProvider>

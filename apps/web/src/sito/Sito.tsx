@@ -16,7 +16,6 @@ import { Join } from "../screens/Join.js";
 import { Login } from "../screens/Login.js";
 import { ModificaProfilo } from "../screens/ModificaProfilo.js";
 import { Recover } from "../screens/Recover.js";
-import { RestoreIdentity } from "../screens/RestoreIdentity.js";
 import { Setup } from "../screens/Setup.js";
 import { nomeIstanza, useApp } from "../state.js";
 import { IconButton } from "../ui/index.js";
@@ -34,9 +33,7 @@ import "./sito.css";
  */
 export interface SitoProps {
   /** `attesa`: si sta ancora leggendo l'identità di questo browser. */
-  fase: "pronto" | "attesa" | "ripristino";
-  onRestore: (passphrase: string) => Promise<void>;
-  onSkip: () => void;
+  fase: "pronto" | "attesa";
   /** Qualcosa da dire prima di entrare, sopra il modulo d'accesso. */
   avviso?: React.ReactNode;
 }
@@ -66,7 +63,7 @@ const PARTI: Readonly<Record<Parte, string>> = {
   tu: "/impostazioni",
 };
 
-function Scena({ avviso, fase, onRestore, onSkip }: SitoProps): React.ReactElement {
+function Scena({ avviso, fase }: SitoProps): React.ReactElement {
   useT();
   const { instance, user } = useApp();
   const location = useLocation();
@@ -298,12 +295,7 @@ function Scena({ avviso, fase, onRestore, onSkip }: SitoProps): React.ReactEleme
           />
         )}
         {avviso}
-        <Contenuto
-          fase={fase}
-          onRestore={onRestore}
-          onSkip={onSkip}
-          {...(pagina === undefined ? {} : { pagina })}
-        />
+        <Contenuto fase={fase} {...(pagina === undefined ? {} : { pagina })} />
       </div>
     </div>
   );
@@ -312,18 +304,12 @@ function Scena({ avviso, fase, onRestore, onSkip }: SitoProps): React.ReactEleme
 /** Che cosa c'è nel pannello. */
 function Contenuto({
   fase,
-  onRestore,
-  onSkip,
   pagina,
 }: Omit<SitoProps, "avviso"> & { pagina?: Location }): React.ReactElement | null {
   const { instance, user } = useApp();
 
   if (instance.state === "unconfigured") {
     return <Setup />;
-  }
-
-  if (fase === "ripristino") {
-    return <RestoreIdentity onRestore={onRestore} onSkip={onSkip} />;
   }
 
   if (fase === "attesa" || pagina === undefined) {

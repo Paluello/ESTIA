@@ -1,20 +1,17 @@
-// L'attività: chi ha messo un cuore, chi ha risposto, chi vuole seguirti. Segue
-// la stessa lente della bacheca (ADR 0025 §4): in Casa ciò che riguarda le
-// cose scritte per casa, in Rete il resto. I filtri sono pillole in cima; i
-// cuori sullo stesso post arrivano già raccolti in una riga sola. Come l'app
-// iPhone.
+// Le notifiche: chi ha messo un cuore, chi ha risposto, chi vuole seguirti, chi
+// ti tende la mano. Un elenco solo, dal più recente: la Casa tiene due conti,
+// uno per lente (ADR 0025 §4), e qui si leggono insieme. I cuori sullo stesso
+// post arrivano già raccolti in una riga sola. Come l'app iPhone.
 
 package org.estia.app.schermate.sociale
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,87 +21,75 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.Button
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import org.estia.app.AttoreNotifica
 import org.estia.app.Casa
 import org.estia.app.Frasi
 import org.estia.app.Modo
 import org.estia.app.Notifica
 import org.estia.app.accettaSeguace
 import org.estia.app.aspetto.Lenti
+import org.estia.app.aspetto.Pavimento
+import org.estia.app.aspetto.Piastrella
+import org.estia.app.aspetto.PulsanteLargo
+import org.estia.app.aspetto.TitoloSezione
 import org.estia.app.notifiche
 import org.estia.app.segnaViste
-import org.estia.app.schermate.struttura.InterruttoreLente
 import org.estia.app.togliSeguace
 
-private val filtri = listOf("tutte", "risposte", "cuori", "follow")
-
-private fun nomeFiltro(f: String) = when (f) {
-    "risposte" -> Frasi.t("notifiche.filtro.risposte")
-    "cuori" -> Frasi.t("notifiche.filtro.cuori")
-    "follow" -> Frasi.t("notifiche.filtro.follow")
-    else -> Frasi.t("notifiche.filtro.tutte")
+/**
+ * Una notifica, con la lente da cui viene: solo i post della Casa si aprono
+ * sapendone l'id.
+ */
+private class VoceNotifica(val modo: Modo, val notifica: Notifica) {
+    val id = "${modo.name}/${notifica.id}"
 }
 
 private fun chi(n: Notifica): String {
     val nomi = n.attori.take(2).joinToString(", ") { it.displayName }
-    return when {
-        n.altri <= 0 -> nomi
-        n.altri == 1 -> Frasi.t("notifiche.altri.one", mapOf("nomi" to nomi, "n" to "1"))
-        else -> Frasi.t("notifiche.altri.other", mapOf("nomi" to nomi, "n" to "${n.altri}"))
-    }
+    return if (n.altri <= 0) nomi else Frasi.n("notifiche.altri", n.altri, mapOf("nomi" to nomi))
 }
 
 private fun cosa(n: Notifica): String {
-    val uno = n.attori.size + n.altri == 1
+    val quanti = n.attori.size + n.altri
     return when (n.tipo) {
-        "cuore_post" -> Frasi.t(if (uno) "notifiche.cuore_post.one" else "notifiche.cuore_post.other")
-        "cuore_commento" -> Frasi.t(if (uno) "notifiche.cuore_commento.one" else "notifiche.cuore_commento.other")
+        "cuore_post" -> Frasi.n("notifiche.cuore_post", quanti)
+        "cuore_commento" -> Frasi.n("notifiche.cuore_commento", quanti)
         "risposta_post" -> Frasi.t("notifiche.risposta_post")
         "risposta_commento" -> Frasi.t("notifiche.risposta_commento")
         "follow_richiesta" -> Frasi.t("notifiche.follow_richiesta")
@@ -114,39 +99,40 @@ private fun cosa(n: Notifica): String {
     }
 }
 
+private val AttoreNotifica.persona get() = Chi(username, istanza?.instanceKey)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SchermataNotifiche(
+internal fun SchermataNotifiche(
     casa: Casa,
-    onApriPostId: (String) -> Unit,
+    /** Il post, e la risposta di cui si parla se ce n'è una. */
+    onApriPostId: (String, String?) -> Unit,
     onApriPersona: (Chi) -> Unit,
     /** Dopo averle lette: chi tiene il numero sulla campanella lo rilegge. */
     onViste: () -> Unit,
     modifier: Modifier = Modifier,
-    onIndietro: (() -> Unit)? = null,
 ) {
-    val modo by casa.modo.collectAsState()
-    val istanza by casa.istanza.collectAsState()
     val ambito = rememberCoroutineScope()
-    var filtro by rememberSaveable { mutableStateOf("tutte") }
-    var voci by remember { mutableStateOf<List<Notifica>>(emptyList()) }
-    var altrove by remember { mutableIntStateOf(0) }
-    var cursore by remember { mutableStateOf<String?>(null) }
+    var voci by remember { mutableStateOf<List<VoceNotifica>>(emptyList()) }
+    var cursori by remember { mutableStateOf<Map<Modo, String>>(emptyMap()) }
     var carico by remember { mutableStateOf(true) }
     var errore by remember { mutableStateOf<String?>(null) }
     var lavoro by remember { mutableStateOf<String?>(null) }
     var aggiorno by remember { mutableStateOf(false) }
     val elenco = rememberLazyListState()
 
+    fun metti(nuove: List<VoceNotifica>) {
+        voci = nuove.distinctBy { it.id }.sortedByDescending { it.notifica.quando }
+    }
+
     suspend fun carica() {
         carico = true
         try {
-            val pagina = casa.notifiche(modo.ambito, filtro)
-            voci = pagina.notifiche
-            altrove = pagina.altrove
-            cursore = pagina.nextCursor
+            val pagine = coroutineScope { Modo.entries.map { m -> async { m to casa.notifiche(m.ambito, "tutte") } }.awaitAll() }
+            metti(pagine.flatMap { (m, pagina) -> pagina.notifiche.map { VoceNotifica(m, it) } })
+            cursori = pagine.mapNotNull { (m, pagina) -> pagina.nextCursor?.let { m to it } }.toMap()
             errore = null
-            if (pagina.nuove > 0) runCatching { casa.segnaViste(modo.ambito) }
+            for ((m, pagina) in pagine) if (pagina.nuove > 0) runCatching { casa.segnaViste(m.ambito) }
             onViste()
         } catch (e: CancellationException) {
             throw e
@@ -157,18 +143,22 @@ fun SchermataNotifiche(
         }
     }
 
-    LaunchedEffect(modo, filtro) { carica() }
-
+    LaunchedEffect(Unit) { carica() }
     LaunchedEffect(elenco) {
         snapshotFlow {
             val info = elenco.layoutInfo
-            (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 3
+            cursori.isNotEmpty() && (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 3
         }.distinctUntilChanged().filter { it }.collect {
-            val c = cursore ?: return@collect
-            runCatching { casa.notifiche(modo.ambito, filtro, c) }.onSuccess { pagina ->
-                val visti = voci.map { it.id }.toSet()
-                voci = voci + pagina.notifiche.filter { it.id !in visti }
-                cursore = pagina.nextCursor
+            for ((m, da) in cursori) {
+                val pagina = try {
+                    casa.notifiche(m.ambito, "tutte", da)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    continue
+                }
+                metti(voci + pagina.notifiche.map { VoceNotifica(m, it) })
+                cursori = pagina.nextCursor?.let { cursori + (m to it) } ?: (cursori - m)
             }
         }
     }
@@ -190,21 +180,11 @@ fun SchermataNotifiche(
         }
     }
 
+    // La mano appena tesa sta in cima, col pavimento della sua Casa.
+    val mano = voci.firstOrNull { it.notifica.tipo == "stretta_tesa" && it.notifica.nuova && it.notifica.attori.isNotEmpty() }
     Scaffold(
         modifier = modifier,
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    if (onIndietro != null) {
-                        IconButton(onClick = onIndietro) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Frasi.t("comune.indietro"))
-                        }
-                    }
-                },
-                title = { Text(Frasi.t("nav.notifiche")) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-            )
-        },
+        topBar = { TopAppBar(title = { Text(Frasi.t("nav.notifiche"), style = MaterialTheme.typography.headlineMedium) }) },
     ) { margini ->
         PullToRefreshBox(
             isRefreshing = aggiorno,
@@ -217,152 +197,118 @@ fun SchermataNotifiche(
             },
             modifier = Modifier.padding(margini).fillMaxSize(),
         ) {
-            LazyColumn(state = elenco, modifier = Modifier.fillMaxSize()) {
-                item(key = "testa") {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        InterruttoreLente(modo, casa::scegliModo, istanza?.publicKey)
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            filtri.forEach { f -> Pillola(nomeFiltro(f), filtro == f) { filtro = f } }
-                        }
-                        if (altrove > 0) {
-                            val altra = if (modo == Modo.Casa) Modo.Rete else Modo.Casa
-                            val n = mapOf("n" to "$altrove")
-                            Text(
-                                when {
-                                    modo == Modo.Casa && altrove == 1 -> Frasi.t("notifiche.altrove.rete.one", n)
-                                    modo == Modo.Casa -> Frasi.t("notifiche.altrove.rete.other", n)
-                                    altrove == 1 -> Frasi.t("notifiche.altrove.istanza.one", n)
-                                    else -> Frasi.t("notifiche.altrove.istanza.other", n)
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.surfaceContainer, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                                    .clickable { casa.scegliModo(altra) }
-                                    .padding(12.dp),
-                            )
-                        }
-                        errore?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+            LazyColumn(state = elenco, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)) {
+                errore?.let { e ->
+                    item(key = "errore") {
+                        Text(e, style = Filo.carattere, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                     }
                 }
-                if (voci.isEmpty()) {
+                if (voci.isEmpty() && carico) {
+                    item(key = "carico") { Box(Modifier.fillMaxWidth().padding(top = 100.dp), Alignment.Center) { CircularProgressIndicator() } }
+                } else if (voci.isEmpty() && errore == null) {
                     item(key = "vuoto") {
-                        Box(Modifier.fillMaxWidth().padding(top = 48.dp), Alignment.Center) {
-                            if (carico) {
-                                CircularProgressIndicator()
-                            } else {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Icon(Icons.Filled.Notifications, contentDescription = null, tint = Lenti.segno(modo), modifier = Modifier.size(32.dp))
-                                    Text(Frasi.t("notifiche.vuoto.titolo"), style = MaterialTheme.typography.titleLarge)
-                                    Text(
-                                        Frasi.t(if (modo == Modo.Casa) "notifiche.vuoto.istanza" else "notifiche.vuoto.rete"),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(horizontal = 32.dp),
-                                    )
-                                }
-                            }
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TitoloSezione(Frasi.t("notifiche.vuoto.titolo"))
+                            Text(Frasi.t("app_ui.notifiche.vuoto"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
-                items(voci, key = { it.id }) { n ->
-                    val postId = n.oggetto?.postId
+                if (mano != null) {
+                    item(key = "mano") { CartolinaMano(casa, mano.notifica.attori.first()) { onApriPersona(it) } }
+                }
+                items(voci.filter { it !== mano }, key = { it.id }) { v ->
+                    val n = v.notifica
+                    val oggetto = n.oggetto
                     val primo = n.attori.firstOrNull()
-                    val tocco: (() -> Unit)? = when {
-                        postId != null && modo == Modo.Casa -> { { onApriPostId(postId) } }
-                        primo != null && n.oggetto == null && n.tipo != "follow_richiesta" -> {
-                            { onApriPersona(Chi(primo.username, primo.istanza?.instanceKey)) }
-                        }
-                        else -> null
-                    }
-                    Riga(n, modo, lavoro, tocco, onDecidi = ::decidi)
+                    RigaNotifica(
+                        n,
+                        lavoro,
+                        onTocco = when {
+                            oggetto != null && v.modo == Modo.Casa -> ({ onApriPostId(oggetto.postId, oggetto.commentId) })
+                            primo != null && n.tipo != "follow_richiesta" -> ({ onApriPersona(primo.persona) })
+                            else -> null
+                        },
+                        onDecidi = ::decidi,
+                    )
                 }
-                item(key = "fondo") { Box(Modifier.height(24.dp)) }
             }
         }
     }
 }
 
+/** Chi ti tende la mano: il pavimento della sua Casa e l'invito a vedere chi è. */
 @Composable
-private fun Pillola(testo: String, acceso: Boolean, onClick: () -> Unit) {
-    val colori = MaterialTheme.colorScheme
-    Text(
-        testo,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = if (acceso) colori.background else colori.onSurfaceVariant,
-        modifier = Modifier
-            .background(if (acceso) colori.onSurface else colori.surfaceContainerLowest, CircleShape)
-            .border(1.dp, if (acceso) Color.Transparent else colori.outline, CircleShape)
-            .selectable(selected = acceso, role = Role.Tab, onClick = onClick)
-            .defaultMinSize(minHeight = 34.dp)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-    )
+private fun CartolinaMano(casa: Casa, chi: AttoreNotifica, onApri: (Chi) -> Unit) {
+    val istanza by casa.istanza.collectAsState()
+    Column(
+        Modifier
+            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        (chi.istanza?.instanceKey ?: istanza?.publicKey)?.let { Pavimento(it, Modifier.fillMaxWidth().height(84.dp)) }
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                chi.istanza?.let { Frasi.t("app_ui.notifiche.mano_da", mapOf("nome" to chi.displayName, "casa" to nomeDiCasa(it.istanza, it.instanceKey))) }
+                    ?: Frasi.t("app_ui.notifiche.mano", mapOf("nome" to chi.displayName)),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            PulsanteLargo(Frasi.t("app_ui.notifiche.vedi_chi_e"), { onApri(chi.persona) })
+        }
+    }
 }
 
 @Composable
-private fun Riga(n: Notifica, modo: Modo, lavoro: String?, onTocco: (() -> Unit)?, onDecidi: (String, Boolean) -> Unit) {
+private fun RigaNotifica(n: Notifica, lavoro: String?, onTocco: (() -> Unit)?, onDecidi: (String, Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (n.nuova) Lenti.tenue(modo).copy(alpha = 0.6f) else Color.Transparent)
             .then(if (onTocco != null) Modifier.clickable(onClick = onTocco) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box {
-            n.attori.firstOrNull()?.let { Volto(it.displayName, it.username, 42.dp) }
-            val (icona, colore) = when (n.tipo) {
-                "cuore_post", "cuore_commento" -> Icons.Filled.Favorite to Lenti.cuore()
-                "risposta_post", "risposta_commento" -> IconeSociali.Commento to Lenti.segno(Modo.Casa)
-                "stretta_tesa", "stretta_fatta" -> IconeSociali.Mano to Lenti.segno(Modo.Rete)
-                else -> Icons.Filled.Person to Lenti.segno(Modo.Rete)
-            }
-            Box(
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .offset(x = 4.dp, y = 4.dp)
-                    .size(20.dp)
-                    .border(2.dp, MaterialTheme.colorScheme.background, CircleShape)
-                    .background(colore, CircleShape)
-                    .clearAndSetSemantics {},
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icona, contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp))
+        n.attori.firstOrNull()?.let { primo ->
+            Box {
+                Volto(primo.displayName, primo.username, 44.dp)
+                // Chi viene da fuori porta la piastrella della sua Casa.
+                primo.istanza?.let {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = 4.dp, y = 4.dp)
+                            .background(MaterialTheme.colorScheme.background, RoundedCornerShape(6.dp))
+                            .padding(2.dp),
+                    ) { Piastrella(it.instanceKey, lato = 18.dp) }
+                }
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 buildAnnotatedString {
-                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(chi(n)) }
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(chi(n)) }
                     append(" ")
                     append(cosa(n))
                 },
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (n.nuova) FontWeight.SemiBold else null,
+                style = MaterialTheme.typography.bodyLarge,
             )
-            n.oggetto?.risposta?.takeIf { it.isNotBlank() }?.let {
-                Text("«$it»", style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            }
-            n.oggetto?.anteprima?.takeIf { it.isNotBlank() }?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            (n.oggetto?.risposta ?: n.oggetto?.anteprima)?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = Filo.carattere, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             val id = n.followerId
             if (n.tipo == "follow_richiesta" && id != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 2.dp)) {
-                    Button(onClick = { onDecidi(id, true) }, enabled = lavoro == null) {
-                        Text(Frasi.t(if (lavoro == "accetta:$id") "profilo.accetto" else "profilo.accetta"))
-                    }
-                    OutlinedButton(onClick = { onDecidi(id, false) }, enabled = lavoro == null) {
-                        Text(Frasi.t(if (lavoro == "rifiuta:$id") "profilo.rifiuto" else "profilo.rifiuta"))
-                    }
-                }
+                DueScelte(
+                    si = Frasi.t(if (lavoro == "accetta:$id") "profilo.accetto" else "profilo.accetta"),
+                    no = Frasi.t(if (lavoro == "rifiuta:$id") "profilo.rifiuto" else "profilo.rifiuta"),
+                    accese = lavoro == null,
+                ) { onDecidi(id, it) }
             }
         }
-        quando(n.quando)?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(QuandoPost.breve(n.quando), style = Filo.conto, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (n.nuova) {
+                Box(Modifier.size(8.dp).background(Lenti.rosso(), CircleShape).semantics { contentDescription = Frasi.t("app_ui.notifiche.nuova") })
+            }
         }
     }
 }

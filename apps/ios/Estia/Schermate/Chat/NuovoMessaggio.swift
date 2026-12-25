@@ -31,6 +31,42 @@ struct Destinatario: Hashable, Identifiable {
     }
 }
 
+/// Da dove si sceglie a chi scrivere, o a chi mandare un post.
+extension Destinatario {
+    /// Le persone delle conversazioni a due più recenti, con messaggi.
+    static func recenti(_ conversazioni: [Conversazione], io: Io?, quanti: Int) -> [Destinatario] {
+        var visti = Set<String>()
+        return conversazioni
+            .filter { !$0.gruppo && $0.ultimoMessaggioIl != nil }
+            .compactMap { c -> Destinatario? in
+                guard let altro = c.membri.first(where: { $0.id != io?.id }) else { return nil }
+                let d = Destinatario(
+                    username: altro.username,
+                    casa: altro.casa == io?.casa ? nil : altro.casa,
+                    nome: nomeDellaPersona(altro)
+                )
+                return visti.insert(d.id).inserted ? d : nil
+            }
+            .prefix(quanti)
+            .map { $0 }
+    }
+
+    /// Chi abita la tua Casa, in ordine di nome.
+    static func diCasa(_ persone: [PersonaDiCasa], io: String?) -> [Destinatario] {
+        persone
+            .filter { $0.username != io }
+            .map { Destinatario(username: $0.username, casa: nil, nome: $0.displayName.isEmpty ? $0.username : $0.displayName, foto: $0.avatarId) }
+            .sorted { $0.nome.localizedCaseInsensitiveCompare($1.nome) == .orderedAscending }
+    }
+
+    /// Chi segui nelle altre Case.
+    static func seguiti(_ relazioni: Relazioni?) -> [Destinatario] {
+        (relazioni?.following ?? [])
+            .filter { $0.state == "accettato" && $0.instanceKey != "locale" }
+            .map { Destinatario(username: $0.username, casa: $0.instanceKey, nome: $0.username) }
+    }
+}
+
 /// Il foglio «Nuovo messaggio».
 struct NuovoMessaggio: View {
     @EnvironmentObject private var casa: Casa
@@ -51,33 +87,15 @@ struct NuovoMessaggio: View {
 
     /// Le persone delle conversazioni a due più recenti, con messaggi.
     private var recenti: [Destinatario] {
-        var visti = Set<String>()
-        return conversazioni
-            .filter { !$0.gruppo && $0.ultimoMessaggioIl != nil }
-            .compactMap { c -> Destinatario? in
-                guard let altro = c.membri.first(where: { $0.id != io?.id }) else { return nil }
-                let d = Destinatario(
-                    username: altro.username,
-                    casa: altro.casa == io?.casa ? nil : altro.casa,
-                    nome: nomeDellaPersona(altro)
-                )
-                return visti.insert(d.id).inserted ? d : nil
-            }
-            .prefix(5)
-            .map { $0 }
+        Destinatario.recenti(conversazioni, io: io, quanti: 5)
     }
 
     private var diCasa: [Destinatario] {
-        persone.persone
-            .filter { $0.username != io?.username }
-            .map { Destinatario(username: $0.username, casa: nil, nome: $0.displayName.isEmpty ? $0.username : $0.displayName, foto: $0.avatarId) }
-            .sorted { $0.nome.localizedCaseInsensitiveCompare($1.nome) == .orderedAscending }
+        Destinatario.diCasa(persone.persone, io: io?.username)
     }
 
     private var seguiti: [Destinatario] {
-        (sociale.relazioni?.following ?? [])
-            .filter { $0.state == "accettato" && $0.instanceKey != "locale" }
-            .map { Destinatario(username: $0.username, casa: $0.instanceKey, nome: $0.username) }
+        Destinatario.seguiti(sociale.relazioni)
     }
 
     private func filtra(_ elenco: [Destinatario]) -> [Destinatario] {

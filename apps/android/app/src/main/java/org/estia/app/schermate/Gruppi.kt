@@ -22,12 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -71,6 +67,8 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 import org.estia.app.Casa
 import org.estia.app.Frasi
+import org.estia.app.aspetto.Segni
+import org.estia.app.schermate.struttura.TastoIndietro
 import org.estia.nucleo.Conversazione
 import org.estia.nucleo.ErroreNucleo
 import org.estia.nucleo.Io
@@ -162,7 +160,7 @@ internal fun NuovoGruppo(casa: Casa, io: Io?, onChiudi: () -> Unit, onCreato: (C
                     title = { Text(Frasi.t("gruppi.nuovo.titolo")) },
                     navigationIcon = {
                         IconButton(onClick = onChiudi, enabled = !inCorso) {
-                            Icon(Icons.Filled.Close, contentDescription = Frasi.t("comune.annulla"))
+                            Icon(Segni.Chiudi, contentDescription = Frasi.t("comune.annulla"))
                         }
                     },
                     actions = {
@@ -239,7 +237,7 @@ internal fun NuovoGruppo(casa: Casa, io: Io?, onChiudi: () -> Unit, onCreato: (C
                         trailingContent = {
                             IconButton(onClick = { scelti = scelti - scelto }, enabled = !inCorso) {
                                 Icon(
-                                    Icons.Filled.Close,
+                                    Segni.Chiudi,
                                     contentDescription = Frasi.t("gruppi.nuovo.togli", mapOf("nome" to scelto)),
                                 )
                             }
@@ -420,9 +418,7 @@ internal fun InfoGruppo(
                 TopAppBar(
                     title = { Text(Frasi.t("gruppi.membri.voce")) },
                     navigationIcon = {
-                        IconButton(onClick = onIndietro) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Frasi.t("comune.indietro"))
-                        }
+                        TastoIndietro(onIndietro)
                     },
                 )
                 if (occupato) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -476,7 +472,7 @@ internal fun InfoGruppo(
                 Text(
                     titoloMembri,
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
                 )
             }
@@ -505,7 +501,7 @@ internal fun InfoGruppo(
                         },
                         leadingContent = {
                             Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Icon(Segni.Piu, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             }
                         },
                         modifier = Modifier.clickable(enabled = !occupato) {
@@ -679,7 +675,7 @@ private fun RigaMembro(
                 if (puoFarEntrare || puoTogliere) {
                     Box {
                         IconButton(onClick = { menu = true }) {
-                            Icon(Icons.Filled.MoreVert, contentDescription = Frasi.t("comune.altre_azioni"))
+                            Icon(Segni.Puntini, contentDescription = Frasi.t("comune.altre_azioni"))
                         }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             if (puoFarEntrare) {

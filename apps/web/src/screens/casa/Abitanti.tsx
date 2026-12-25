@@ -112,7 +112,7 @@ export function Abitanti(): React.ReactElement {
       <div className="card card--flush">
         <h2 className="gruppo">{t("persone.nella_casa")}</h2>
         {accounts.map((account) => (
-          <div className="row" key={account.id}>
+          <div className="row row--stack" key={account.id}>
             <span className="row__body">
               <span className="row__title">
                 @{account.username}
@@ -127,7 +127,7 @@ export function Abitanti(): React.ReactElement {
               </span>
             </span>
             {account.id !== user.id && (
-              <span className="row__end cluster">
+              <span className="row__end row__end--actions">
                 {account.role !== "instance_admin" && (
                   <Button onClick={() => setAChi(account)} variant="secondary">
                     {t("persone.password")}
@@ -140,9 +140,7 @@ export function Abitanti(): React.ReactElement {
             )}
           </div>
         ))}
-        <p className="muted chiavi__testo" style={{ padding: "var(--s-3) var(--s-4)" }}>
-          {t("persone.da_terminale")}
-        </p>
+        <p className="muted empty-inline">{t("persone.da_terminale")}</p>
       </div>
 
       {fermi.length > 0 && (

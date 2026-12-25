@@ -23,9 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -34,7 +32,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -77,6 +74,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.estia.app.Casa
 import org.estia.app.Frasi
+import org.estia.app.aspetto.Segni
+import org.estia.app.schermate.struttura.TastoIndietro
 import org.estia.nucleo.Io
 import org.estia.nucleo.MioDispositivo
 import org.estia.nucleo.Sessioni
@@ -282,9 +281,7 @@ fun ElencoDispositivi(
                 TopAppBar(
                     title = { Text(Frasi.t("app_dispositivi.titolo")) },
                     navigationIcon = {
-                        IconButton(onClick = onIndietro) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Frasi.t("comune.indietro"))
-                        }
+                        TastoIndietro(onIndietro)
                     },
                 )
                 if (occupato) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -463,7 +460,7 @@ private fun Titoletto(testo: String) {
     Text(
         testo,
         style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
             .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp)
             .semantics { heading() },
@@ -486,7 +483,7 @@ private fun IconaStato(stato: StatoDispositivo) {
     val (icona, colore) = when (stato) {
         StatoDispositivo.APPROVATO -> Icons.Filled.CheckCircle to MaterialTheme.colorScheme.primary
         StatoDispositivo.IN_ATTESA -> Icons.Filled.Info to MaterialTheme.colorScheme.tertiary
-        StatoDispositivo.REVOCATO -> Icons.Filled.Close to MaterialTheme.colorScheme.onSurfaceVariant
+        StatoDispositivo.REVOCATO -> Segni.Chiudi to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHighest,

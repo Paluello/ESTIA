@@ -131,13 +131,7 @@ struct SchermataCasaVicina: View {
                         .padding(.bottom, 6)
                         Rectangle().fill(Tema.rete).frame(height: 3)
                         ForEach(post) { p in
-                            SchedaPost(
-                                post: p,
-                                cambiato: { nuovo in
-                                    if let i = post.firstIndex(where: { $0.id == nuovo.id }) { post[i] = nuovo }
-                                },
-                                eliminato: { id in post.removeAll { $0.id == id } }
-                            )
+                            SchedaPost(post: p)
                             Divider().overlay(Tema.bordo)
                         }
                     } else if carico {
@@ -155,6 +149,14 @@ struct SchermataCasaVicina: View {
         .soloIndietro()
         .refreshable { await carica() }
         .task { await carica() }
+        .onReceive(NovitaPost.canale) { novita in
+            switch novita {
+            case let .cambiato(nuovo):
+                if let i = post.firstIndex(where: { $0.id == nuovo.id }) { post[i] = nuovo }
+            case let .eliminato(id): post.removeAll { $0.id == id }
+            case .commenti: break
+            }
+        }
     }
 
     /// Il nome che si dà, se un suo post l'ha già detto; altrimenti il nome utente.

@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { api, ApiError } from "../api.js";
 import { spiega } from "../errori.js";
 import { useT } from "../lingua.js";
+import { haIdentita } from "../mls/motore.js";
 import { useSignedIn } from "../state.js";
 import { Alert, Button, Live, QrCode } from "../ui/index.js";
 
@@ -53,11 +54,19 @@ export function AggiungiDispositivo(): React.ReactElement {
       // per chi guarda è la stessa cosa, e la mossa dopo è la stessa.
       const reteSpenta =
         causa instanceof ApiError && (causa.code === "rete_spenta" || causa.status === 404);
+      // «Aspetta ancora il sì» vale per chi le chiavi le ha: a chi non le ha
+      // si dice che mancano.
+      const senzaChiavi =
+        causa instanceof ApiError &&
+        causa.code === "device_not_approved" &&
+        !(await haIdentita().catch(() => false));
       setErrore({
         reteSpenta,
         testo: reteSpenta
           ? t("aggiungi_dispositivo.rete_spenta")
-          : spiega(causa, t("aggiungi_dispositivo.errore")),
+          : senzaChiavi
+            ? t("aggiungi_dispositivo.senza_chiavi")
+            : spiega(causa, t("aggiungi_dispositivo.errore")),
       });
     } finally {
       setAttesa(false);

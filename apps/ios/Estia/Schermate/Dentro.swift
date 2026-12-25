@@ -63,6 +63,7 @@ struct Dentro: View {
         .modifier(RichiesteDiAccesso())
         .modifier(InvitoAlCodice())
         .modifier(FoglioScrivi(compositore: sociale.compositore, sociale: sociale))
+        .modifier(MostraAvvisi(avvisi: sociale.avvisi) { sociale.scriviA = $0 })
         .onChange(of: sociale.scriviA) { _, chi in
             if chi != nil { scheda = .messaggi }
         }
@@ -150,7 +151,7 @@ struct Dentro: View {
         case "messaggi": scheda = .messaggi
         case "conversazione": sociale.scriviA = Demo.marta
         case "notifiche": scheda = .notifiche
-        case "profilo", "profilo-rete": scheda = .profilo
+        case "profilo", "profilo-rete", "profilo-foto": scheda = .profilo
         case "scrivi", "scrivi-rete": sociale.scrivi()
         default: break
         }

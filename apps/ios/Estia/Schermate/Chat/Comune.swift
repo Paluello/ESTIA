@@ -46,7 +46,7 @@ func testoBreve(_ m: Messaggio, in conversazione: Conversazione, io: Io?) -> Str
         return testoEvento(evento, di: m, in: conversazione)
     }
     switch m.stato {
-    case .letto: return m.testo ?? ""
+    case .letto: return PostCondiviso.inBreve(m.testo ?? "")
     case .nonSiApre: return Frasi.t("messaggi.non_si_apre.titolo")
     case .nonDisponibile: return Frasi.t("messaggi.non_disponibile.titolo")
     }

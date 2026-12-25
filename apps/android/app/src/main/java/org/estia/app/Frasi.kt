@@ -36,4 +36,8 @@ object Frasi {
         for ((nome, valore) in valori) frase = frase.replace("{$nome}", valore)
         return frase
     }
+
+    /** Una frase che cambia col numero: `chiave.one` o `chiave.other`, con `{n}`. */
+    fun n(chiave: String, quanti: Int, valori: Map<String, String> = emptyMap()): String =
+        t(if (quanti == 1) "$chiave.one" else "$chiave.other", valori + ("n" to "$quanti"))
 }
