@@ -77,6 +77,10 @@ final class StatoConversazione: ObservableObject {
 
     /// La cronologia è in fondo: chi arriva si vede, e non si conta.
     var inFondo = true
+    /// Sale quando arriva qualcosa mentre si guardava in fondo. Lo si decide
+    /// qui, prima che la cronologia si allunghi: un attimo dopo la pagina non
+    /// risulta più in fondo.
+    @Published private(set) var daSeguire = 0
     /// La conversazione è sullo schermo e l'app in primo piano: solo così
     /// si segna letto.
     var attiva = false {
@@ -250,9 +254,14 @@ final class StatoConversazione: ObservableObject {
         let giaNoti = Set(messaggi.map(\.id))
         let ordinati = perId.values.sorted { ($0.creatoIl, $0.id) < ($1.creatoIl, $1.id) }
         let arrivati = ordinati.filter { !giaNoti.contains($0.id) && !$0.mio }.count
+        let siSegue = inFondo && ordinati.last?.id != messaggi.last?.id
         withAnimation(.snappy) { messaggi = ordinati }
         ultimaPagina = inPagina
-        if !inFondo { arrivatiSotto += arrivati }
+        if siSegue {
+            daSeguire += 1
+        } else if !inFondo {
+            arrivatiSotto += arrivati
+        }
         if let citato = risponde, ritirati.contains(citato.id) { risponde = nil }
     }
 
@@ -426,6 +435,10 @@ struct SchermataConversazione: View {
     /// Mentre si apre sui non letti niente tira verso il fondo: se no la
     /// pagina ci torna, e il separatore resta fuori vista.
     @State private var versoNonLetti: Bool
+    /// La pagina è già dove deve aprirsi: da qui in poi, arrivando in cima, si
+    /// caricano i messaggi più vecchi.
+    @State private var aperta = false
+    @State private var inCima = false
     @State private var evidenziato: String?
     @State private var inviati = 0
     @FocusState private var scrivendo: Bool
@@ -584,9 +597,21 @@ struct SchermataConversazione: View {
             .animation(.snappy, value: inFondo)
             // Chi arriva si vede solo se si stava già guardando in fondo; ciò
             // che si scrive si vede sempre.
-            .onChange(of: modello.messaggi.last?.id) { _, _ in
-                guard inFondo else { return }
-                withAnimation(.snappy) { lettore.scrollTo(Self.idFondo, anchor: .bottom) }
+            .onChange(of: modello.daSeguire) { _, _ in
+                Task {
+                    // Il tempo di disporre la riga nuova.
+                    try? await Task.sleep(for: .milliseconds(50))
+                    withAnimation(.snappy) { lettore.scrollTo(Self.idFondo, anchor: .bottom) }
+                }
+            }
+            .onScrollGeometryChange(for: Bool.self) { g in
+                g.contentOffset.y + g.contentInsets.top <= 60
+            } action: { _, adesso in
+                inCima = adesso
+                if adesso { caricaPrima(lettore) }
+            }
+            .onChange(of: aperta) { _, _ in
+                if inCima { caricaPrima(lettore) }
             }
             .onChange(of: modello.inUscita.count) { prima, adesso in
                 guard adesso > prima else { return }
@@ -748,7 +773,6 @@ struct SchermataConversazione: View {
             ProgressView()
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
-                .onAppear { caricaPrima(lettore) }
         } else if modello.apertura == .pronta, !modello.messaggi.isEmpty {
             // In cima alla conversazione: chi può leggere questi messaggi.
             Text(Frasi.t("app_chat.cifrata"))
@@ -963,7 +987,9 @@ struct SchermataConversazione: View {
         } else {
             versoNonLetti = false
             lettore.scrollTo(Self.idFondo, anchor: .bottom)
+            try? await Task.sleep(for: .milliseconds(100))
         }
+        aperta = true
         // Finché non si può scrivere (si aspetta un invito, il sì, la
         // cronologia), si ricontrolla con calma da sé: non tutto ciò che
         // sblocca una conversazione passa dalle novità.
@@ -983,15 +1009,25 @@ struct SchermataConversazione: View {
     }
 
     private func caricaPrima(_ lettore: ScrollViewProxy) {
-        guard !modello.caricaPrimaInCorso, let primo = modello.messaggi.first?.id else { return }
+        guard aperta, !tieniIlFondo, modello.prima != nil, !modello.caricaPrimaInCorso,
+              let primo = modello.messaggi.first?.id else { return }
+        // Una chat corta sta in cima e in fondo insieme: lì si resta in fondo.
+        let eraInFondo = inFondo
         tieniIlFondo = true
         Task {
-            if await modello.caricaPrima() {
+            let caricati = await modello.caricaPrima()
+            if caricati {
                 try? await Task.sleep(for: .milliseconds(30))
-                lettore.scrollTo(primo, anchor: .top)
+                if eraInFondo {
+                    lettore.scrollTo(Self.idFondo, anchor: .bottom)
+                } else {
+                    lettore.scrollTo(primo, anchor: .top)
+                }
             }
             try? await Task.sleep(for: .milliseconds(250))
             tieniIlFondo = false
+            // Ancora in cima (pagina corta): si va avanti con la prossima.
+            if caricati, inCima { caricaPrima(lettore) }
         }
     }
 
