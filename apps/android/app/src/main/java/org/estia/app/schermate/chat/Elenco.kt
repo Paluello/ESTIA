@@ -30,7 +30,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -38,7 +37,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,7 +51,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -94,7 +91,6 @@ internal fun ElencoConversazioni(
 ) {
     var cerco by rememberSaveable { mutableStateOf(false) }
     var cerca by rememberSaveable { mutableStateOf("") }
-    val barra = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val orologio = ricordaOrologio()
     // Come ogni chat: finché la Casa non risponde lo dice il titolo.
     val collegato by casa.ascolto.collegato.collectAsState()
@@ -118,7 +114,7 @@ internal fun ElencoConversazioni(
     }
 
     Scaffold(
-        modifier = modifier.nestedScroll(barra.nestedScrollConnection),
+        modifier = modifier,
         topBar = {
             if (cerco) {
                 LaunchedEffect(Unit) { runCatching { fuocoRicerca.requestFocus() } }
@@ -152,7 +148,7 @@ internal fun ElencoConversazioni(
                     },
                 )
             } else {
-                LargeTopAppBar(
+                TopAppBar(
                     title = { Text(Frasi.t(if (collegato) "messaggi.titolo" else "app_chat.collegamento"), style = MaterialTheme.typography.headlineMedium) },
                     actions = {
                         if (io?.approvato == true && conversazioni.isNotEmpty()) {
@@ -167,9 +163,6 @@ internal fun ElencoConversazioni(
                             }
                         }
                     },
-                    // Il fondo resta quello della pagina, anche scorrendo.
-                    colors = TopAppBarDefaults.largeTopAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.background),
-                    scrollBehavior = barra,
                 )
             }
         },
@@ -291,23 +284,24 @@ private fun RigaConversazione(
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (c.gruppo) {
-                    Icon(Segni.Persone, contentDescription = null, tint = tenue, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(5.dp))
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    if (c.gruppo) {
+                        Icon(Segni.Persone, contentDescription = null, tint = tenue, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                    }
+                    Text(
+                        nome,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (casaAltrove != null) {
+                        Spacer(Modifier.width(6.dp))
+                        TargaCasa(casaAltrove)
+                    }
                 }
-                Text(
-                    nome,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (casaAltrove != null) {
-                    Spacer(Modifier.width(6.dp))
-                    TargaCasa(casaAltrove)
-                }
-                Spacer(Modifier.weight(1f))
                 if (ultimo != null && ultimo.mio && ultimo.evento == null) {
                     Spacer(Modifier.width(6.dp))
                     SegnoConsegna(consegnaDi(ultimo, c.lettaFinoA), tenue)

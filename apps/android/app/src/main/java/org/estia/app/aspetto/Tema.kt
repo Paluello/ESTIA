@@ -9,6 +9,7 @@ package org.estia.app.aspetto
 
 import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -132,8 +133,9 @@ val Atkinson = FontFamily(
 )
 
 private fun Typography.conCaratteri(): Typography {
-    fun titolo(stile: TextStyle) = stile.copy(fontFamily = Atkinson, fontWeight = FontWeight.ExtraBold)
-    fun corpo(stile: TextStyle) = stile.copy(fontFamily = Atkinson)
+    fun titolo(stile: TextStyle) = stile.copy(fontFamily = Atkinson, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.sp)
+    // Material allarga le lettere per Roboto: Atkinson è già larga di suo.
+    fun corpo(stile: TextStyle) = stile.copy(fontFamily = Atkinson, letterSpacing = 0.sp)
     return copy(
         displayLarge = titolo(displayLarge),
         displayMedium = titolo(displayMedium),
@@ -197,7 +199,9 @@ fun EstiaTema(contenuto: @Composable () -> Unit) {
             typography = caratteri,
         ) {
             BarreDiSistema(scritteChiare = notte)
-            contenuto()
+            // Anche fuori da una Surface si scrive con l'inchiostro del tema:
+            // il nero di partenza di notte non si leggerebbe.
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground, content = contenuto)
         }
     }
 }
