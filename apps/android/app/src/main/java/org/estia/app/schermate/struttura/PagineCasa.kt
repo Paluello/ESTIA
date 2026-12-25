@@ -1,150 +1,432 @@
-// Le pagine che si aprono dalle Impostazioni: la Casa con chi la abita,
-// l'invito (solo per chi amministra), la navigazione, e ciò che per ora si fa
-// solo dal pannello della Casa. Come l'app iPhone.
+// Le pagine della Casa: il suo pavimento con chi la abita, le Case vicine,
+// l'invito (solo per chi amministra), e ciò che per ora si fa solo dal pannello
+// della Casa. Come l'app iPhone.
 
 package org.estia.app.schermate.struttura
 
 import android.content.Intent
-import org.estia.app.aspetto.CodiceQR
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.estia.app.Casa
+import org.estia.app.FonteRemota
 import org.estia.app.Frasi
 import org.estia.app.InvitoCreato
-import org.estia.app.aspetto.Piastrella
-import org.estia.app.creaInvito
+import org.estia.app.Modo
+import org.estia.app.Post
 import org.estia.app.RichiestaIngresso
+import org.estia.app.aspetto.CodiceQR
+import org.estia.app.aspetto.Freccetta
+import org.estia.app.aspetto.Lenti
+import org.estia.app.aspetto.Piastrella
+import org.estia.app.aspetto.PulsanteLargo
+import org.estia.app.aspetto.Segni
+import org.estia.app.aspetto.TestataCasa
+import org.estia.app.aspetto.TitoloSezione
+import org.estia.app.bacheca
+import org.estia.app.creaInvito
 import org.estia.app.decidiIngresso
+import org.estia.app.fontiBacheca
 import org.estia.app.richiesteIngresso
-import org.estia.app.schermate.sociale.quando
 import org.estia.app.schermate.GruppoImpostazioni
 import org.estia.app.schermate.PaginaSemplice
+import org.estia.app.schermate.sociale.Chi
+import org.estia.app.schermate.sociale.LocalSociale
+import org.estia.app.schermate.sociale.NovitaPost
+import org.estia.app.schermate.sociale.PostAperto
+import org.estia.app.schermate.sociale.SchedaPost
 import org.estia.app.schermate.sociale.Volto
+import org.estia.app.schermate.sociale.nomeDiQuesta
+import org.estia.app.schermate.sociale.quando
 
-/** La Casa: la piastrella grande, il nome, chi la abita e con quale ruolo. */
+/**
+ * Una pagina con in cima il pavimento della Casa, che passa sotto l'orologio:
+ * resta solo il pulsante per tornare.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SchermataCasa(
+private fun PaginaColPavimento(
+    nome: String,
+    chiave: String?,
+    onIndietro: () -> Unit,
+    onAggiorna: suspend () -> Unit,
+    modifier: Modifier = Modifier,
+    altezza: Dp = 300.dp,
+    spenta: Boolean = false,
+    contenuto: LazyListScope.() -> Unit,
+) {
+    val ambito = rememberCoroutineScope()
+    var aggiorno by remember { mutableStateOf(false) }
+    val elenco = rememberLazyListState()
+    val sfondo = MaterialTheme.colorScheme.background
+    Box(modifier.background(sfondo)) {
+        PullToRefreshBox(
+            isRefreshing = aggiorno,
+            onRefresh = {
+                ambito.launch {
+                    aggiorno = true
+                    onAggiorna()
+                    aggiorno = false
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            LazyColumn(state = elenco, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
+                item(key = "testata") { TestataCasa(nome, chiave, altezza = altezza, spenta = spenta) }
+                contenuto()
+            }
+        }
+        // Passato il pavimento, l'orologio torna su un fondo suo.
+        val oltre by remember { derivedStateOf { elenco.firstVisibleItemIndex > 0 } }
+        if (oltre) Box(Modifier.fillMaxWidth().background(sfondo).statusBarsPadding())
+        Surface(
+            onClick = onIndietro,
+            shape = CircleShape,
+            color = sfondo,
+            shadowElevation = 2.dp,
+            modifier = Modifier.statusBarsPadding().padding(8.dp).size(44.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) { Icon(Segni.Indietro, contentDescription = Frasi.t("comune.indietro")) }
+        }
+    }
+}
+
+/** Una persona in un elenco piano: si apre il suo profilo. */
+@Composable
+internal fun RigaDiPersona(nome: String, username: String, foto: String?, nota: String?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Volto(nome, username, 40.dp, foto = foto)
+        Text(nome, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (nota != null) {
+            Text(nota, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+        Freccetta()
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 16.dp))
+}
+
+/** Le Case collegate alla propria, dalle fonti della Rete: chiave e nome. */
+private suspend fun Casa.caseVicine(): List<FonteRemota> = try {
+    fontiBacheca(Modo.Rete.feed).remotes
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    emptyList()
+}
+
+private val FonteRemota.nome: String get() = istanza.ifBlank { Frasi.t("cerca.senza_nome") }
+
+/** Quante persone si vedono prima di «Mostra tutte». */
+private const val PRIME_PERSONE = 5
+
+/** La Casa: il suo pavimento con la targa, chi la abita, le Case vicine. */
+@Composable
+internal fun SchermataCasa(
     casa: Casa,
     persone: PersoneDellaCasa,
     onIndietro: () -> Unit,
     onPagina: (String) -> Unit,
+    onApriPersona: (Chi) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val istanza by casa.istanza.collectAsState()
     var avviso by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { persone.carica(casa) }
-    val nome = istanza?.name?.takeIf { it.isNotBlank() } ?: Frasi.t("app_ui.casa")
+    var tutte by rememberSaveable { mutableStateOf(false) }
+    var vicine by remember { mutableStateOf<List<FonteRemota>>(emptyList()) }
+    suspend fun carica() {
+        persone.carica(casa)
+        vicine = casa.caseVicine()
+    }
+    LaunchedEffect(Unit) { carica() }
 
-    PaginaSemplice(nome, onIndietro, modifier) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            istanza?.publicKey?.let { Piastrella(it, lato = 96.dp) }
-            Text(nome, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-            val n = istanza?.memberCount ?: persone.persone.size
-            Text(
-                if (n == 1) Frasi.t("app_ui.persone.one", mapOf("n" to "$n")) else Frasi.t("app_ui.persone.other", mapOf("n" to "$n")),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            istanza?.description?.takeIf { it.isNotBlank() }?.let {
-                Text(it, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-            }
-            val amministra = casa.amministra
-            OutlinedButton(
-                onClick = { if (amministra) onPagina(Pagine.INVITO) else avviso = persone.avviso(Frasi.t("app_ui.solo_admin.invitare")) },
-                modifier = Modifier.padding(top = 8.dp),
-            ) {
-                Icon(if (amministra) Icons.Filled.Add else Icons.Filled.Lock, contentDescription = null)
-                Text(Frasi.t("app_ui.invita"), modifier = Modifier.padding(start = 8.dp))
+    PaginaColPavimento(nomeDiQuesta(casa), istanza?.publicKey, onIndietro, ::carica, modifier) {
+        item(key = "invita") {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                istanza?.description?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 26.sp), modifier = Modifier.padding(bottom = 12.dp))
+                }
+                if (casa.amministra) {
+                    PulsanteLargo(Frasi.t("app_ui.invita"), { onPagina(Pagine.INVITO) })
+                    PulsanteLargo(Frasi.t("inviti.chi_ha_chiesto"), { onPagina(Pagine.RICHIESTE) }, tenue = true)
+                } else {
+                    PulsanteLargo(
+                        Frasi.t("app_ui.invita"),
+                        { avviso = persone.avviso(Frasi.t("app_ui.solo_admin.invitare")) },
+                        icona = Icons.Filled.Lock,
+                        tenue = true,
+                    )
+                }
             }
         }
-        if (casa.amministra) RichiesteDiIngresso(casa, persone)
-        if (persone.daAggiornare) {
-            Text(
-                Frasi.t("app_ui.casa.da_aggiornare"),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+        item(key = "chi abita") {
+            val n = persone.persone.size
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                TitoloSezione(if (n == 0) Frasi.t("app_ui.casa.chi_abita") else Frasi.n("app_ui.persone", n))
+                if (persone.daAggiornare) {
+                    Text(
+                        Frasi.t("app_ui.casa.da_aggiornare"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
-        if (persone.persone.isNotEmpty()) {
-            GruppoImpostazioni(Frasi.t("app_ui.persone.other", mapOf("n" to "${persone.persone.size}"))) {
-                persone.persone.forEachIndexed { i, p ->
-                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(start = 64.dp))
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Volto(p.displayName, p.username, 36.dp, foto = p.avatarId)
-                        Column(Modifier.weight(1f)) {
-                            Text(p.displayName, style = MaterialTheme.typography.bodyLarge)
-                            Text("@${p.username}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        val ruolo = when {
-                            p.amministra -> Frasi.t("app_ui.ruolo.admin")
-                            p.modera -> Frasi.t("app_ui.ruolo.moderatore")
-                            else -> null
-                        }
-                        if (ruolo != null) {
-                            Text(
-                                ruolo,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier
-                                    .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(50))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
+        items(if (tutte) persone.persone else persone.persone.take(PRIME_PERSONE), key = { it.username }) { p ->
+            val ruolo = when {
+                p.amministra -> Frasi.t("app_ui.ruolo.admin")
+                p.modera -> Frasi.t("app_ui.ruolo.moderatore")
+                else -> null
+            }
+            RigaDiPersona(p.displayName, p.username, p.avatarId, ruolo) { onApriPersona(Chi(p.username)) }
+        }
+        if (persone.persone.size > PRIME_PERSONE) {
+            item(key = "tutte") {
+                TextButton(onClick = { tutte = !tutte }, modifier = Modifier.padding(horizontal = 4.dp)) {
+                    Text(
+                        Frasi.t(if (tutte) "app_ui.mostra_meno" else "app_ui.mostra_tutte"),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+        if (vicine.isNotEmpty()) {
+            item(key = "vicine") { TitoloSezione(Frasi.t("app_ui.case_vicine"), Modifier.padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 12.dp)) }
+            items(vicine.chunked(4), key = { it.first().instanceKey }) { fila ->
+                Row(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    fila.forEach { v ->
+                        BoxWithConstraints(
+                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) {
+                                onPagina(Pagine.vicina(v.instanceKey, v.nome))
+                            },
+                        ) {
+                            val lato = maxWidth
+                            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Piastrella(v.instanceKey, lato = lato)
+                                Text(v.nome, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
+                    repeat(4 - fila.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
     }
 
     avviso?.let { AvvisoSoloAdmin(it) { avviso = null } }
+}
+
+/** Le Case vicine: quelle collegate alla propria. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SchermataCaseVicine(casa: Casa, onIndietro: () -> Unit, onPagina: (String) -> Unit, modifier: Modifier = Modifier) {
+    var vicine by remember { mutableStateOf<List<FonteRemota>?>(null) }
+    LaunchedEffect(Unit) { vicine = casa.caseVicine() }
+    Scaffold(
+        modifier = modifier,
+        topBar = { TopAppBar(navigationIcon = { TastoIndietro(onIndietro) }, title = { Text(Frasi.t("app_ui.case_vicine")) }) },
+    ) { margini ->
+        LazyColumn(Modifier.padding(margini).fillMaxSize()) {
+            val elenco = vicine
+            item(key = "spiega") {
+                if (elenco == null) {
+                    Box(Modifier.fillMaxWidth().padding(40.dp), Alignment.Center) { CircularProgressIndicator() }
+                } else {
+                    Text(
+                        if (elenco.isEmpty()) {
+                            Frasi.t("app_ui.case_vicine.nessuna")
+                        } else {
+                            Frasi.t("app_ui.case_vicine.spiega", mapOf("casa" to nomeDiQuesta(casa)))
+                        },
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 25.sp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                }
+            }
+            items(elenco.orEmpty(), key = { it.instanceKey }) { v ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button) { onPagina(Pagine.vicina(v.instanceKey, v.nome)) }
+                        .padding(horizontal = 16.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Piastrella(v.instanceKey, lato = 44.dp)
+                    Text(v.nome, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, maxLines = 2, modifier = Modifier.weight(1f))
+                    Freccetta()
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 16.dp))
+            }
+        }
+    }
+}
+
+/**
+ * Un'altra Casa: il suo pavimento, chi segui lì, e i loro post della Rete. Se
+ * non risponde il pavimento perde il colore, e si dice perché.
+ */
+@Composable
+internal fun SchermataCasaVicina(
+    casa: Casa,
+    chiave: String,
+    nome: String,
+    onIndietro: () -> Unit,
+    onApriPersona: (Chi) -> Unit,
+    onApriPost: (PostAperto) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val sociale = LocalSociale.current
+    var post by remember { mutableStateOf<List<Post>>(emptyList()) }
+    var carico by remember { mutableStateOf(true) }
+    var spenta by remember { mutableStateOf(false) }
+    val conosciuti = sociale.relazioni?.following?.filter { it.instanceKey == chiave }.orEmpty()
+
+    suspend fun carica() {
+        carico = true
+        sociale.caricaRelazioni(casa)
+        try {
+            val pagina = casa.bacheca(Modo.Rete.feed, instanceKey = chiave)
+            post = pagina.posts
+            spenta = pagina.mancanti.any { it.instanceKey == chiave }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            spenta = true
+        } finally {
+            carico = false
+        }
+    }
+    LaunchedEffect(chiave) { carica() }
+    LaunchedEffect(Unit) {
+        NovitaPost.canale.collect { n ->
+            when (n) {
+                is NovitaPost.Cambiato -> post = post.map { if (it.id == n.post.id) n.post else it }
+                is NovitaPost.Eliminato -> post = post.filter { it.id != n.id }
+                is NovitaPost.Commenti -> {}
+            }
+        }
+    }
+
+    PaginaColPavimento(nome, chiave, onIndietro, ::carica, modifier, spenta = spenta) {
+        if (spenta) {
+            item(key = "spenta") {
+                Column(
+                    Modifier
+                        .padding(start = 16.dp, end = 16.dp, top = 22.dp)
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(16.dp))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Text(Frasi.t("app_ui.vicina.spenta"), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                    Text(Frasi.t("app_ui.vicina.spenta.testo"), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
+        item(key = "conosci") {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                TitoloSezione(Frasi.t("app_ui.vicina.conosci"))
+                if (conosciuti.isEmpty()) {
+                    Text(Frasi.t("app_ui.vicina.nessuno"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        items(conosciuti, key = { "persona/${it.id}" }) { s ->
+            RigaDiPersona(
+                // Il nome che si dà, se un suo post l'ha già detto; altrimenti il nome utente.
+                post.firstOrNull { it.author.username == s.username }?.author?.displayName ?: "@${s.username}",
+                s.username,
+                foto = null,
+                nota = Frasi.t(if (s.state == "accettato") "cerca.lo_segui" else "profilo.richiesta_in_attesa"),
+            ) { onApriPersona(Chi(s.username, s.instanceKey)) }
+        }
+        if (post.isEmpty()) {
+            if (carico) item(key = "carico") { Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() } }
+        } else {
+            item(key = "rete") {
+                Row(
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Bollino(Modo.Rete, 24.dp)
+                    TitoloSezione(Frasi.t("app_ui.rete"))
+                }
+                HorizontalDivider(thickness = 2.dp, color = Lenti.pieno(Modo.Rete))
+            }
+            items(post, key = { it.id }) { p ->
+                SchedaPost(casa, p, onApriPost = onApriPost, onApriPersona = onApriPersona)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            }
+        }
+    }
 }
 
 /** Un invito per una persona: il link da mandare. Solo chi amministra arriva qui. */
@@ -246,47 +528,6 @@ fun SchermataInvito(casa: Casa, onIndietro: () -> Unit, modifier: Modifier = Mod
             ) {
                 Icon(Icons.Filled.Share, contentDescription = null)
                 Text(Frasi.t("app_ui.invito.manda"), modifier = Modifier.padding(start = 8.dp))
-            }
-        }
-    }
-}
-
-/** Che cosa sta in alto a destra, e i gesti della bacheca. */
-@Composable
-fun SchermataNavigazione(casa: Casa, onIndietro: () -> Unit, modifier: Modifier = Modifier) {
-    val inAlto by casa.inAlto.collectAsState()
-    val scorri by casa.scorriLente.collectAsState()
-    PaginaSemplice(Frasi.t("app_ui.navigazione"), onIndietro, modifier) {
-        GruppoImpostazioni(Frasi.t("app_ui.navigazione.in_alto")) {
-            listOf("cerca" to "nav.cerca", "notifiche" to "nav.notifiche").forEach { (voce, frase) ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .selectable(selected = inAlto == voce, role = Role.RadioButton, onClick = { casa.scegliInAlto(voce) })
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(Frasi.t(frase), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    RadioButton(selected = inAlto == voce, onClick = null)
-                }
-            }
-        }
-        Text(
-            Frasi.t("app_ui.navigazione.in_alto.nota"),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-        GruppoImpostazioni(Frasi.t("app_ui.navigazione.bacheca")) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .selectable(selected = scorri, role = Role.Switch, onClick = { casa.scegliScorriLente(!scorri) })
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(Frasi.t("app_ui.navigazione.scorri"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                Switch(checked = scorri, onCheckedChange = null)
             }
         }
     }

@@ -23,7 +23,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.ButtonDefaults
@@ -130,7 +129,6 @@ fun Impostazioni(
 ) {
     val utente by casa.utente.collectAsState()
     val istanza by casa.istanza.collectAsState()
-    val inAlto by casa.inAlto.collectAsState()
     val inciampi by casa.inciampi.collectAsState()
     var chiediConferma by remember { mutableStateOf(false) }
     var cambiaPassword by remember { mutableStateOf(false) }
@@ -224,14 +222,6 @@ fun Impostazioni(
         }
 
         GruppoImpostazioni(Frasi.t("app_ui.impostazioni.app")) {
-            RigaImpostazione(
-                Frasi.t("app_ui.navigazione"),
-                Icons.Filled.Menu,
-                MaterialTheme.colorScheme.onSurfaceVariant,
-                onClick = { onPagina(Pagine.NAVIGAZIONE) },
-                valore = Frasi.t(if (inAlto == "cerca") "nav.cerca" else "nav.notifiche"),
-            )
-            Divisore()
             org.estia.app.sveglia.RigaNotifiche(casa)
             Divisore()
             RigaImpostazione(

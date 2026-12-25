@@ -19,6 +19,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -101,9 +102,33 @@ private fun piccolo(motivo: Int): Path = when (motivo) {
     else -> ovale(5f, 5f, 14f)
 }
 
+/** Il disegno pronto da stendere: i due motivi si calcolano una volta sola. */
+internal class Graniglia(chiave: String) {
+    private val d = disegno(chiave)
+    private val grande = grande(d.motivoGrande)
+    private val piccolo = piccolo(d.motivoPiccolo)
+    val fondo = Color(d.fondo)
+
+    /** Un quarto, ripetuto quattro volte a specchio nel quadrato 100 × 100, senza il fondo. */
+    fun DrawScope.dipingi() {
+        for ((sx, sy) in specchi) {
+            withTransform({ scale(sx, sy, pivot = Offset(50f, 50f)) }) {
+                clipRect(0f, 0f, 50f, 50f) {
+                    drawPath(grande, Color(d.grande))
+                    drawPath(piccolo, Color(d.piccolo))
+                }
+            }
+        }
+    }
+
+    private companion object {
+        val specchi = listOf(1f to 1f, -1f to 1f, 1f to -1f, -1f to -1f)
+    }
+}
+
 @Composable
 fun Piastrella(chiave: String, lato: Dp = 40.dp, modifier: Modifier = Modifier) {
-    val d = remember(chiave) { disegno(chiave) }
+    val g = remember(chiave) { Graniglia(chiave) }
     Canvas(
         modifier
             .size(lato)
@@ -111,17 +136,8 @@ fun Piastrella(chiave: String, lato: Dp = 40.dp, modifier: Modifier = Modifier) 
             .clearAndSetSemantics {},
     ) {
         scale(size.width / 100f, size.height / 100f, pivot = Offset.Zero) {
-            drawRect(Color(d.fondo), size = Size(100f, 100f))
-            // Un quarto, ripetuto quattro volte a specchio.
-            val specchi = listOf(1f to 1f, -1f to 1f, 1f to -1f, -1f to -1f)
-            for ((sx, sy) in specchi) {
-                withTransform({ scale(sx, sy, pivot = Offset(50f, 50f)) }) {
-                    clipRect(0f, 0f, 50f, 50f) {
-                        drawPath(grande(d.motivoGrande), Color(d.grande))
-                        drawPath(piccolo(d.motivoPiccolo), Color(d.piccolo))
-                    }
-                }
-            }
+            drawRect(g.fondo, size = Size(100f, 100f))
+            with(g) { dipingi() }
         }
     }
 }

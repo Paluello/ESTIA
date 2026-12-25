@@ -75,6 +75,7 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import org.estia.app.Frasi
+import org.estia.app.schermate.sociale.PostCondiviso
 import org.estia.nucleo.Messaggio
 import org.estia.nucleo.StatoMessaggio
 
@@ -130,8 +131,11 @@ internal fun Nuvoletta(
     onRitira: () -> Unit,
     onCitazione: (String) -> Unit,
     onNonInviato: () -> Unit,
+    /** La cartolina, se il messaggio è un post condiviso. */
+    cartolina: (@Composable (PostCondiviso) -> Unit)? = null,
 ) {
     val mio = m.mio
+    val condiviso = if (cartolina != null && m.stato == StatoMessaggio.LETTO) remember(m.testo) { PostCondiviso.da(m.testo) } else null
     val testo = m.testo
     var menu by remember { mutableStateOf(false) }
     val appunti = LocalClipboardManager.current
@@ -266,7 +270,7 @@ internal fun Nuvoletta(
                             StatoMessaggio.NON_SI_APRE -> Frasi.t("messaggi.non_si_apre.titolo") to true
                             StatoMessaggio.NON_DISPONIBILE -> Frasi.t("messaggi.non_disponibile.titolo") to true
                         }
-                        TestoConOra(corpo, corsivo) {
+                        val oraESpunta: @Composable () -> Unit = {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -282,6 +286,13 @@ internal fun Nuvoletta(
                                 Text(ora, style = MaterialTheme.typography.labelSmall, color = tenue)
                                 consegna?.let { SegnoConsegna(it, tenue) }
                             }
+                        }
+                        if (condiviso != null && cartolina != null) {
+                            Spacer(Modifier.height(3.dp))
+                            cartolina(condiviso)
+                            Box(Modifier.align(Alignment.End).padding(top = 4.dp)) { oraESpunta() }
+                        } else {
+                            TestoConOra(corpo, corsivo, oraESpunta)
                         }
                     }
                 }

@@ -164,7 +164,19 @@ data class Stretta(
 data class TrovatoRemoto(val username: String, val displayName: String, val instanceKey: String, val tramite: String = "")
 
 @Serializable
-data class RisultatiRicerca(val locali: List<ProfiloMio> = emptyList(), val remoti: List<TrovatoRemoto> = emptyList())
+data class RisultatiRicerca(
+    val locali: List<ProfiloMio> = emptyList(),
+    val remoti: List<TrovatoRemoto> = emptyList(),
+    /**
+     * Solo in Rete: quante Case collegate sono state chieste e quali non hanno
+     * risposto, per dire perché non si trova nessuno. Le Case più vecchie non
+     * lo mandano.
+     */
+    val rete: EsitoRete? = null,
+)
+
+@Serializable
+data class EsitoRete(val collegate: Int = 0, val senzaRisposta: List<String> = emptyList())
 
 @Serializable
 data class Seguace(val id: String, val username: String, val instanceKey: String, val state: String, val createdAt: String = "")

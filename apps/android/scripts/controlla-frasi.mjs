@@ -35,6 +35,10 @@ for (const file of kotlin(join(qui, "app/src/main/java"))) {
   )) {
     chiavi.push([null, una], [null, altra]);
   }
+  // Quelle che cambiano col numero hanno due frasi: `Frasi.n("…", quanti)`.
+  for (const [, chiave] of testo.matchAll(/Frasi\.n\(\s*"([^"]+)"/g)) {
+    chiavi.push([null, `${chiave}.one`], [null, `${chiave}.other`]);
+  }
   for (const [, chiave] of chiavi) {
     usate += 1;
     if (!Object.hasOwn(tabella, chiave)) mancanti.push(`${file}: ${chiave}`);

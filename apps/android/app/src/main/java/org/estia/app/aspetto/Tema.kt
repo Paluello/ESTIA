@@ -1,8 +1,9 @@
-// Colori e caratteri dello studio dell'interfaccia («la casa con la luce
-// accesa»), dagli stessi token dell'app iPhone: stessi ruoli, valori chiari e
-// scuri, ocra come accento. I componenti restano quelli di Material 3, con i
-// loro gesti e le loro transizioni (ADR 0051 §1): qui si danno solo colori e
-// caratteri.
+// Colori e caratteri del design approvato il 22/12/2026, dagli stessi valori
+// dell'app iPhone: fondo bianco, testo scuro, e i due colori che dicono dove
+// va ciò che scrivi. Ocra è la Casa, ardesia è la Rete; stanno solo lì, non
+// sui pulsanti qualunque, che sono scuri. I componenti restano quelli di
+// Material 3, con i loro gesti e le loro transizioni (ADR 0051 §1): qui si
+// danno solo colori e caratteri.
 
 package org.estia.app.aspetto
 
@@ -20,61 +21,81 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import org.estia.app.Modo
 import org.estia.app.R
 
 private val chiaro = lightColorScheme(
-    primary = Color(0xFFEDB03A),
-    onPrimary = Color(0xFF221803),
-    primaryContainer = Color(0xFFF6E3B4),
-    onPrimaryContainer = Color(0xFF6B4700),
-    secondaryContainer = Color(0xFFF6E3B4),
-    onSecondaryContainer = Color(0xFF221803),
+    primary = Color(0xFF16211C),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFF7E6C1),
+    onPrimaryContainer = Color(0xFF7A5200),
+    secondary = Color(0xFF16211C),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFE4E9E6),
+    onSecondaryContainer = Color(0xFF16211C),
     tertiary = Color(0xFF7A5200),
-    background = Color(0xFFFBFAF6),
-    onBackground = Color(0xFF1B2420),
-    surface = Color(0xFFFBFAF6),
-    onSurface = Color(0xFF1B2420),
-    surfaceVariant = Color(0xFFF3F0E8),
-    onSurfaceVariant = Color(0xFF59605B),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFF7E6C1),
+    onTertiaryContainer = Color(0xFF7A5200),
+    background = Color(0xFFFFFFFF),
+    onBackground = Color(0xFF16211C),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF16211C),
+    surfaceTint = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFFEEF1EF),
+    onSurfaceVariant = Color(0xFF5E6964),
+    inverseSurface = Color(0xFF16211C),
+    inverseOnSurface = Color(0xFFFFFFFF),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFFFFFFF),
-    surfaceContainer = Color(0xFFF3F0E8),
-    surfaceContainerHigh = Color(0xFFF3F0E8),
-    surfaceContainerHighest = Color(0xFFECE8DD),
-    outline = Color(0xFFE4E0D4),
-    outlineVariant = Color(0xFFE4E0D4),
-    error = Color(0xFFA6322A),
+    surfaceContainer = Color(0xFFEEF1EF),
+    surfaceContainerHigh = Color(0xFFEEF1EF),
+    surfaceContainerHighest = Color(0xFFE4E9E6),
+    outline = Color(0xFFE1E6E3),
+    outlineVariant = Color(0xFFE1E6E3),
+    error = Color(0xFFBC3B26),
+    onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFFBEAE7),
-    onErrorContainer = Color(0xFFA6322A),
+    onErrorContainer = Color(0xFFBC3B26),
 )
 
 private val scuro = darkColorScheme(
-    primary = Color(0xFFF0B84A),
-    onPrimary = Color(0xFF1F1603),
-    primaryContainer = Color(0xFF3B2E0E),
-    onPrimaryContainer = Color(0xFFEBC56E),
-    secondaryContainer = Color(0xFF3B2E0E),
-    onSecondaryContainer = Color(0xFFEBC56E),
+    primary = Color(0xFFEDF1EE),
+    onPrimary = Color(0xFF0C1210),
+    primaryContainer = Color(0xFF3A2F17),
+    onPrimaryContainer = Color(0xFFF0B84A),
+    secondary = Color(0xFFEDF1EE),
+    onSecondary = Color(0xFF0C1210),
+    secondaryContainer = Color(0xFF2A3530),
+    onSecondaryContainer = Color(0xFFEDF1EE),
     tertiary = Color(0xFFF0B84A),
-    background = Color(0xFF111715),
-    onBackground = Color(0xFFEEF0EA),
-    surface = Color(0xFF111715),
-    onSurface = Color(0xFFEEF0EA),
-    surfaceVariant = Color(0xFF202A26),
-    onSurfaceVariant = Color(0xFFA5AFA9),
-    surfaceContainerLowest = Color(0xFF111715),
-    surfaceContainerLow = Color(0xFF171F1C),
-    surfaceContainer = Color(0xFF171F1C),
-    surfaceContainerHigh = Color(0xFF202A26),
-    surfaceContainerHighest = Color(0xFF2A3531),
-    outline = Color(0xFF2A3531),
-    outlineVariant = Color(0xFF2A3531),
+    onTertiary = Color(0xFF0C1210),
+    tertiaryContainer = Color(0xFF3A2F17),
+    onTertiaryContainer = Color(0xFFF0B84A),
+    background = Color(0xFF0C1210),
+    onBackground = Color(0xFFEDF1EE),
+    surface = Color(0xFF0C1210),
+    onSurface = Color(0xFFEDF1EE),
+    surfaceTint = Color(0xFF0C1210),
+    surfaceVariant = Color(0xFF1C2521),
+    onSurfaceVariant = Color(0xFF9DA9A3),
+    inverseSurface = Color(0xFFEDF1EE),
+    inverseOnSurface = Color(0xFF0C1210),
+    surfaceContainerLowest = Color(0xFF0C1210),
+    surfaceContainerLow = Color(0xFF1A2320),
+    surfaceContainer = Color(0xFF1C2521),
+    surfaceContainerHigh = Color(0xFF1C2521),
+    surfaceContainerHighest = Color(0xFF2A3530),
+    outline = Color(0xFF232D29),
+    outlineVariant = Color(0xFF232D29),
     error = Color(0xFFEE8A7F),
+    onError = Color(0xFF0C1210),
     errorContainer = Color(0xFF2A1512),
     onErrorContainer = Color(0xFFEE8A7F),
 )
 
-/** Besley solo per i titoli, a peso 600. */
+/** Besley sta in un posto solo: la targa col nome della Casa. */
 @OptIn(ExperimentalTextApi::class)
 val Besley = FontFamily(
     Font(
@@ -87,7 +108,7 @@ val Besley = FontFamily(
 /** Atkinson Hyperlegible Next per tutto ciò che si legge. */
 @OptIn(ExperimentalTextApi::class)
 val Atkinson = FontFamily(
-    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).flatMap { peso ->
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold).flatMap { peso ->
         listOf(
             Font(
                 R.font.atkinson_hyperlegible_next,
@@ -105,7 +126,7 @@ val Atkinson = FontFamily(
 )
 
 private fun Typography.conCaratteri(): Typography {
-    fun titolo(stile: TextStyle) = stile.copy(fontFamily = Besley, fontWeight = FontWeight.SemiBold)
+    fun titolo(stile: TextStyle) = stile.copy(fontFamily = Atkinson, fontWeight = FontWeight.ExtraBold)
     fun corpo(stile: TextStyle) = stile.copy(fontFamily = Atkinson)
     return copy(
         displayLarge = titolo(displayLarge),
@@ -114,7 +135,7 @@ private fun Typography.conCaratteri(): Typography {
         headlineLarge = titolo(headlineLarge),
         headlineMedium = titolo(headlineMedium),
         headlineSmall = titolo(headlineSmall),
-        titleLarge = titolo(titleLarge),
+        titleLarge = corpo(titleLarge).copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
         titleMedium = corpo(titleMedium),
         titleSmall = corpo(titleSmall),
         bodyLarge = corpo(bodyLarge),
@@ -138,34 +159,43 @@ fun EstiaTema(contenuto: @Composable () -> Unit) {
 }
 
 /*
- * I colori che dicono dove sei, dallo studio dell'interfaccia del 28/11/2026:
- * ocra in Casa, ardesia in Rete. Gli stessi valori dell'app iPhone.
+ * I colori che dicono dove sei: ocra in Casa, ardesia in Rete. Gli stessi
+ * valori dell'app iPhone.
  */
 private fun colore(chiaro: Long, scuro: Long, buio: Boolean) = Color(if (buio) scuro else chiaro)
 
 object Lenti {
+    /** Un segno sul fondo della pagina: di giorno l'ocra è più scuro, o non arriverebbe a 3:1. */
     @Composable
-    fun segno(modo: org.estia.app.Modo): Color {
+    fun segno(modo: Modo): Color {
         val buio = isSystemInDarkTheme()
-        return if (modo == org.estia.app.Modo.Casa) colore(0xFF9A6800, 0xFFF0B84A, buio) else colore(0xFF2F6480, 0xFF7DB8D4, buio)
+        return if (modo == Modo.Casa) colore(0xFFC68400, 0xFFEDB03A, buio) else colore(0xFF2F6480, 0xFF6FB0D0, buio)
     }
 
     @Composable
-    fun pieno(modo: org.estia.app.Modo): Color =
-        if (modo == org.estia.app.Modo.Casa) MaterialTheme.colorScheme.primary else colore(0xFF2F6480, 0xFF7DB8D4, isSystemInDarkTheme())
+    fun pieno(modo: Modo): Color =
+        if (modo == Modo.Casa) Color(0xFFEDB03A) else colore(0xFF2F6480, 0xFF6FB0D0, isSystemInDarkTheme())
 
     @Composable
-    fun sopraPieno(modo: org.estia.app.Modo): Color =
-        if (modo == org.estia.app.Modo.Casa) MaterialTheme.colorScheme.onPrimary else colore(0xFFFFFFFF, 0xFF0B1A21, isSystemInDarkTheme())
-
-    @Composable
-    fun tenue(modo: org.estia.app.Modo): Color =
-        if (modo == org.estia.app.Modo.Casa) MaterialTheme.colorScheme.primaryContainer else colore(0xFFE4EEF3, 0xFF12262F, isSystemInDarkTheme())
+    fun sopraPieno(modo: Modo): Color =
+        if (modo == Modo.Casa) Color(0xFF221803) else colore(0xFFFFFFFF, 0xFF08171F, isSystemInDarkTheme())
 
     /** Il cuore acceso: non cambia con la lente. */
     @Composable
-    fun cuore(): Color = colore(0xFFC2402F, 0xFFF0836F, isSystemInDarkTheme())
+    fun cuore(): Color = colore(0xFFBC3B26, 0xFFD8573F, isSystemInDarkTheme())
+
+    /** Il segno dei non letti. */
+    @Composable
+    fun rosso(): Color = colore(0xFFBC3B26, 0xFFC74A33, isSystemInDarkTheme())
 
     @Composable
     fun bene(): Color = colore(0xFF2A6B4C, 0xFF84C7A0, isSystemInDarkTheme())
+
+    /** I collegamenti scritti in un testo. */
+    @Composable
+    fun collegamento(): Color = pieno(Modo.Rete)
+
+    /** Un pulsante sopra un avviso, che ha il fondo del colore del testo. */
+    @Composable
+    fun sopraInverso(): Color = colore(0xFFEDB03A, 0xFF7A5200, isSystemInDarkTheme())
 }

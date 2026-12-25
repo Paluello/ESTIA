@@ -1,77 +1,78 @@
-// Un post nella bacheca o in un profilo: chi l'ha scritto, quando, il testo,
-// le fotografie (una o una fila da scorrere), il cuore e i commenti. Come il
-// `PostCard` del web, con i gesti di un'app: due tocchi sull'immagine per il
-// cuore, un tocco per guardarla a schermo intero.
+// Un post nella bacheca o sul profilo, come in Threads: l'avatar a sinistra
+// nella sua colonna, a destra nome, ora, testo, foto, cuore, risposte e
+// condividi. Un tocco ovunque apre il post nella sua pagina (`PaginaPost`); su
+// una foto la apre intera; sul fumetto apre il post con la tastiera pronta.
+//
+// In testa alla sua pagina (`aperto`) il testo prende tutta la larghezza,
+// sotto l'avatar, si può selezionare e i collegamenti si toccano.
 
 package org.estia.app.schermate.sociale
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.estia.app.Casa
 import org.estia.app.Frasi
+import org.estia.app.ImmaginePost
 import org.estia.app.Post
 import org.estia.app.Variante
+import org.estia.app.aspetto.Piastrella
+import org.estia.app.aspetto.Segni
 import org.estia.app.cuore
 import org.estia.app.eliminaPost
+import org.estia.app.nascondi
 import org.estia.app.percorsoImmagine
 
 /** Chi aprire quando si tocca un nome: in casa (`instanceKey` nullo) o su un'altra Casa. */
@@ -80,378 +81,371 @@ data class Chi(val username: String, val instanceKey: String? = null)
 /** Il cuore si disegna solo se quella Casa sa riceverlo (ADR 0025 §1). */
 internal fun cuoreDisponibile(post: Post) = post.remoto == null || post.remoto.cuoriDisponibili
 
+internal val Post.persona: Chi get() = Chi(author.username, remoto?.instanceKey)
+
 @Composable
 internal fun SchedaPost(
     casa: Casa,
     post: Post,
-    onCambiato: (Post) -> Unit,
-    onEliminato: (Post) -> Unit,
-    onCommenti: (Post) -> Unit,
+    onApriPost: (PostAperto) -> Unit,
     onApriPersona: (Chi) -> Unit,
     modifier: Modifier = Modifier,
+    /** È la testa della sua pagina. */
     aperto: Boolean = false,
+    /** Nella sua pagina il fumetto porta al campo per rispondere. */
+    onRispondi: () -> Unit = {},
+    /** Sotto c'è una risposta che gli risponde: la linea scende fino a lei. */
+    linea: Boolean = false,
 ) {
-    val ambito = rememberCoroutineScope()
+    // Un cuore messo un attimo prima di cambiare pagina arriva lo stesso.
+    val ambito = casa.viewModelScope
     val vista = LocalView.current
-    var menu by remember { mutableStateOf(false) }
-    var chiediElimina by remember { mutableStateOf(false) }
-    var elimino by remember { mutableStateOf(false) }
-    var nota by remember(post.id) { mutableStateOf<String?>(null) }
     var guardata by remember { mutableStateOf<Int?>(null) }
-    val chi = Chi(post.author.username, post.remoto?.instanceKey)
+    var condiviso by remember { mutableStateOf<DaCondividere?>(null) }
+    var errore by remember(post.id) { mutableStateOf<String?>(null) }
+    var chiediElimina by remember { mutableStateOf(false) }
+    var lavoro by remember { mutableStateOf(false) }
+    // Dove cominciano foto e pulsanti: sotto il testo.
+    val rientro = if (aperto) Filo.margine else Filo.testo
+    val rispondi = { if (aperto) onRispondi() else onApriPost(PostAperto(post, scrivi = true)) }
 
-    fun cambiaCuore(acceso: Boolean) {
-        if (acceso == post.liked) return
-        vista.tocco(acceso)
+    // Si disegna subito e si corregge dopo. Fuori casa un cuore che non arriva
+    // lo si dice: la ragione più probabile è che quella Casa sia spenta, e un
+    // cuore che torna vuoto in silenzio mentirebbe.
+    fun cambiaCuore() {
         val prima = post
-        // Subito sullo schermo; se la Casa dice di no, si torna indietro.
-        onCambiato(post.copy(liked = acceso, likeCount = (post.likeCount + if (acceso) 1 else -1).coerceAtLeast(0)))
-        nota = null
+        val si = !prima.liked
+        vista.tocco(si)
+        errore = null
+        NovitaPost.manda(
+            NovitaPost.Cambiato(prima.copy(liked = si, likeCount = (prima.likeCount + if (si) 1 else -1).coerceAtLeast(0))),
+        )
         ambito.launch {
             try {
-                val esito = casa.cuore(prima, acceso)
-                onCambiato(prima.copy(liked = esito.liked, likeCount = esito.likeCount))
+                val esito = casa.cuore(prima, si)
+                NovitaPost.manda(NovitaPost.Cambiato(prima.copy(liked = esito.liked, likeCount = esito.likeCount)))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                onCambiato(prima)
-                nota = Frasi.t(if (prima.remoto != null) "post.cuore_non_arrivato" else "comune.non_ha_funzionato")
+                NovitaPost.manda(NovitaPost.Cambiato(prima))
+                errore = Frasi.t(if (prima.remoto != null) "post.cuore_non_arrivato" else "comune.non_ha_funzionato")
             }
         }
     }
 
-    Row(
-        modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Volto(
-            post.author.displayName,
-            post.author.username,
-            40.dp,
-            Modifier.clip(CircleShape).clickable { onApriPersona(chi) },
-            foto = post.author.avatarId,
-        )
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    Modifier
-                        .weight(1f)
-                        .clickable { onApriPersona(chi) }
-                        .semantics(mergeDescendants = true) {},
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        post.author.displayName,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Text(
-                        "@${post.author.username}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    quando(post.createdAt)?.let {
-                        Text(
-                            "· $it",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                        )
-                    }
-                }
-                if (post.canDelete) {
-                    Box {
-                        IconButton(onClick = { menu = true }) {
-                            Icon(
-                                Icons.Filled.MoreVert,
-                                contentDescription = Frasi.t("post.altre_azioni.etichetta", mapOf("nome" to post.author.displayName)),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(Frasi.t("post.elimina.voce"), color = MaterialTheme.colorScheme.error) },
-                                onClick = {
-                                    menu = false
-                                    chiediElimina = true
-                                },
-                            )
-                        }
-                    }
-                } else {
-                    Spacer(Modifier.size(width = 12.dp, height = 48.dp))
-                }
-            }
-            // Da dove arriva, quando non è di casa; «Rete» per un proprio post che esce.
-            val provenienza = when {
-                post.remoto != null -> Frasi.t("post.da_casa", mapOf("casa" to nomeDiCasa(post.remoto.istanza, post.remoto.instanceKey)))
-                post.scope != "local" -> Frasi.t("post.rete")
-                else -> null
-            }
-            if (provenienza != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    val chiaveRemota = post.remoto?.instanceKey
-                    if (chiaveRemota != null) {
-                        org.estia.app.aspetto.Piastrella(chiaveRemota, lato = 14.dp)
-                    } else {
-                        Icon(IconeSociali.Rete, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(14.dp))
-                    }
-                    Text(provenienza, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
-                }
-            }
-            // Come in Threads: toccare il post lo apre, con le risposte sotto.
-            Column(
-                Modifier
-                    .padding(end = 12.dp)
-                    .clickable(enabled = !aperto, onClickLabel = Frasi.t("app_ui.post")) { onCommenti(post) },
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (post.hidden) {
-                    Text(
-                        Frasi.t(if (post.canModerate || post.canDelete) "post.nascosto.visibile" else "post.nascosto.vuoto"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (post.body.isNotBlank()) {
-                    Text(
-                        post.body,
-                        style = if (aperto) {
-                            MaterialTheme.typography.bodyLarge.copy(fontSize = 19.sp, lineHeight = 27.sp)
-                        } else {
-                            MaterialTheme.typography.bodyLarge
-                        },
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-                val remoto = post.remoto
-                if (remoto != null && remoto.immagini > 0 && post.images.isEmpty()) {
-                    Text(
-                        if (remoto.immagini == 1) {
-                            Frasi.t("post.foto_non_disponibili.one")
-                        } else {
-                            Frasi.t("post.foto_non_disponibili.other", mapOf("n" to "${remoto.immagini}"))
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (post.images.isNotEmpty()) {
-                    Galleria(
-                        casa,
-                        post,
-                        onApri = { guardata = it },
-                        onDoppioTocco = { if (cuoreDisponibile(post)) cambiaCuore(true) },
-                    )
-                }
-            }
-            Azioni(
-                post,
-                onCuore = { cambiaCuore(!post.liked) },
-                onCommenti = { onCommenti(post) },
-            )
-            nota?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp))
+    fun fai(ripiego: String, azione: suspend () -> Unit) {
+        if (lavoro) return
+        lavoro = true
+        errore = null
+        ambito.launch {
+            try {
+                azione()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errore = Frasi.t(ripiego)
+            } finally {
+                lavoro = false
             }
         }
+    }
+
+    val menu: @Composable () -> Unit = {
+        MenuPost(
+            post,
+            onNascondi = {
+                fai("comune.non_ha_funzionato") {
+                    NovitaPost.manda(NovitaPost.Cambiato(casa.nascondi(post, !post.hidden)))
+                }
+            },
+            onElimina = { chiediElimina = true },
+        )
+    }
+
+    val bordo = MaterialTheme.colorScheme.outline
+    Column(
+        modifier
+            .fillMaxWidth()
+            .then(if (linea) Modifier.lineaFilo(bordo) else Modifier)
+            .then(
+                if (aperto) Modifier else Modifier.clickable(onClickLabel = Frasi.t("app_ui.post")) { onApriPost(PostAperto(post)) },
+            )
+            .alpha(if (lavoro) 0.5f else 1f)
+            .padding(top = Filo.sopra, bottom = 4.dp),
+    ) {
+        Row(
+            Modifier.padding(horizontal = Filo.margine),
+            horizontalArrangement = Arrangement.spacedBy(Filo.spazio),
+            verticalAlignment = if (aperto) Alignment.CenterVertically else Alignment.Top,
+        ) {
+            VoltoConCasa(
+                post.author.displayName,
+                post.author.username,
+                Filo.avatar,
+                Modifier
+                    .padding(top = if (aperto) 0.dp else Filo.scarto)
+                    .clickable { onApriPersona(post.persona) }
+                    .clearAndSetSemantics {},
+                foto = post.author.avatarId,
+                casa = post.remoto?.instanceKey,
+            )
+            Column(Modifier.weight(1f)) {
+                IntestazioneFilo(
+                    post.author.displayName,
+                    post.createdAt,
+                    onPersona = { onApriPersona(post.persona) },
+                    casa = post.remoto?.let { nomeDiCasa(it.istanza, it.instanceKey) },
+                    menu = menu,
+                )
+                if (!aperto) TestoPost(post, aperto = false, Modifier.padding(top = 2.dp))
+            }
+        }
+        if (aperto) {
+            TestoPost(post, aperto = true, Modifier.padding(horizontal = Filo.margine).padding(top = 10.dp))
+        }
+        if (post.images.isNotEmpty()) {
+            GalleriaPost(casa, post, rientro, Modifier.padding(top = 8.dp)) { guardata = it }
+        }
+        errore?.let {
+            Text(
+                it,
+                style = Filo.conto,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(start = rientro, end = Filo.margine, top = 8.dp),
+            )
+        }
+        AzioniFilo(
+            cuore = if (cuoreDisponibile(post)) post.liked else null,
+            cuori = post.likeCount,
+            risposte = post.commentCount,
+            onCuore = ::cambiaCuore,
+            onRispondi = rispondi,
+            onCondividi = { condiviso = DaCondividere(post) },
+            // Il segno, non il suo bordo da toccare, sta in linea col testo.
+            modifier = Modifier.padding(start = rientro - 8.dp),
+        )
     }
 
     guardata?.let { indice ->
-        Visore(casa, post, indice, onChiudi = { guardata = null })
-    }
-
-    if (chiediElimina) {
-        AlertDialog(
-            onDismissRequest = { if (!elimino) chiediElimina = false },
-            title = { Text(Frasi.t("post.elimina.titolo")) },
-            text = { Text(Frasi.t("post.elimina.testo")) },
-            confirmButton = {
-                TextButton(
-                    enabled = !elimino,
-                    onClick = {
-                        elimino = true
-                        ambito.launch {
-                            try {
-                                casa.eliminaPost(post.id)
-                                chiediElimina = false
-                                onEliminato(post)
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                chiediElimina = false
-                                nota = Frasi.t("post.errore_elimina")
-                            } finally {
-                                elimino = false
-                            }
-                        }
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(Frasi.t(if (elimino) "post.elimino" else "post.elimina.conferma")) }
+        Visore(
+            casa,
+            post,
+            indice,
+            errore = errore,
+            onCuore = ::cambiaCuore,
+            onCommenta = {
+                guardata = null
+                rispondi()
             },
-            dismissButton = {
-                TextButton(enabled = !elimino, onClick = { chiediElimina = false }) { Text(Frasi.t("comune.annulla")) }
-            },
+            onChiudi = { guardata = null },
         )
+    }
+    condiviso?.let { FoglioCondividi(casa, it) { condiviso = null } }
+    if (chiediElimina) {
+        ChiediElimina(
+            Frasi.t("post.elimina.titolo"),
+            Frasi.t("post.elimina.testo"),
+            onNo = { chiediElimina = false },
+        ) {
+            chiediElimina = false
+            fai("post.errore_elimina") {
+                casa.eliminaPost(post.id)
+                NovitaPost.manda(NovitaPost.Eliminato(post.id))
+            }
+        }
     }
 }
 
 @Composable
-private fun Azioni(post: Post, onCuore: () -> Unit, onCommenti: () -> Unit) {
-    // Da fuori il cuore c'è se quella Casa lo sa ricevere; senza, non c'è
-    // nemmeno la risposta, come sul web.
-    if (!cuoreDisponibile(post)) {
-        Spacer(Modifier.size(8.dp))
-        return
+internal fun ChiediElimina(titolo: String, testo: String, onNo: () -> Unit, onSi: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onNo,
+        title = { Text(titolo) },
+        text = { Text(testo) },
+        confirmButton = {
+            TextButton(
+                onClick = onSi,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) { Text(Frasi.t("post.elimina.conferma")) }
+        },
+        dismissButton = { TextButton(onClick = onNo) { Text(Frasi.t("comune.annulla")) } },
+    )
+}
+
+/** Una voce di un menu del filo, col suo segno. */
+@Composable
+internal fun VoceMenu(testo: String, icona: ImageVector, pericolo: Boolean = false, onClick: () -> Unit) {
+    val colore = if (pericolo) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    DropdownMenuItem(
+        text = { Text(testo, style = MaterialTheme.typography.bodyLarge, color = colore) },
+        leadingIcon = { Icon(icona, contentDescription = null, tint = colore) },
+        onClick = onClick,
+    )
+}
+
+/** In cima al menu, quando è stato scritto per intero. */
+@Composable
+internal fun DataMenu(quando: String) {
+    Text(
+        QuandoPost.intera(quando),
+        style = Filo.conto,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+}
+
+@Composable
+private fun MenuPost(post: Post, onNascondi: () -> Unit, onElimina: () -> Unit) {
+    val appunti = LocalClipboardManager.current
+    PuntiniFilo(Frasi.t("post.altre_azioni.etichetta", mapOf("nome" to post.author.displayName))) { chiudi ->
+        DataMenu(post.createdAt)
+        if (post.body.isNotEmpty()) {
+            VoceMenu(Frasi.t("app_ui.copia"), Segni.Copia) {
+                chiudi()
+                appunti.setText(AnnotatedString(post.body))
+            }
+        }
+        if (post.canModerate) {
+            VoceMenu(
+                Frasi.t(if (post.hidden) "post.mostra_di_nuovo" else "post.nascondi_a_tutti"),
+                if (post.hidden) Segni.Occhio else Segni.OcchioChiuso,
+            ) {
+                chiudi()
+                onNascondi()
+            }
+        }
+        if (post.canDelete) {
+            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outline)
+            VoceMenu(Frasi.t("post.elimina.voce"), Segni.Cestino, pericolo = true) {
+                chiudi()
+                onElimina()
+            }
+        }
     }
-    Row(Modifier.padding(start = 0.dp), verticalAlignment = Alignment.CenterVertically) {
-        val scala = remember { Animatable(1f) }
-        val ambito = rememberCoroutineScope()
-        IconToggleButton(
-            checked = post.liked,
-            onCheckedChange = {
-                onCuore()
-                ambito.launch {
-                    scala.snapTo(0.7f)
-                    scala.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
-                }
-            },
-            modifier = Modifier.semantics {
-                contentDescription = Frasi.t(if (post.liked) "post.togli_mi_piace" else "post.metti_mi_piace")
-            },
-        ) {
-            Icon(
-                if (post.liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                contentDescription = null,
-                tint = if (post.liked) org.estia.app.aspetto.Lenti.cuore() else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.scale(scala.value),
-            )
-        }
-        if (post.likeCount > 0) {
+}
+
+/** Le parole di un post, con ciò che serve sapere di loro. */
+@Composable
+private fun TestoPost(post: Post, aperto: Boolean, modifier: Modifier = Modifier) {
+    val tenue = MaterialTheme.colorScheme.onSurfaceVariant
+    val fotoCheMancano = if (post.images.isEmpty()) post.remoto?.immagini ?: 0 else 0
+    if (post.body.isEmpty() && !post.hidden && post.editedAt == null && fotoCheMancano == 0) return
+    // Un testo lunghissimo (fino a 5000 caratteri) nella bacheca si ferma, e
+    // dice che continua.
+    val lungo = !aperto && (post.body.length > 600 || post.body.count { it == '\n' } > 14)
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (post.hidden) {
             Text(
-                "${post.likeCount}",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.clearAndSetSemantics {},
+                Frasi.t(if (post.body.isEmpty()) "post.nascosto.vuoto" else "post.nascosto.visibile"),
+                style = Filo.conto,
+                color = tenue,
+                modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(10.dp)).padding(10.dp),
             )
         }
-        Spacer(Modifier.width(8.dp))
-        val commenti = if (post.commentCount == 1) {
-            Frasi.t("post.commenti.one")
-        } else {
-            Frasi.t("post.commenti.other", mapOf("n" to "${post.commentCount}"))
+        if (post.body.isNotEmpty()) {
+            if (aperto) {
+                SelectionContainer { Text(collegamentiVivi(post.body), style = Filo.carattere) }
+            } else {
+                Text(
+                    post.body,
+                    style = Filo.carattere,
+                    maxLines = if (lungo) 12 else Int.MAX_VALUE,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
-        IconButton(onClick = onCommenti, modifier = Modifier.semantics { contentDescription = commenti }) {
-            Icon(IconeSociali.Commento, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (post.commentCount > 0) {
-            Text(
-                "${post.commentCount}",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .clickable(onClick = onCommenti)
-                    .padding(end = 8.dp)
-                    .clearAndSetSemantics {},
-            )
-        }
+        if (lungo) Text(Frasi.t("app_ui.post.altro"), style = Filo.carattere, color = tenue)
+        if (fotoCheMancano > 0) Text(Frasi.n("post.foto_non_disponibili", fotoCheMancano), style = Filo.conto, color = tenue)
+        if (post.editedAt != null) Text(Frasi.t("post.modificato"), style = Filo.conto, color = tenue)
     }
 }
 
 /**
- * Le fotografie di un post: una sola alla sua proporzione, più d'una in una
- * fila da scorrere col numero in alto. Nel feed scende la miniatura (640 px).
+ * Il volto di una persona; se viene da un'altra Casa, con la piastrella di
+ * quella Casa nell'angolo.
  */
 @Composable
-private fun Galleria(casa: Casa, post: Post, onApri: (Int) -> Unit, onDoppioTocco: () -> Unit) {
-    val prima = post.images.first()
-    val lato = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
-    val stato = rememberPagerState { post.images.size }
-    val cuore = remember { Animatable(0f) }
-    val ambito = rememberCoroutineScope()
-    val descrizioneDi = { i: Int ->
-        post.images[i].altText.ifBlank { Frasi.t("post.immagine_di", mapOf("nome" to post.author.displayName)) }
-    }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .aspectRatio(proporzione(prima.width, prima.height))
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-    ) {
-        HorizontalPager(stato, modifier = Modifier.fillMaxSize(), key = { post.images[it].id }) { pagina ->
-            val immagine = post.images[pagina]
-            ImmagineCasa(
-                casa,
-                percorsoImmagine(immagine.id, Variante.Miniatura, post.remoto, post.author.username),
-                lato,
-                descrizioneDi(pagina),
+internal fun VoltoConCasa(
+    nome: String,
+    username: String,
+    lato: Dp,
+    modifier: Modifier = Modifier,
+    foto: String? = null,
+    casa: String? = null,
+    chiave: String = username,
+) {
+    Box(modifier) {
+        Volto(nome, username, lato, Modifier.clip(CircleShape), foto = foto, chiave = chiave)
+        if (casa != null) {
+            val segno = lato * 0.42f
+            Box(
                 Modifier
-                    .fillMaxSize()
-                    .pointerInput(immagine.id) {
-                        detectTapGestures(
-                            onTap = { onApri(pagina) },
-                            onDoubleTap = {
-                                onDoppioTocco()
-                                ambito.launch {
-                                    cuore.snapTo(0f)
-                                    cuore.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
-                                    cuore.animateTo(0f, tween(durationMillis = 250, delayMillis = 350))
-                                }
-                            },
-                        )
-                    },
-            )
-        }
-        if (cuore.value > 0f && cuoreDisponibile(post)) {
-            Icon(
-                Icons.Filled.Favorite,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(96.dp)
-                    .graphicsLayer {
-                        scaleX = 0.6f + 0.4f * cuore.value
-                        scaleY = 0.6f + 0.4f * cuore.value
-                        alpha = cuore.value.coerceIn(0f, 1f)
-                    },
-            )
-        }
-        if (post.images.size > 1) {
-            Surface(
-                color = Color.Black.copy(alpha = 0.55f),
-                contentColor = Color.White,
-                shape = RoundedCornerShape(50),
-                modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
-            ) {
-                Text(
-                    "${stato.currentPage + 1}/${post.images.size}",
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                )
-            }
-            Puntini(post.images.size, stato.currentPage, Modifier.align(Alignment.BottomCenter).padding(10.dp))
+                    .align(Alignment.BottomEnd)
+                    .offset(5.dp, 5.dp)
+                    .background(MaterialTheme.colorScheme.background, RoundedCornerShape(segno * 0.24f + 2.dp))
+                    .padding(2.dp),
+            ) { Piastrella(casa, lato = segno) }
         }
     }
 }
 
+/** Ciò che avanza dello scorrere di lato resta qui, e non cambia pagina a chi sta sotto. */
+private object FermaDiLato : NestedScrollConnection {
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset = Offset(available.x, 0f)
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = Velocity(available.x, 0f)
+}
+
+/**
+ * Le foto di un post. Una sola tiene le sue proporzioni; più d'una stanno in
+ * una striscia alta uguale che scorre di lato e arriva ai bordi dello schermo,
+ * passando sotto la colonna dell'avatar.
+ */
 @Composable
-internal fun Puntini(quanti: Int, corrente: Int, modifier: Modifier = Modifier) {
-    Row(modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        repeat(quanti) { i ->
-            Box(
-                Modifier
-                    .size(if (i == corrente) 7.dp else 6.dp)
-                    .background(Color.White.copy(alpha = if (i == corrente) 1f else 0.55f), CircleShape),
-            )
+private fun GalleriaPost(casa: Casa, post: Post, rientro: Dp, modifier: Modifier = Modifier, onApri: (Int) -> Unit) {
+    val sola = post.images.singleOrNull()
+    if (sola != null) {
+        // Una foto altissima non occupa tutto lo schermo.
+        Foto(
+            casa, post, sola,
+            modifier
+                .padding(start = rientro, end = Filo.margine)
+                .widthIn(max = 460.dp)
+                .fillMaxWidth()
+                .aspectRatio(sola.forma.coerceIn(0.8f, 1.9f)),
+        ) { onApri(0) }
+    } else {
+        LazyRow(
+            modifier.fillMaxWidth().nestedScroll(FermaDiLato),
+            contentPadding = PaddingValues(start = rientro, end = Filo.margine),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            itemsIndexed(post.images, key = { _, i -> i.id }) { indice, immagine ->
+                Foto(casa, post, immagine, Modifier.height(245.dp).aspectRatio(immagine.forma.coerceIn(0.7f, 1.35f))) { onApri(indice) }
+            }
         }
     }
 }
+
+private val ImmaginePost.forma: Float get() = if (width > 0 && height > 0) width.toFloat() / height else 1f
+
+internal fun descrizioneDi(immagine: ImmaginePost, post: Post): String =
+    immagine.altText.ifBlank { Frasi.t("post.immagine_di", mapOf("nome" to post.author.displayName)) }
+
+@Composable
+private fun Foto(casa: Casa, post: Post, immagine: ImmaginePost, modifier: Modifier, onApri: () -> Unit) {
+    val forma = RoundedCornerShape(8.dp)
+    ImmagineCasa(
+        casa,
+        percorsoImmagine(immagine.id, Variante.Miniatura, post.remoto, post.author.username),
+        latoMiniatura(),
+        descrizioneDi(immagine, post),
+        modifier
+            .clip(forma)
+            .border(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f), forma)
+            .clickable(role = Role.Image, onClick = onApri),
+    )
+}
+
+/** La stessa misura ovunque: una miniatura si decodifica una volta sola. */
+@Composable
+internal fun latoMiniatura(): Int = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }

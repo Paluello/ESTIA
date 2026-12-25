@@ -53,9 +53,11 @@ import org.estia.app.schermate.chat.BozzaConversazione
 import org.estia.app.schermate.chat.Destinatario
 import org.estia.app.schermate.chat.ElencoConversazioni
 import org.estia.app.schermate.chat.NuovoMessaggio
-import org.estia.app.schermate.sociale.Chi
 import org.estia.app.schermate.chat.SchermataConversazione
 import org.estia.app.schermate.chat.StatoElenco
+import org.estia.app.schermate.sociale.Chi
+import org.estia.app.schermate.sociale.LocalSociale
+import org.estia.app.schermate.sociale.PostAperto
 import org.estia.nucleo.Conversazione
 import org.estia.nucleo.ErroreNucleo
 import org.estia.nucleo.Io
@@ -91,11 +93,12 @@ internal fun codiceDellaCasa(e: Throwable): String? {
  * barra di navigazione allora si toglie, come nelle chat.
  */
 @Composable
-fun Messaggi(
+internal fun Messaggi(
     casa: Casa,
     modifier: Modifier = Modifier,
     onAperta: (Boolean) -> Unit = {},
     onApriPersona: (Chi) -> Unit = {},
+    onApriPost: (PostAperto) -> Unit = {},
 ) {
     var conversazioni by remember { mutableStateOf<List<Conversazione>>(emptyList()) }
     var io by remember { mutableStateOf<Io?>(null) }
@@ -152,6 +155,18 @@ fun Messaggi(
         foglio = null
         val gia = d.conversazione(conversazioni, io)
         if (gia != null) aperta = gia.id else bozza = d
+    }
+
+    // «Scrivi un messaggio» da un profilo, o «Vedi» sull'avviso: si aspetta
+    // l'elenco, per aprire la conversazione che c'è già.
+    val sociale = LocalSociale.current
+    LaunchedEffect(sociale.scriviA, stato) {
+        val chi = sociale.scriviA ?: return@LaunchedEffect
+        if (stato == StatoElenco.Carico) return@LaunchedEffect
+        sociale.scriviA = null
+        aperta = null
+        bozza = null
+        if (io?.approvato == true) scegli(chi)
     }
 
     LaunchedEffect(Unit) {
@@ -284,6 +299,7 @@ fun Messaggi(
                         primo = primi[scelta.id],
                         nomiCase = nomiCase,
                         onApriPersona = onApriPersona,
+                        onApriPost = onApriPost,
                         onPrimoMandato = { primi.remove(scelta.id) },
                         onIndietro = { aperta = null },
                         onCambiata = { ambito.launch { carica() } },
