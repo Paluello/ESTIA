@@ -34,6 +34,8 @@ La pagina iniziale è un palazzo illustrato, disegnato con i dati veri della Cas
 
 Il sito non mostra messaggi ma tiene la propria identità MLS. Solo un dispositivo approvato può mostrare il codice per aggiungerne un altro e confermare chi chiede di entrare (ADR 0054): per chi configura la Casa, il primo dispositivo è proprio questo browser.
 
+Dal 25/12/2026 il sito non chiede più la frase segreta all'ingresso: qui non si leggono messaggi, e chi viene a gestire la Casa entra subito. Se il browser non ha le chiavi e sulla Casa ce n'è una copia, si rimettono da **Tu → Dispositivi e chat**, dove si possono anche creare chiavi nuove. Finché non si sceglie non nasce nessuna chiave, la copia resta com'è, e da quel browser non si approvano altri dispositivi. L'app per computer, che le chat le mostra, continua a chiederla entrando.
+
 ## Conseguenze
 
 - Chi leggeva la bacheca dal browser deve usare l'app. È una perdita voluta, e chi entra senza amministrare lo legge subito, con il pulsante per collegare l'app.

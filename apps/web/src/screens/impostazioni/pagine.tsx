@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 
 import { t, useT } from "../../lingua.js";
@@ -6,6 +6,7 @@ import { useSignedIn } from "../../state.js";
 import { ListRow } from "../../ui/index.js";
 import { Account } from "./Account.js";
 import { Chat } from "./Chat.js";
+import { ChiaviDaRimettere } from "./ChiaviDaRimettere.js";
 import { Informazioni } from "./Informazioni.js";
 import { Presenza } from "./Presenza.js";
 import { SegnalazioniMie } from "./Segnalazioni.js";
@@ -35,6 +36,8 @@ export function ProfiloEVisibilita(): React.ReactElement {
 export function Dispositivi(): React.ReactElement {
   useT();
   const { hash } = useLocation();
+  // Rimesse le chiavi, i riquadri sotto rileggono tutto da capo.
+  const [giro, setGiro] = useState(0);
 
   // `#chiavi` è dove portano i messaggi che parlano della copia.
   useEffect(() => {
@@ -45,8 +48,9 @@ export function Dispositivi(): React.ReactElement {
 
   return (
     <Sezione chiave="dispositivi" scopo={t("dispositivi.scopo")}>
-      <Sessioni />
-      <Chat />
+      <ChiaviDaRimettere onFatto={() => setGiro((n) => n + 1)} />
+      <Sessioni key={`sessioni-${giro}`} />
+      <Chat key={`chat-${giro}`} />
     </Sezione>
   );
 }

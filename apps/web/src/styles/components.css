@@ -3248,6 +3248,13 @@ a.post__author:hover {
   margin: 0;
 }
 
+/* Non `.stack`: dentro le pagine delle impostazioni quello azzera gli stacchi. */
+.rimetti {
+  display: grid;
+  gap: var(--s-4);
+  margin-block: var(--s-4);
+}
+
 .aggiungi__testa p {
   margin: var(--s-1) 0 0;
 }

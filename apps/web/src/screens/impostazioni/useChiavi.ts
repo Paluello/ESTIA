@@ -22,6 +22,14 @@ export interface Chiavi {
   inLettura: boolean;
   /** Se esiste una copia sull'istanza. Serve a decidere che cosa mostrare. */
   copiaEsiste: boolean;
+  /** Questo browser ha la sua chiave: senza, non c'è niente da mettere in una copia. */
+  quiCiSono: boolean;
+  /**
+   * Qui non ce n'è una e sulla Casa c'è la copia. Solo dove il browser sa
+   * aprirla: da un indirizzo non protetto WebCrypto manca, e ogni frase
+   * risulterebbe sbagliata.
+   */
+  daRimettere: boolean;
   /** Il codice di **questo** dispositivo, da far confrontare a chi lo autorizza. */
   ilMioCodice: string | undefined;
   /** Gli **altri** dispositivi che aspettano un sì. */
@@ -32,6 +40,7 @@ export interface Chiavi {
 export function useChiavi(token: string): Chiavi {
   const [stato, setStato] = useState<StatoChiavi>({ kind: "senza-copia" });
   const [copiaEsiste, setCopiaEsiste] = useState(false);
+  const [quiCiSono, setQuiCiSono] = useState(false);
   const [inLettura, setInLettura] = useState(true);
   const [ilMioCodice, setIlMioCodice] = useState<string | undefined>();
   const [daAutorizzare, setDaAutorizzare] = useState<readonly DeviceKeyView[]>([]);
@@ -50,6 +59,7 @@ export function useChiavi(token: string): Chiavi {
     const inAttesa = mio.device !== null && mio.device.approvatoIl === null;
 
     setCopiaEsiste(copia !== undefined);
+    setQuiCiSono(inLocale);
     // Il codice lo calcola questo browser dalla chiave pubblica, mai l'istanza:
     // un codice fornito da chi conserva le chiavi non proverebbe niente.
     setIlMioCodice(inAttesa && mio.device !== null ? codiceDi(mio.device.publicKey) : undefined);
@@ -70,5 +80,14 @@ export function useChiavi(token: string): Chiavi {
     void ricarica();
   }, [ricarica]);
 
-  return { copiaEsiste, daAutorizzare, ilMioCodice, inLettura, ricarica, stato };
+  return {
+    copiaEsiste,
+    daAutorizzare,
+    daRimettere: !inLettura && !quiCiSono && copiaEsiste && window.isSecureContext,
+    ilMioCodice,
+    inLettura,
+    quiCiSono,
+    ricarica,
+    stato,
+  };
 }
