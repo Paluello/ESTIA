@@ -407,6 +407,24 @@ private enum Riga: Identifiable {
     }
 }
 
+/// Dove stanno i messaggi sullo schermo mentre se ne caricano di più vecchi:
+/// serve a rimetterli lì quando sopra ne compaiono altri. Una classe, perché
+/// scorrere non ridisegni niente.
+private final class Posti {
+    var primo: String?
+    var righe: [String: CGRect] = [:]
+    /// Quanto è alta la parte che si legge, fra la barra e il campo.
+    var alto: CGFloat = 0
+
+    /// Il messaggio più in mezzo allo schermo, e l'ancora che lo tiene lì.
+    var fermo: (id: String, ancora: UnitPoint)? {
+        let mezzo = alto / 2
+        guard let (id, r) = righe.min(by: { abs($0.value.midY - mezzo) < abs($1.value.midY - mezzo) }),
+              alto - r.height > 1 else { return nil }
+        return (id, UnitPoint(x: 0.5, y: r.minY / (alto - r.height)))
+    }
+}
+
 struct SchermataConversazione: View {
     @EnvironmentObject private var casa: Casa
     @EnvironmentObject private var ascolto: Ascolto
@@ -439,6 +457,7 @@ struct SchermataConversazione: View {
     /// caricano i messaggi più vecchi.
     @State private var aperta = false
     @State private var inCima = false
+    @State private var posti = Posti()
     @State private var evidenziato: String?
     @State private var inviati = 0
     @FocusState private var scrivendo: Bool
@@ -609,6 +628,15 @@ struct SchermataConversazione: View {
             } action: { _, adesso in
                 inCima = adesso
                 if adesso { caricaPrima(lettore) }
+            }
+            .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, adesso in
+                posti.alto = adesso
+            }
+            // Nello stesso aggiornamento in cui compaiono: un attimo dopo si
+            // vedrebbe lampeggiare la cima.
+            .onChange(of: modello.messaggi.first?.id) { _, _ in
+                guard tieniIlFondo, let fermo = posti.fermo else { return }
+                lettore.scrollTo(fermo.id, anchor: fermo.ancora)
             }
             .onChange(of: aperta) { _, _ in
                 if inCima { caricaPrima(lettore) }
@@ -828,6 +856,12 @@ struct SchermataConversazione: View {
                 scarta: { modello.scarta(m.id) }
             )
             .id(m.id)
+            .onGeometryChange(for: CGRect?.self) { [tieniIlFondo] g in
+                tieniIlFondo ? g.frame(in: .scrollView) : nil
+            } action: { posto in
+                guard let posto, modello.messaggi.first?.id == posti.primo else { return }
+                posti.righe[m.id] = posto
+            }
             .onScrollVisibilityChange(threshold: 0.5) { si in
                 guard !m.mio, !voce.locale else { return }
                 modello.visibile(m, si)
@@ -1014,15 +1048,13 @@ struct SchermataConversazione: View {
         // Una chat corta sta in cima e in fondo insieme: lì si resta in fondo.
         let eraInFondo = inFondo
         tieniIlFondo = true
+        posti.primo = primo
+        posti.righe = [:]
         Task {
             let caricati = await modello.caricaPrima()
-            if caricati {
+            if caricati, eraInFondo {
                 try? await Task.sleep(for: .milliseconds(30))
-                if eraInFondo {
-                    lettore.scrollTo(Self.idFondo, anchor: .bottom)
-                } else {
-                    lettore.scrollTo(primo, anchor: .top)
-                }
+                lettore.scrollTo(Self.idFondo, anchor: .bottom)
             }
             try? await Task.sleep(for: .milliseconds(250))
             tieniIlFondo = false
