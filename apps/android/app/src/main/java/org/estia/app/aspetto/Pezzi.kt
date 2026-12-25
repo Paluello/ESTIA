@@ -4,6 +4,7 @@
 
 package org.estia.app.aspetto
 
+import android.app.Activity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +43,7 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -51,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -223,6 +227,26 @@ fun Gruppo(titolo: String?, modifier: Modifier = Modifier, nota: String? = null,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 7.dp),
             )
+        }
+    }
+}
+
+/**
+ * Ora, batteria e gesti stanno sopra la pagina: dove il fondo non è quello del
+ * tema seguono il suo colore, e poi tornano com'erano.
+ */
+@Composable
+fun BarreDiSistema(scritteChiare: Boolean) {
+    val vista = LocalView.current
+    DisposableEffect(scritteChiare) {
+        val barre = (vista.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, vista) }
+        val ora = barre?.isAppearanceLightStatusBars
+        val gesti = barre?.isAppearanceLightNavigationBars
+        barre?.isAppearanceLightStatusBars = !scritteChiare
+        barre?.isAppearanceLightNavigationBars = !scritteChiare
+        onDispose {
+            if (ora != null) barre.isAppearanceLightStatusBars = ora
+            if (gesti != null) barre.isAppearanceLightNavigationBars = gesti
         }
     }
 }

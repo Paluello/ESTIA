@@ -9,7 +9,6 @@
 
 package org.estia.app.schermate.sociale
 
-import android.app.Activity
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -59,7 +58,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -79,7 +77,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -94,7 +91,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -107,6 +103,7 @@ import org.estia.app.MediaDelPost
 import org.estia.app.Modo
 import org.estia.app.Post
 import org.estia.app.aspetto.Atkinson
+import org.estia.app.aspetto.BarreDiSistema
 import org.estia.app.aspetto.Lenti
 import org.estia.app.aspetto.Segni
 import org.estia.app.preparaFoto
@@ -246,7 +243,6 @@ fun Crea(casa: Casa, bozza: Bozza, onChiudi: () -> Unit, onPubblicato: (Post, Mo
 
     val fondo by animateColorAsState(Lenti.pieno(destinazione), tween(200), label = "fondo")
     val sopra by animateColorAsState(Lenti.sopraPieno(destinazione), tween(200), label = "sopra")
-    val scritteChiare = Lenti.sopraPieno(destinazione).luminance() > 0.5f
     var chiediScarta by remember { mutableStateOf(false) }
 
     fun chiudi() {
@@ -255,19 +251,7 @@ fun Crea(casa: Casa, bozza: Bozza, onChiudi: () -> Unit, onPubblicato: (Post, Mo
     }
     BackHandler { chiudi() }
 
-    // Ora e batteria stanno sopra il foglio: seguono il suo colore.
-    val vista = LocalView.current
-    DisposableEffect(scritteChiare) {
-        val barre = (vista.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, vista) }
-        val stato = barre?.isAppearanceLightStatusBars
-        val gesti = barre?.isAppearanceLightNavigationBars
-        barre?.isAppearanceLightStatusBars = !scritteChiare
-        barre?.isAppearanceLightNavigationBars = !scritteChiare
-        onDispose {
-            if (stato != null) barre.isAppearanceLightStatusBars = stato
-            if (gesti != null) barre.isAppearanceLightNavigationBars = gesti
-        }
-    }
+    BarreDiSistema(scritteChiare = Lenti.sopraPieno(destinazione).luminance() > 0.5f)
     // La tastiera si apre da sé: si è toccato «+» per scrivere.
     LaunchedEffect(Unit) { runCatching { campo.requestFocus() } }
 
