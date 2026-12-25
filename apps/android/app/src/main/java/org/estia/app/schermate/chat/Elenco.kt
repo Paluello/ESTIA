@@ -17,19 +17,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +42,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,10 +65,13 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import org.estia.app.Casa
 import org.estia.app.Frasi
+import org.estia.app.PersonaDiCasa
+import org.estia.app.aspetto.Lenti
+import org.estia.app.aspetto.Segni
 import org.estia.app.schermate.AttesaDelSi
 import org.estia.app.schermate.Avviso
-import org.estia.app.PersonaDiCasa
 import org.estia.app.schermate.sociale.Volto
+import org.estia.app.schermate.struttura.TastoIndietro
 import org.estia.nucleo.Conversazione
 import org.estia.nucleo.Io
 import org.estia.nucleo.StatoMessaggio
@@ -95,6 +96,8 @@ internal fun ElencoConversazioni(
     var cerca by rememberSaveable { mutableStateOf("") }
     val barra = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val orologio = ricordaOrologio()
+    // Come ogni chat: finché la Casa non risponde lo dice il titolo.
+    val collegato by casa.ascolto.collegato.collectAsState()
     val fuocoRicerca = remember { FocusRequester() }
 
     fun smettiDiCercare() {
@@ -109,7 +112,8 @@ internal fun ElencoConversazioni(
     } else {
         conversazioni.filter { c ->
             nomeConversazione(c, io).lowercase().contains(chiave) ||
-                c.membri.any { it.username.lowercase().contains(chiave) || it.nome.lowercase().contains(chiave) }
+                c.membri.any { it.username.lowercase().contains(chiave) || it.nome.lowercase().contains(chiave) } ||
+                c.ultimo?.testo?.lowercase()?.contains(chiave) == true
         }
     }
 
@@ -120,9 +124,7 @@ internal fun ElencoConversazioni(
                 LaunchedEffect(Unit) { runCatching { fuocoRicerca.requestFocus() } }
                 TopAppBar(
                     navigationIcon = {
-                        IconButton(onClick = { smettiDiCercare() }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Frasi.t("comune.indietro"))
-                        }
+                        TastoIndietro({ smettiDiCercare() })
                     },
                     title = {
                         TextField(
@@ -144,36 +146,30 @@ internal fun ElencoConversazioni(
                     actions = {
                         if (cerca.isNotEmpty()) {
                             IconButton(onClick = { cerca = "" }) {
-                                Icon(Icons.Filled.Close, contentDescription = Frasi.t("comune.annulla"))
+                                Icon(Segni.Chiudi, contentDescription = Frasi.t("comune.annulla"))
                             }
                         }
                     },
                 )
             } else {
                 LargeTopAppBar(
-                    title = { Text(Frasi.t("messaggi.titolo")) },
+                    title = { Text(Frasi.t(if (collegato) "messaggi.titolo" else "app_chat.collegamento"), style = MaterialTheme.typography.headlineMedium) },
                     actions = {
                         if (io?.approvato == true && conversazioni.isNotEmpty()) {
                             IconButton(onClick = { cerco = true }) {
-                                Icon(Icons.Filled.Search, contentDescription = Frasi.t("app_chat.cerca"))
+                                Icon(Segni.Cerca, contentDescription = Frasi.t("app_chat.cerca"))
+                            }
+                        }
+                        // Apre «Nuovo messaggio», dove c'è anche «Nuovo gruppo».
+                        if (io?.approvato == true) {
+                            IconButton(onClick = onNuova) {
+                                Icon(Segni.Scrivi, contentDescription = Frasi.t("app_messaggi.nuova_o_gruppo"))
                             }
                         }
                     },
+                    // Il fondo resta quello della pagina, anche scorrendo.
+                    colors = TopAppBarDefaults.largeTopAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.background),
                     scrollBehavior = barra,
-                )
-            }
-        },
-        floatingActionButton = {
-            // Il pulsante fisso in basso a destra: il gesto più frequente di
-            // una chat sta sempre sotto il pollice. Apre «Nuovo messaggio»,
-            // dove c'è anche «Nuovo gruppo».
-            if (io?.approvato == true && !cerco) {
-                ExtendedFloatingActionButton(
-                    onClick = onNuova,
-                    icon = { Icon(Icons.Filled.Edit, contentDescription = null) },
-                    text = { Text(Frasi.t("app_nuovo.scrivi")) },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
                 )
             }
         },
@@ -201,9 +197,11 @@ internal fun ElencoConversazioni(
                     Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
                 conversazioni.isEmpty() && stato == StatoElenco.Errore ->
                     Avviso(Frasi.t("app_chat.errore_elenco"), Frasi.t("comune.non_ha_funzionato"))
-                conversazioni.isEmpty() -> Avviso(Frasi.t("app_chat.nessuna"), Frasi.t("app_chat.nessuna.testo"))
+                conversazioni.isEmpty() -> Avviso(Frasi.t("app_chat.nessuna"), Frasi.t("app_chat.nessuna.testo"), Segni.Fumetto) {
+                    Button(onClick = onNuova, modifier = Modifier.padding(top = 8.dp)) { Text(Frasi.t("app_nuovo.scrivi")) }
+                }
                 mostrate.isEmpty() -> Avviso(Frasi.t("app_chat.nessuna"), "")
-                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
                     items(mostrate, key = { it.id }) { c ->
                         val altro = altroMembro(c, io)
                         RigaConversazione(
@@ -244,10 +242,13 @@ private fun RigaConversazione(
     val forte = MaterialTheme.colorScheme.onSurface
     val riga = buildAnnotatedString {
         if (ultimo == null) {
+            // Un messaggio che questo telefono non ha ancora aperto: chi c'è.
             if (c.ultimoMessaggioIl == null) {
                 append(Frasi.t("app_chat.nessun_messaggio"))
             } else if (c.gruppo) {
-                append(Frasi.t("app_chat.membri", mapOf("n" to "${c.membri.size}")))
+                append(c.membri.filter { it.id != io?.id }.joinToString(", ") { it.nome.ifBlank { it.username } })
+            } else {
+                altroMembro(c, io)?.let { append("@${it.username}") }
             }
         } else {
             val evento = fraseEvento(ultimo, c)
@@ -290,6 +291,10 @@ private fun RigaConversazione(
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (c.gruppo) {
+                    Icon(Segni.Persone, contentDescription = null, tint = tenue, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                }
                 Text(
                     nome,
                     style = MaterialTheme.typography.titleMedium,
@@ -312,18 +317,19 @@ private fun RigaConversazione(
                     Text(
                         quando,
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (nonLetti > 0) MaterialTheme.colorScheme.tertiary else tenue,
+                        fontWeight = if (nonLetti > 0) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (nonLetti > 0) forte else tenue,
                         maxLines = 1,
                     )
                 }
             }
             Spacer(Modifier.height(2.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.Top) {
                 Text(
                     riga,
                     style = MaterialTheme.typography.bodyMedium,
                     color = tenue,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
@@ -336,21 +342,21 @@ private fun RigaConversazione(
     }
 }
 
-/** La pillola dei non letti, nell'accento. */
+/** La pillola dei non letti. */
 @Composable
 private fun NonLetti(quanti: Int) {
     Box(
         Modifier
             .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
-            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+            .background(Lenti.rosso(), RoundedCornerShape(50))
             .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            if (quanti > 99) "99+" else "$quanti",
+            if (quanti > 999) "999+" else "$quanti",
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onPrimary,
+            color = Color.White,
         )
     }
 }

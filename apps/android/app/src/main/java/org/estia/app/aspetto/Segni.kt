@@ -288,4 +288,9 @@ object Segni {
     val Battito: ImageVector by lazy {
         segno("Battito", "M3 12.5h4l2.5-6.5 4.5 12 2.5-5.5h4.5")
     }
+
+    /** Il foglio con la penna: scrivere un messaggio nuovo. */
+    val Scrivi: ImageVector by lazy {
+        segno("Scrivi", "M12 5H6.5a2 2 0 0 0 -2 2v10.5a2 2 0 0 0 2 2H17a2 2 0 0 0 2 -2V12 M10 14l.7-3.2L18.3 3.2a1.7 1.7 0 0 1 2.5 2.5L13.2 13.3z")
+    }
 }

@@ -75,6 +75,8 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import org.estia.app.Frasi
+import org.estia.app.Modo
+import org.estia.app.aspetto.Lenti
 import org.estia.app.schermate.sociale.PostCondiviso
 import org.estia.nucleo.Messaggio
 import org.estia.nucleo.StatoMessaggio
@@ -158,7 +160,7 @@ internal fun Nuvoletta(
     val sfondo = if (mio) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
     val tenue = MaterialTheme.colorScheme.onSurfaceVariant
     val luce by animateColorAsState(
-        if (evidenziata) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.Transparent,
+        if (evidenziata) Lenti.pieno(Modo.Casa).copy(alpha = 0.25f) else Color.Transparent,
         label = "evidenziata",
     )
     val forma = formaDi(mio, primo, ultimo)

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
@@ -27,16 +28,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -59,6 +57,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.estia.app.Frasi
+import org.estia.app.aspetto.Segni
 
 /** A che cosa si risponde, come lo dice la striscia sopra il campo. */
 internal data class Risposta(val titolo: String, val testo: String)
@@ -80,7 +79,8 @@ internal fun Compositore(
     var mostrata by remember { mutableStateOf(risposta) }
     if (risposta != null) mostrata = risposta
 
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+    Surface(color = MaterialTheme.colorScheme.background) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
         Column(
             Modifier
                 .fillMaxWidth()
@@ -109,7 +109,7 @@ internal fun Compositore(
                         .weight(1f)
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(24.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
@@ -156,7 +156,7 @@ internal fun Compositore(
                         ),
                         modifier = Modifier.padding(start = 6.dp).size(48.dp),
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = Frasi.t("app_chat.invia"))
+                        Icon(Segni.Su, contentDescription = Frasi.t("app_chat.invia"))
                     }
                 }
             }
@@ -199,7 +199,7 @@ private fun BarraDellaRisposta(risposta: Risposta, onAnnulla: () -> Unit) {
             )
         }
         IconButton(onClick = onAnnulla) {
-            Icon(Icons.Filled.Close, contentDescription = Frasi.t("app_chat.annulla_risposta"))
+            Icon(Segni.Chiudi, contentDescription = Frasi.t("app_chat.annulla_risposta"))
         }
     }
 }

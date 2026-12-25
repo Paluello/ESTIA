@@ -133,7 +133,8 @@ internal fun Messaggi(
                 }
             }
             if (vicini.isEmpty()) runCatching { casa.personeDiCasa() }.getOrNull()?.let { vicini = it }
-            if (chi.approvato) conversazioni = sessioni.conversazioni()
+            // In cima quella dove si è scritto per ultimi.
+            if (chi.approvato) conversazioni = sessioni.conversazioni().sortedByDescending { it.ultimoMessaggioIl ?: it.creataIl }
             StatoElenco.Pronto
         } catch (e: CancellationException) {
             throw e

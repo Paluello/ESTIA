@@ -234,10 +234,11 @@ fun ModificaProfilo(casa: Casa, onChiudi: () -> Unit, onSalvato: () -> Unit, onP
                     Modifier.fillMaxWidth().clickable(onClick = onPresenza).padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val presenzaBreve = "presenza.breve.${p.presence ?: "non_presente"}"
                     Column(Modifier.weight(1f)) {
                         Text(Frasi.t("sezioni.presenza"), style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            Frasi.t("presenza.breve.${p.presence ?: "non_presente"}"),
+                            Frasi.t(presenzaBreve),
                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

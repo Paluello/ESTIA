@@ -32,7 +32,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -87,6 +86,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.estia.app.Casa
 import org.estia.app.Frasi
 import org.estia.app.InUscita
+import org.estia.app.aspetto.Segni
 import org.estia.app.schermate.InfoGruppo
 import org.estia.app.schermate.sociale.CartolinaPost
 import org.estia.app.schermate.sociale.Chi
@@ -576,7 +576,7 @@ internal fun SchermataConversazione(
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onIndietro) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Frasi.t("messaggi.torna_elenco"))
+                        Icon(Segni.Indietro, contentDescription = Frasi.t("messaggi.torna_elenco"))
                     }
                 },
                 title = {

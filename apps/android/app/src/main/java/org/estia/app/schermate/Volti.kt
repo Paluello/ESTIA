@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -19,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -62,7 +64,7 @@ fun Iniziale(nome: String, chiave: String) {
 }
 
 @Composable
-fun Avviso(titolo: String, testo: String) {
+fun Avviso(titolo: String, testo: String, icona: ImageVector? = null, azione: (@Composable () -> Unit)? = null) {
     // Dentro PullToRefreshBox serve qualcosa che scorra, perché il gesto parta.
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
         item {
@@ -71,6 +73,14 @@ fun Avviso(titolo: String, testo: String) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (icona != null) {
+                    Icon(
+                        icona,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(44.dp),
+                    )
+                }
                 Text(titolo, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
                 if (testo.isNotEmpty()) {
                     Text(
@@ -80,6 +90,7 @@ fun Avviso(titolo: String, testo: String) {
                         textAlign = TextAlign.Center,
                     )
                 }
+                azione?.invoke()
             }
         }
     }

@@ -28,11 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -69,12 +65,14 @@ import org.estia.app.Casa
 import org.estia.app.Frasi
 import org.estia.app.PersonaDiCasa
 import org.estia.app.Relazioni
+import org.estia.app.aspetto.Segni
 import org.estia.app.cercaPersone
 import org.estia.app.personeDiCasa
 import org.estia.app.relazioni
 import org.estia.app.schermate.codiceDellaCasa
 import org.estia.app.schermate.personaDaInvitare
 import org.estia.app.schermate.sociale.Volto
+import org.estia.app.schermate.struttura.TastoIndietro
 import org.estia.nucleo.Conversazione
 import org.estia.nucleo.Io
 import org.estia.nucleo.PersonaDaInvitare
@@ -195,7 +193,7 @@ internal fun NuovoMessaggio(
                     title = { Text(Frasi.t("app_nuovo.titolo")) },
                     navigationIcon = {
                         IconButton(onClick = onChiudi) {
-                            Icon(Icons.Filled.Close, contentDescription = Frasi.t("comune.annulla"))
+                            Icon(Segni.Chiudi, contentDescription = Frasi.t("comune.annulla"))
                         }
                     },
                 )
@@ -207,7 +205,7 @@ internal fun NuovoMessaggio(
                     value = cerca,
                     onValueChange = { cerca = it },
                     placeholder = { Text(Frasi.t("app_nuovo.cerca")) },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    leadingIcon = { Icon(Segni.Cerca, contentDescription = null) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
@@ -216,7 +214,7 @@ internal fun NuovoMessaggio(
                 LazyColumn(Modifier.fillMaxSize().imePadding()) {
                     if (cercato.isEmpty()) {
                         item(key = "gruppo") {
-                            RigaAzione(Icons.Filled.Add, Frasi.t("app_nuovo.gruppo"), null, onNuovoGruppo)
+                            RigaAzione(Segni.Persone, Frasi.t("app_nuovo.gruppo"), null, onNuovoGruppo)
                         }
                     }
                     for (sezione in sezioni) {
@@ -365,9 +363,7 @@ internal fun BozzaConversazione(
             TopAppBar(
                 title = { Text(destinatario.nome, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
-                    IconButton(onClick = onIndietro) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Frasi.t("comune.indietro"))
-                    }
+                    TastoIndietro(onIndietro)
                 },
             )
         },
