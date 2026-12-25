@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import org.estia.app.aspetto.Aspetto
 import org.estia.app.aspetto.EstiaTema
 import org.estia.app.schermate.Dentro
 import org.estia.app.schermate.SchermataInAttesa
@@ -31,6 +32,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Frasi.carica(this)
+        Aspetto.carica(this)
         enableEdgeToEdge()
         ricevi(intent)
         setContent {

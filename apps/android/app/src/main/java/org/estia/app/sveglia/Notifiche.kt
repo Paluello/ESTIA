@@ -7,10 +7,7 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,6 +23,8 @@ import kotlinx.coroutines.launch
 import org.estia.app.Casa
 import org.estia.app.Frasi
 import org.estia.app.StatoSveglia
+import org.estia.app.aspetto.ColoreIcona
+import org.estia.app.aspetto.Segni
 import org.estia.app.schermate.struttura.RigaImpostazione
 import org.estia.app.statoSveglia
 import org.estia.app.togliSveglia
@@ -87,8 +86,8 @@ fun RigaNotifiche(casa: Casa) {
     val attivaInCasa = stato?.attiva == true
     RigaImpostazione(
         Frasi.t("app_sveglia.titolo"),
-        Icons.Filled.Notifications,
-        MaterialTheme.colorScheme.tertiary,
+        Segni.Campana,
+        ColoreIcona.Ocra,
         onClick = {
             when {
                 lavoro -> Unit
@@ -106,6 +105,8 @@ fun RigaNotifiche(casa: Casa) {
             accesa -> Frasi.t("sveglia.accesa")
             else -> Frasi.t("sveglia.spenta")
         },
+        // Si accende e si spegne qui, non apre una pagina.
+        apre = false,
     )
 
     spiega?.let {

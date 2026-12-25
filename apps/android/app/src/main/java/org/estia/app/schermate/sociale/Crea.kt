@@ -2,60 +2,62 @@
 // della barra in basso. Il testo, fino a quattro fotografie (come il web:
 // `MEDIA_MAX_PER_POST`), e chi lo leggerà — la Casa o chi ti segue. Le foto
 // salgono appena scelte, già ridotte e ricompresse; se qualcosa non va il
-// testo resta lì, e chiudendo il foglio la bozza aspetta il ritorno.
+// testo resta lì.
+//
+// Il foglio è tutto del colore di dove va il post: ocra per la Casa, ardesia
+// per la Rete. Cambiando destinazione cambia colore, e non ci si sbaglia.
 
 package org.estia.app.schermate.sociale
 
 import android.content.Context
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -70,12 +72,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -87,9 +102,14 @@ import org.estia.app.MediaCaricato
 import org.estia.app.MediaDelPost
 import org.estia.app.Modo
 import org.estia.app.Post
-import org.estia.app.pubblica
+import org.estia.app.aspetto.Atkinson
+import org.estia.app.aspetto.BarreDiSistema
+import org.estia.app.aspetto.Lenti
+import org.estia.app.aspetto.Segni
 import org.estia.app.preparaFoto
-import org.estia.app.schermate.SceltaLente
+import org.estia.app.pubblica
+import org.estia.app.schermate.struttura.InterruttoreLente
+import org.estia.app.schermate.struttura.TinteLente
 
 /** Quante fotografie porta un post: `MEDIA_MAX_PER_POST`. */
 const val FOTO_MASSIME = 4
@@ -172,11 +192,10 @@ class Bozza(private val ambito: CoroutineScope) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Crea(casa: Casa, bozza: Bozza, onChiudi: () -> Unit, onPubblicato: (Post, Modo) -> Unit) {
     val context = LocalContext.current
-    val io by casa.utente.collectAsState()
+    val istanza by casa.istanza.collectAsState()
     val lente by casa.modo.collectAsState()
     val destinazione = bozza.destinazione ?: lente
     val campo = remember { FocusRequester() }
@@ -222,124 +241,140 @@ fun Crea(casa: Casa, bozza: Bozza, onChiudi: () -> Unit, onPubblicato: (Post, Mo
         }
     }
 
-    Dialog(onDismissRequest = onChiudi, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        // La tastiera si apre da sé: si è toccato «Scrivi» per scrivere.
-        LaunchedEffect(Unit) { runCatching { campo.requestFocus() } }
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            topBar = {
-                Column {
-                    TopAppBar(
-                        navigationIcon = {
-                            IconButton(onClick = onChiudi) { Icon(Icons.Filled.Close, contentDescription = Frasi.t("comune.chiudi")) }
-                        },
-                        title = { Text(Frasi.t("scrivi.titolo")) },
-                        actions = {
-                            Button(
-                                onClick = ::pubblica,
-                                enabled = puo,
-                                modifier = Modifier.padding(end = 8.dp),
-                            ) {
-                                Text(Frasi.t(if (bozza.pubblico) "composer.pubblico" else "composer.pubblica"))
-                            }
-                        },
-                    )
-                    if (bozza.pubblico || salgono) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
+    val fondo by animateColorAsState(Lenti.pieno(destinazione), tween(200), label = "fondo")
+    val sopra by animateColorAsState(Lenti.sopraPieno(destinazione), tween(200), label = "sopra")
+    var chiediScarta by remember { mutableStateOf(false) }
+
+    fun chiudi() {
+        if (bozza.pubblico) return
+        if (bozza.vuota) onChiudi() else chiediScarta = true
+    }
+    BackHandler { chiudi() }
+
+    BarreDiSistema(scritteChiare = Lenti.sopraPieno(destinazione).luminance() > 0.5f)
+    // La tastiera si apre da sé: si è toccato «+» per scrivere.
+    LaunchedEffect(Unit) { runCatching { campo.requestFocus() } }
+
+    CompositionLocalProvider(LocalContentColor provides sopra) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(fondo)
+                // I tocchi si fermano qui: sotto c'è ancora la pagina di prima.
+                .pointerInput(Unit) { detectTapGestures { } }
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .semantics { paneTitle = Frasi.t("composer.titolo") },
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = ::chiudi) { Icon(Segni.Chiudi, contentDescription = Frasi.t("comune.chiudi")) }
+                Text(
+                    Frasi.t("composer.titolo"),
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 8.dp).semantics { heading() },
+                )
+                // In Rete lo dice: è l'ultima cosa che si legge prima che il
+                // post esca dalla Casa.
+                Button(
+                    onClick = ::pubblica,
+                    enabled = puo,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = sopra,
+                        contentColor = fondo,
+                        disabledContainerColor = Color.Transparent,
+                        disabledContentColor = sopra.copy(alpha = if (bozza.pubblico) 1f else 0.6f),
+                    ),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                ) {
+                    if (bozza.pubblico) {
+                        CircularProgressIndicator(Modifier.size(20.dp), color = sopra, strokeWidth = 2.5.dp)
                     } else {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                    }
-                }
-            },
-            bottomBar = {
-                Column(Modifier.navigationBarsPadding().imePadding()) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TextButton(onClick = ::scegliFoto, enabled = bozza.foto.size < FOTO_MASSIME && !bozza.pubblico) {
-                            Icon(IconeSociali.AggiungiFoto, contentDescription = null)
-                            Spacer(Modifier.size(8.dp))
-                            Text(Frasi.t("composer.aggiungi_foto"))
-                        }
-                        Spacer(Modifier.weight(1f))
                         Text(
-                            "${bozza.foto.size}/$FOTO_MASSIME",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Frasi.t(if (destinazione == Modo.Casa) "composer.pubblica" else "composer.pubblica_in_rete"),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Bold,
                         )
-                        val restano = POST_MASSIMO - bozza.testo.length
-                        if (restano < 500) {
-                            Text(
-                                "  $restano",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (restano < 50) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(end = 8.dp),
-                            )
-                        }
                     }
                 }
-            },
-        ) { margini ->
+            }
             Column(
                 Modifier
-                    .padding(margini)
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
+                    // Toccando il vuoto sotto il testo si torna a scrivere.
+                    .pointerInput(Unit) { detectTapGestures { runCatching { campo.requestFocus() } } }
                     .verticalScroll(rememberScrollState())
-                    .padding(vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 16.dp),
             ) {
-                if (bozza.errore) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    ) {
-                        Text(Frasi.t("composer.errore_pubblica"), modifier = Modifier.padding(12.dp))
-                    }
-                }
-                Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    io?.let { Volto(it.displayName, it.username, 40.dp, foto = it.avatarId) }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        io?.let { Text(it.displayName, style = MaterialTheme.typography.titleSmall) }
-                        SceltaLente(destinazione, { bozza.destinazione = it })
-                        Text(
-                            if (destinazione == Modo.Casa) {
-                                Frasi.t("composer.destinazione.locale", mapOf("istanza" to nomeDiQuesta(casa)))
-                            } else {
-                                Frasi.t("composer.destinazione.seguiti")
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                TextField(
-                    value = bozza.testo,
-                    onValueChange = { if (it.length <= POST_MASSIMO) bozza.testo = it },
-                    placeholder = { Text(Frasi.t("composer.cosa_c_e"), style = MaterialTheme.typography.bodyLarge) },
-                    textStyle = MaterialTheme.typography.bodyLarge,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        disabledContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
+                InterruttoreLente(
+                    destinazione,
+                    { bozza.destinazione = it },
+                    Modifier.fillMaxWidth(),
+                    TinteLente(
+                        fondo = sopra.copy(alpha = 0.13f),
+                        testo = sopra,
+                        fondoAcceso = sopra,
+                        testoAcceso = fondo,
                     ),
+                )
+                Text(
+                    if (destinazione == Modo.Casa) {
+                        Frasi.n("app_ui.leggono.casa", istanza?.memberCount ?: 0, mapOf("casa" to nomeDiQuesta(casa)))
+                    } else {
+                        Frasi.t("app_ui.leggono.rete")
+                    },
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 20.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                val stile = TextStyle(fontFamily = Atkinson, fontSize = 24.sp, lineHeight = 32.sp, color = sopra)
+                val etichetta = if (destinazione == Modo.Casa) {
+                    Frasi.t("composer.scrivi_a", mapOf("istanza" to nomeDiQuesta(casa)))
+                } else {
+                    Frasi.t("composer.scrivi_a_seguiti")
+                }
+                BasicTextField(
+                    value = bozza.testo,
+                    onValueChange = {
+                        if (it.length <= POST_MASSIMO) bozza.testo = it
+                        bozza.errore = false
+                    },
                     enabled = !bozza.pubblico,
-                    modifier = Modifier.fillMaxWidth().padding(start = 56.dp).focusRequester(campo),
+                    textStyle = stile,
+                    cursorBrush = SolidColor(sopra),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 160.dp)
+                        .focusRequester(campo)
+                        .semantics { contentDescription = etichetta },
+                    decorationBox = { dentro ->
+                        Box {
+                            if (bozza.testo.isEmpty()) {
+                                Text(
+                                    Frasi.t(if (destinazione == Modo.Casa) "insegna.scrivi" else "app_ui.invito_a_scrivere.rete"),
+                                    style = stile,
+                                    color = sopra.copy(alpha = 0.75f),
+                                    modifier = Modifier.clearAndSetSemantics {},
+                                )
+                            }
+                            dentro()
+                        }
+                    },
                 )
                 if (bozza.foto.isNotEmpty()) {
                     LazyRow(
-                        contentPadding = PaddingValues(start = 72.dp, end = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        Modifier.padding(top = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         items(bozza.foto, key = { it.uri.toString() }) { f ->
                             Anteprima(
                                 f,
+                                sola = bozza.foto.size == 1,
                                 onTogli = { bozza.togli(f) },
                                 onRiprova = { bozza.riprova(context, casa, f) },
                                 onDescrivi = { descrivi = f },
@@ -347,8 +382,65 @@ fun Crea(casa: Casa, bozza: Bozza, onChiudi: () -> Unit, onPubblicato: (Post, Mo
                         }
                     }
                 }
+                if (bozza.errore) {
+                    Text(
+                        Frasi.t("composer.errore_pubblica"),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier
+                            .padding(top = 14.dp)
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(16.dp))
+                            .padding(16.dp)
+                            .semantics { liveRegion = LiveRegionMode.Assertive },
+                    )
+                }
+            }
+            // In fondo, sopra la tastiera: le foto e quanto testo resta.
+            val posto = bozza.foto.size < FOTO_MASSIME
+            Row(
+                Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val dice = Frasi.t(if (posto) "composer.aggiungi_foto" else "composer.immagini_massimo")
+                TextButton(
+                    onClick = ::scegliFoto,
+                    enabled = posto && !bozza.pubblico,
+                    colors = ButtonDefaults.textButtonColors(contentColor = sopra, disabledContentColor = sopra.copy(alpha = 0.5f)),
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp).semantics { contentDescription = dice },
+                ) {
+                    Icon(Segni.Foto, contentDescription = null, modifier = Modifier.size(22.dp))
+                    Text(
+                        Frasi.t("app_ios.profilo.foto"),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 8.dp).clearAndSetSemantics {},
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                val restano = POST_MASSIMO - bozza.testo.length
+                if (restano < 500) Text("$restano", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
             }
         }
+    }
+
+    if (chiediScarta) {
+        AlertDialog(
+            onDismissRequest = { chiediScarta = false },
+            title = { Text(Frasi.t("app_ios.crea.scarta.titolo")) },
+            confirmButton = {
+                TextButton(onClick = { chiediScarta = false }) { Text(Frasi.t("app_ios.crea.continua")) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        chiediScarta = false
+                        bozza.svuota()
+                        onChiudi()
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text(Frasi.t("app_ios.crea.scarta")) }
+            },
+        )
     }
 
     descrivi?.let { f ->
@@ -376,17 +468,18 @@ fun Crea(casa: Casa, bozza: Bozza, onChiudi: () -> Unit, onPubblicato: (Post, Mo
     }
 }
 
+/** Una foto scelta: dice se sta salendo o se non ce l'ha fatta, si descrive e si toglie. */
 @Composable
-private fun Anteprima(f: FotoInBozza, onTogli: () -> Unit, onRiprova: () -> Unit, onDescrivi: () -> Unit) {
+private fun Anteprima(f: FotoInBozza, sola: Boolean, onTogli: () -> Unit, onRiprova: () -> Unit, onDescrivi: () -> Unit) {
     val pronta = f.pronta
-    val proporzioneFoto = if (pronta != null) proporzione(pronta.larghezza, pronta.altezza) else 0.8f
+    val altezza = if (sola && pronta != null) (220f * pronta.altezza / maxOf(pronta.larghezza, 1)).coerceIn(120f, 300f).dp else 190.dp
+    val vetro = MaterialTheme.colorScheme.background.copy(alpha = 0.85f)
+    val inchiostro = MaterialTheme.colorScheme.onBackground
     Box(
         Modifier
-            .height(180.dp)
-            .aspectRatio(proporzioneFoto)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .clickable(enabled = f.media != null, onClick = onDescrivi),
+            .size(if (sola) 220.dp else 150.dp, altezza)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.Black.copy(alpha = 0.15f)),
     ) {
         if (pronta != null) {
             Image(
@@ -400,33 +493,46 @@ private fun Anteprima(f: FotoInBozza, onTogli: () -> Unit, onRiprova: () -> Unit
             f.errore != null -> Column(
                 Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.55f))
+                    .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.88f))
                     .clickable(onClick = onRiprova)
-                    .padding(8.dp),
+                    .padding(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
             ) {
-                Icon(Icons.Filled.Refresh, contentDescription = Frasi.t("app_chat.riprova"), tint = Color.White)
-                Text(f.errore.orEmpty(), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                val rosso = MaterialTheme.colorScheme.onErrorContainer
+                Icon(Icons.Filled.Refresh, contentDescription = null, tint = rosso)
+                Text(Frasi.t("sicurezza.riprova"), color = rosso, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                Text(f.errore.orEmpty(), color = rosso, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
             }
-            f.salendo -> Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)), Alignment.Center) {
+            f.salendo -> Column(
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            ) {
                 CircularProgressIndicator(color = Color.White, modifier = Modifier.size(28.dp))
+                Text(Frasi.t("composer.carico"), color = Color.White, style = MaterialTheme.typography.bodySmall)
             }
-            f.descrizione.isNotBlank() -> Surface(
-                color = Color.Black.copy(alpha = 0.6f),
-                contentColor = Color.White,
-                shape = RoundedCornerShape(6.dp),
-                modifier = Modifier.align(Alignment.BottomStart).padding(6.dp),
-            ) { Text(Frasi.t("composer.descrizione"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) }
+            else -> Box(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .clickable(onClickLabel = Frasi.t("composer.descrizione"), onClick = onDescrivi)
+                    .padding(6.dp)
+                    .background(vetro, CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            ) {
+                val dice = Frasi.t("composer.descrizione")
+                Text(
+                    if (f.descrizione.isBlank()) "ALT" else "ALT ✓",
+                    color = inchiostro,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.semantics { contentDescription = dice },
+                )
+            }
         }
-        Surface(
-            color = Color.Black.copy(alpha = 0.6f),
-            contentColor = Color.White,
-            shape = CircleShape,
-            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(28.dp),
-        ) {
-            IconButton(onClick = onTogli) {
-                Icon(Icons.Filled.Close, contentDescription = Frasi.t("composer.togli_immagine"), modifier = Modifier.size(16.dp))
+        IconButton(onClick = onTogli, modifier = Modifier.align(Alignment.TopEnd)) {
+            Box(Modifier.size(30.dp).background(vetro, CircleShape), Alignment.Center) {
+                Icon(Segni.Chiudi, contentDescription = Frasi.t("composer.togli_immagine"), tint = inchiostro, modifier = Modifier.size(16.dp))
             }
         }
     }

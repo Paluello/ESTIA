@@ -27,42 +27,45 @@ suspend fun Casa.bacheca(feed: String, cursor: String? = null, source: String? =
 suspend fun Casa.fontiBacheca(feed: String): FontiBacheca =
     chiedi(FontiBacheca.serializer(), "GET", "/api/v1/posts/sources" + query("feed" to feed))
 
-/** Il cuore di un post, di casa o di un'altra Casa (ADR 0025). */
-suspend fun Casa.cuore(post: Post, si: Boolean): MiPiace {
-    val metodo = if (si) "PUT" else "DELETE"
-    val remoto = post.remoto
-    return if (remoto == null) {
-        chiedi(MiPiace.serializer(), metodo, "/api/v1/posts/${e(post.id)}/like")
+/** Dove sta un post: nella tua Casa, o in quella di chi l'ha scritto. */
+private val Post.percorso: String
+    get() = if (remoto == null) {
+        "/api/v1/posts/${e(id)}"
     } else {
-        chiedi(MiPiace.serializer(), metodo, "${remota(remoto.instanceKey, post.author.username)}/posts/${e(post.id)}/cuore")
+        "${remota(remoto.instanceKey, author.username)}/posts/${e(id)}"
     }
-}
 
-suspend fun Casa.commentiDi(post: Post): List<Commento> {
-    val remoto = post.remoto
-    val percorso = if (remoto == null) {
-        "/api/v1/posts/${e(post.id)}/comments"
-    } else {
-        "${remota(remoto.instanceKey, post.author.username)}/posts/${e(post.id)}/comments"
-    }
-    return chiedi(Commenti.serializer(), "GET", percorso).comments
-}
+/** Il cuore di un post, di casa o di un'altra Casa (ADR 0025). */
+suspend fun Casa.cuore(post: Post, si: Boolean): MiPiace =
+    chiedi(MiPiace.serializer(), if (si) "PUT" else "DELETE", post.percorso + if (post.remoto == null) "/like" else "/cuore")
+
+/** Il cuore di una risposta: solo a quelle della tua Casa. */
+suspend fun Casa.cuore(commento: Commento, si: Boolean): MiPiace =
+    chiedi(MiPiace.serializer(), if (si) "PUT" else "DELETE", "/api/v1/comments/${e(commento.id)}/like")
+
+suspend fun Casa.commentiDi(post: Post): List<Commento> =
+    chiedi(Commenti.serializer(), "GET", "${post.percorso}/comments").comments
 
 suspend fun Casa.commenta(post: Post, testo: String, risponde: String?): Commento {
-    val remoto = post.remoto
-    val percorso = if (remoto == null) {
-        "/api/v1/posts/${e(post.id)}/comments"
-    } else {
-        "${remota(remoto.instanceKey, post.author.username)}/posts/${e(post.id)}/comments"
-    }
     val corpo = buildJsonObject {
         put("body", testo)
         if (risponde != null) put("parentId", risponde)
     }
-    return chiedi(Commento.serializer(), "POST", percorso, corpo)
+    return chiedi(Commento.serializer(), "POST", "${post.percorso}/comments", corpo)
 }
 
 suspend fun Casa.eliminaCommento(id: String) = fai("DELETE", "/api/v1/comments/${e(id)}")
+
+/** Chi modera nasconde un post a tutti, o lo mostra di nuovo. */
+suspend fun Casa.nascondi(post: Post, si: Boolean): Post =
+    chiedi(Post.serializer(), "POST", "${post.percorso}/hidden", buildJsonObject { put("hidden", si) })
+
+/** Un post di cui si sa dove sta, com'è scritto in un messaggio che lo condivide. */
+suspend fun Casa.postDaDove(instanceKey: String?, username: String, id: String): Post = chiedi(
+    Post.serializer(),
+    "GET",
+    if (instanceKey == null) "/api/v1/posts/${e(id)}" else "${remota(instanceKey, username)}/posts/${e(id)}",
+)
 
 /** Un'immagine già caricata, reclamata dal post che si scrive. */
 data class MediaDelPost(val id: String, val descrizione: String)
@@ -109,6 +112,10 @@ suspend fun Casa.postDi(username: String, instanceKey: String?, feed: String, cu
 
 suspend fun Casa.cercaPersone(termine: String, ambito: String): RisultatiRicerca =
     chiedi(RisultatiRicerca.serializer(), "GET", "/api/v1/profiles" + query("q" to termine, "ambito" to ambito))
+
+/** Chi si può trovare prima di scrivere: i vicini, o chi si fa trovare in Rete. */
+suspend fun Casa.suggeriti(ambito: String): RisultatiRicerca =
+    chiedi(RisultatiRicerca.serializer(), "GET", "/api/v1/profiles/suggeriti" + query("ambito" to ambito))
 
 suspend fun Casa.istanzeCollegate(): List<IstanzaCollegata> =
     chiedi(IstanzeCollegate.serializer(), "GET", "/api/v1/instances").instances
@@ -179,13 +186,14 @@ suspend fun Casa.mettiFoto(mediaId: String): String =
 
 suspend fun Casa.togliFoto() = fai("DELETE", "/api/v1/profile/avatar")
 
-suspend fun Casa.salvaProfilo(nome: String, bio: String, presence: String, openFollows: Boolean): ProfiloMio =
+/** Senza `nome` resta quello che c'è. */
+suspend fun Casa.salvaProfilo(nome: String?, bio: String, presence: String, openFollows: Boolean): ProfiloMio =
     chiedi(
         ProfiloMio.serializer(),
         "PUT",
         "/api/v1/profile",
         buildJsonObject {
-            put("displayName", nome)
+            if (nome != null) put("displayName", nome)
             put("bio", bio)
             put("presence", presence)
             put("openFollows", openFollows)

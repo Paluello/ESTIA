@@ -63,8 +63,12 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
-    // Solo per disegnare il QR d'invito: niente fotocamera, niente rete.
+    // Disegna i QR e legge quelli inquadrati: tutto sul telefono, niente rete.
     implementation("com.google.zxing:core:3.5.3")
+    // La fotocamera, solo per inquadrare un QR di ESTIA.
+    implementation("androidx.camera:camera-camera2:1.4.2")
+    implementation("androidx.camera:camera-lifecycle:1.4.2")
+    implementation("androidx.camera:camera-view:1.4.2")
     // La sveglia senza Google (ADR 0048): parla col distributore che la persona sceglie.
     implementation("org.unifiedpush.android:connector:3.0.10")
     implementation("androidx.core:core-ktx:1.16.0")

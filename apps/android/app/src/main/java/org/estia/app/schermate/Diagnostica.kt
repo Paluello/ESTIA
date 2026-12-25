@@ -77,7 +77,7 @@ fun ContenutoDiagnostica(casa: Casa, modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxWidth(),
         ) { Text(Frasi.t(if (copiato) "comune.copiato_breve" else "comune.copia")) }
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            color = MaterialTheme.colorScheme.surfaceContainer,
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {

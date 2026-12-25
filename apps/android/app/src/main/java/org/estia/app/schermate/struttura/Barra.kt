@@ -1,52 +1,40 @@
-// Lo scheletro comune delle schede, dallo studio dell'interfaccia del
-// 28/11/2026, come l'app iPhone: in alto a sinistra il ≡ che apre le
-// Impostazioni, al centro l'interruttore Casa | Rete, a destra Cerca o
-// Notifiche, a scelta in Impostazioni → Navigazione.
+// Lo scheletro comune delle schede, come l'app iPhone: l'interruttore
+// Casa | Rete, le pagine che si aprono da ovunque, le righe delle
+// impostazioni. La barra in basso sta in `Dentro.kt`.
 
 package org.estia.app.schermate.struttura
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -54,54 +42,71 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import org.estia.app.Casa
 import org.estia.app.Frasi
 import org.estia.app.Modo
 import org.estia.app.PersonaDiCasa
+import org.estia.app.aspetto.ColoreIcona
+import org.estia.app.aspetto.Freccetta
 import org.estia.app.aspetto.Lenti
 import org.estia.app.aspetto.Piastrella
+import org.estia.app.aspetto.Segni
 import org.estia.app.personeDiCasa
-import org.estia.app.schermate.sociale.IconeSociali
 
-/** L'interruttore Casa | Rete: il segmento acceso è pieno, ocra in Casa e ardesia in Rete. */
+/** Le tinte dell'interruttore: di solito quelle della pagina, su Scrivi quelle del foglio. */
+class TinteLente(val fondo: Color, val testo: Color, val fondoAcceso: Color, val testoAcceso: Color)
+
+/**
+ * L'interruttore Casa | Rete: due pulsanti uniti, come i gruppi di pulsanti di
+ * Material 3. Quello acceso si arrotonda, l'altro tiene gli angoli dell'unione.
+ */
 @Composable
-fun InterruttoreLente(modo: Modo, onScegli: (Modo) -> Unit, chiave: String?, modifier: Modifier = Modifier) {
+fun InterruttoreLente(
+    modo: Modo,
+    onScegli: (Modo) -> Unit,
+    modifier: Modifier = Modifier,
+    tinte: TinteLente = TinteLente(
+        fondo = MaterialTheme.colorScheme.surfaceContainer,
+        testo = MaterialTheme.colorScheme.onSurfaceVariant,
+        fondoAcceso = MaterialTheme.colorScheme.primary,
+        testoAcceso = MaterialTheme.colorScheme.onPrimary,
+    ),
+) {
     Row(
-        modifier
-            .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape)
-            .padding(3.dp)
-            .semantics { contentDescription = Frasi.t("modo.etichetta") },
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        modifier.semantics { contentDescription = Frasi.t("modo.etichetta") }.selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Modo.entries.forEach { voce ->
             val acceso = voce == modo
-            val fondo by animateColorAsState(if (acceso) Lenti.pieno(voce) else Color.Transparent, label = "lente")
-            Row(
+            val fondo by animateColorAsState(if (acceso) tinte.fondoAcceso else tinte.fondo, label = "fondo")
+            val testo by animateColorAsState(if (acceso) tinte.testoAcceso else tinte.testo, label = "testo")
+            val interno by animateDpAsState(if (acceso) 20.dp else 8.dp, label = "angolo")
+            val forma = if (voce == Modo.Casa) {
+                RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = interno, bottomEnd = interno)
+            } else {
+                RoundedCornerShape(topStart = interno, bottomStart = interno, topEnd = 20.dp, bottomEnd = 20.dp)
+            }
+            Box(
                 Modifier
-                    .background(fondo, CircleShape)
-                    .selectable(selected = acceso, role = Role.Tab, onClick = { onScegli(voce) })
-                    .defaultMinSize(minHeight = 34.dp)
-                    .padding(start = 8.dp, end = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .weight(1f)
+                    // Si tocca comodo anche se il pulsante è alto 40.
+                    .selectable(selected = acceso, role = Role.Tab, interactionSource = null, indication = null) { onScegli(voce) }
+                    .defaultMinSize(minHeight = 48.dp)
+                    .padding(vertical = 4.dp)
+                    .clip(forma)
+                    .background(fondo)
+                    .defaultMinSize(minHeight = 40.dp),
+                Alignment.Center,
             ) {
-                if (voce == Modo.Casa && chiave != null) {
-                    Piastrella(chiave, lato = 20.dp)
-                } else {
-                    Icon(
-                        if (voce == Modo.Casa) Icons.Filled.Home else IconeSociali.Rete,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = if (acceso) Lenti.sopraPieno(voce) else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
                 Text(
                     Frasi.t(if (voce == Modo.Casa) "app_ui.casa" else "app_ui.rete"),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
                     fontWeight = FontWeight.SemiBold,
-                    color = if (acceso) Lenti.sopraPieno(voce) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = testo,
                     maxLines = 1,
                 )
             }
@@ -110,75 +115,38 @@ fun InterruttoreLente(modo: Modo, onScegli: (Modo) -> Unit, chiave: String?, mod
 }
 
 /**
- * La barra in alto delle schede principali. Con `lente` il centro è
- * l'interruttore; senza, è il titolo.
+ * Il bollino tondo: casetta su ocra per ciò che resta in Casa, globo su
+ * ardesia per ciò che va in Rete. Accanto c'è sempre scritto, quindi TalkBack
+ * lo salta.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BarraEstia(
-    casa: Casa,
-    titolo: String,
-    onPagina: (String) -> Unit,
-    nuove: Int,
-    lente: Boolean = false,
-    scorrimento: TopAppBarScrollBehavior? = null,
-) {
-    val modo by casa.modo.collectAsState()
-    val inAlto by casa.inAlto.collectAsState()
-    val istanza by casa.istanza.collectAsState()
-    CenterAlignedTopAppBar(
-        navigationIcon = {
-            IconButton(onClick = { onPagina(Pagine.IMPOSTAZIONI) }) {
-                Icon(Icons.Filled.Menu, contentDescription = Frasi.t("nav.impostazioni"))
-            }
-        },
-        title = {
-            if (lente) {
-                InterruttoreLente(modo, casa::scegliModo, istanza?.publicKey)
-            } else {
-                Text(titolo, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        },
-        actions = {
-            if (inAlto == "cerca") {
-                IconButton(onClick = { onPagina(Pagine.CERCA) }) {
-                    Icon(Icons.Filled.Search, contentDescription = Frasi.t("nav.cerca"))
-                }
-            } else {
-                IconButton(onClick = { onPagina(Pagine.NOTIFICHE) }) {
-                    IconaNotifiche(nuove, Frasi.t("nav.notifiche"))
-                }
-            }
-        },
-        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-            containerColor = Color.Transparent,
-            scrolledContainerColor = MaterialTheme.colorScheme.surface,
-        ),
-        scrollBehavior = scorrimento,
-    )
-}
-
-@Composable
-fun IconaNotifiche(nuove: Int, descrizione: String?, piena: Boolean = false) {
-    val icona = if (piena) Icons.Filled.Notifications else Icons.Outlined.Notifications
-    if (nuove > 0) {
-        BadgedBox(badge = { Badge { Text(if (nuove > 99) "99+" else "$nuove") } }) {
-            Icon(icona, contentDescription = descrizione)
-        }
-    } else {
-        Icon(icona, contentDescription = descrizione)
+fun Bollino(modo: Modo, lato: Dp = 22.dp) {
+    Box(Modifier.size(lato).background(Lenti.pieno(modo), CircleShape), Alignment.Center) {
+        Icon(
+            if (modo == Modo.Casa) Segni.CasaPiena else Segni.Globo,
+            contentDescription = null,
+            tint = Lenti.sopraPieno(modo),
+            modifier = Modifier.size(lato * 0.66f),
+        )
     }
 }
 
-/** Le pagine che si aprono da ogni scheda: tappe nella pila della scheda. */
+/** Torna alla pagina di prima. */
+@Composable
+fun TastoIndietro(onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(Segni.Indietro, contentDescription = Frasi.t("comune.indietro"))
+    }
+}
+
+/** Le pagine che si aprono sopra una scheda, scritte come tappe della sua pila. */
 object Pagine {
     const val IMPOSTAZIONI = "impostazioni"
     const val MODIFICA = "modifica"
     const val CERCA = "cerca"
-    const val NOTIFICHE = "notifiche"
     const val CASA = "casa"
+    const val CASE_VICINE = "case_vicine"
     const val INVITO = "invito"
-    const val NAVIGAZIONE = "navigazione"
     const val DIAGNOSTICA = "diagnostica"
     const val DISPOSITIVI = "dispositivi"
     const val RICHIESTE = "richieste"
@@ -186,20 +154,23 @@ object Pagine {
     const val DAL_PANNELLO_RETE = "pannello|rete"
     const val DAL_PANNELLO_BACKUP = "pannello|backup"
 
-    /** Un post: «post|id», di questa Casa o tenuto in memoria da chi l'ha aperto. */
-    fun post(id: String) = "post|$id"
-    fun postDi(tappa: String): String? = tappa.takeIf { it.startsWith("post|") }?.removePrefix("post|")
+    /** Un post, sulla sua pagina o su una risposta: «post|id|risposta|scrivi». */
+    fun post(id: String, fuoco: String? = null, scrivi: Boolean = false) = "post|$id|${fuoco.orEmpty()}|${if (scrivi) "scrivi" else ""}"
+
+    fun postDi(tappa: String): TappaPost? {
+        val parti = tappa.split("|")
+        if (parti.size != 4 || parti[0] != "post") return null
+        return TappaPost(parti[1], parti[2].ifEmpty { null }, parti[3].isNotEmpty())
+    }
+
+    /** Un'altra Casa, collegata a questa: la chiave, e il nome che si dà. */
+    fun vicina(chiave: String, nome: String) = "vicina|$chiave|$nome"
+
+    fun vicinaDi(tappa: String): Pair<String, String>? =
+        tappa.split("|", limit = 3).takeIf { it.size == 3 && it[0] == "vicina" }?.let { it[1] to it[2] }
 }
 
-/** Il fondo che dice dove sei: ocra tenue in Casa, ardesia tenue in Rete, che sfuma scendendo. */
-@Composable
-fun Modifier.sfondoLente(modo: Modo): Modifier {
-    val tenue by animateColorAsState(Lenti.tenue(modo), label = "fondo")
-    val fondo = MaterialTheme.colorScheme.background
-    return this
-        .background(fondo)
-        .background(Brush.verticalGradient(0f to tenue, 0.4f to fondo))
-}
+data class TappaPost(val id: String, val fuoco: String?, val scrivi: Boolean)
 
 /**
  * Chi abita la Casa, per dire a un membro a chi chiedere ciò che solo chi
@@ -256,22 +227,30 @@ fun AvvisoSoloAdmin(testo: String, onChiudi: () -> Unit) {
     )
 }
 
-/** Una riga d'impostazione con il quadrato colorato. `spenta` aggiunge il lucchetto. */
+/**
+ * Una riga d'impostazione: l'icona nel suo quadratino, il nome, e a destra il
+ * valore di adesso. La freccetta c'è solo dove si apre una pagina. `spenta`
+ * aggiunge il lucchetto.
+ */
 @Composable
 fun RigaImpostazione(
     titolo: String,
     icona: ImageVector,
-    colore: Color,
+    colore: ColoreIcona,
     onClick: () -> Unit,
     valore: String? = null,
     spenta: Boolean = false,
+    /** La piastrella di una Casa al posto dell'icona. */
     chiave: String? = null,
+    apre: Boolean = true,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick, role = Role.Button)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .defaultMinSize(minHeight = 54.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (chiave != null) {
@@ -280,19 +259,28 @@ fun RigaImpostazione(
             Box(
                 Modifier
                     .size(30.dp)
-                    .background(colore.copy(alpha = if (spenta) 0.45f else 1f), RoundedCornerShape(8.dp)),
+                    .background(colore.colore.copy(alpha = if (spenta) 0.45f else 1f), RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icona, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(icona, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
             }
         }
-        Spacer(Modifier.width(12.dp))
         Text(
             titolo,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
             color = if (spenta) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
+        if (valore != null && !spenta) {
+            Text(
+                valore,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 170.dp),
+            )
+        }
         if (spenta) {
             Icon(
                 Icons.Filled.Lock,
@@ -300,13 +288,8 @@ fun RigaImpostazione(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(16.dp),
             )
-        } else if (valore != null) {
-            Text(
-                valore,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
+        } else if (apre) {
+            Freccetta()
         }
     }
 }

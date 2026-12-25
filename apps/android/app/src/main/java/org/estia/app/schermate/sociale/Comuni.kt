@@ -160,6 +160,9 @@ internal fun ImmagineCasa(
     descrizione: String?,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
+    fondo: Color = MaterialTheme.colorScheme.surfaceContainer,
+    /** Finché non arriva non disegna niente: sotto c'è già qualcosa da guardare. */
+    discreta: Boolean = false,
 ) {
     var tentativo by remember(percorso) { mutableIntStateOf(0) }
     val stato by produceState<Any?>(casa.immagini.giaPronta(percorso, lato), percorso, lato, tentativo) {
@@ -185,9 +188,9 @@ internal fun ImmagineCasa(
             contentScale = contentScale,
             modifier = modifier,
         )
-        false -> Box(
+        false -> if (!discreta) Box(
             modifier
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .background(fondo)
                 .clickable { tentativo++ },
             contentAlignment = Alignment.Center,
         ) {
@@ -200,9 +203,9 @@ internal fun ImmagineCasa(
                 )
             }
         }
-        else -> Box(
+        else -> if (!discreta) Box(
             modifier
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .background(fondo)
                 .semantics { if (descrizione != null) contentDescription = descrizione },
         )
     }
