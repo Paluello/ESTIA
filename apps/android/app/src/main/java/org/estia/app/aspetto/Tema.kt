@@ -7,12 +7,18 @@
 
 package org.estia.app.aspetto
 
+import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -149,13 +155,51 @@ private fun Typography.conCaratteri(): Typography {
 
 private val caratteri = Typography().conCaratteri()
 
+/** Giorno, notte, o come il telefono. La scelta resta su questo telefono. */
+enum class Aspetto(val chiave: String) {
+    Automatico("app_ui.aspetto.automatico"),
+    Giorno("app_ui.aspetto.giorno"),
+    Notte("app_ui.aspetto.notte"),
+    ;
+
+    companion object {
+        private const val VOCE = "aspetto"
+        private var _scelto by mutableStateOf(Automatico)
+        val scelto: Aspetto get() = _scelto
+
+        private fun preferenze(contesto: Context) = contesto.getSharedPreferences("estia", Context.MODE_PRIVATE)
+
+        fun carica(contesto: Context) {
+            val scritto = preferenze(contesto).getString(VOCE, null)
+            _scelto = entries.firstOrNull { it.name == scritto } ?: Automatico
+        }
+
+        fun scegli(contesto: Context, aspetto: Aspetto) {
+            _scelto = aspetto
+            preferenze(contesto).edit().putString(VOCE, aspetto.name).apply()
+        }
+    }
+}
+
+/** Se si disegna con i colori della notte: lo dice il tema, non il telefono. */
+val LocalNotte = staticCompositionLocalOf { false }
+
 @Composable
 fun EstiaTema(contenuto: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) scuro else chiaro,
-        typography = caratteri,
-        content = contenuto,
-    )
+    val notte = when (Aspetto.scelto) {
+        Aspetto.Automatico -> isSystemInDarkTheme()
+        Aspetto.Giorno -> false
+        Aspetto.Notte -> true
+    }
+    CompositionLocalProvider(LocalNotte provides notte) {
+        MaterialTheme(
+            colorScheme = if (notte) scuro else chiaro,
+            typography = caratteri,
+        ) {
+            BarreDiSistema(scritteChiare = notte)
+            contenuto()
+        }
+    }
 }
 
 /*
@@ -168,28 +212,28 @@ object Lenti {
     /** Un segno sul fondo della pagina: di giorno l'ocra è più scuro, o non arriverebbe a 3:1. */
     @Composable
     fun segno(modo: Modo): Color {
-        val buio = isSystemInDarkTheme()
+        val buio = LocalNotte.current
         return if (modo == Modo.Casa) colore(0xFFC68400, 0xFFEDB03A, buio) else colore(0xFF2F6480, 0xFF6FB0D0, buio)
     }
 
     @Composable
     fun pieno(modo: Modo): Color =
-        if (modo == Modo.Casa) Color(0xFFEDB03A) else colore(0xFF2F6480, 0xFF6FB0D0, isSystemInDarkTheme())
+        if (modo == Modo.Casa) Color(0xFFEDB03A) else colore(0xFF2F6480, 0xFF6FB0D0, LocalNotte.current)
 
     @Composable
     fun sopraPieno(modo: Modo): Color =
-        if (modo == Modo.Casa) Color(0xFF221803) else colore(0xFFFFFFFF, 0xFF08171F, isSystemInDarkTheme())
+        if (modo == Modo.Casa) Color(0xFF221803) else colore(0xFFFFFFFF, 0xFF08171F, LocalNotte.current)
 
     /** Il cuore acceso: non cambia con la lente. */
     @Composable
-    fun cuore(): Color = colore(0xFFBC3B26, 0xFFD8573F, isSystemInDarkTheme())
+    fun cuore(): Color = colore(0xFFBC3B26, 0xFFD8573F, LocalNotte.current)
 
     /** Il segno dei non letti. */
     @Composable
-    fun rosso(): Color = colore(0xFFBC3B26, 0xFFC74A33, isSystemInDarkTheme())
+    fun rosso(): Color = colore(0xFFBC3B26, 0xFFC74A33, LocalNotte.current)
 
     @Composable
-    fun bene(): Color = colore(0xFF2A6B4C, 0xFF84C7A0, isSystemInDarkTheme())
+    fun bene(): Color = colore(0xFF2A6B4C, 0xFF84C7A0, LocalNotte.current)
 
     /** I collegamenti scritti in un testo. */
     @Composable
@@ -197,5 +241,15 @@ object Lenti {
 
     /** Un pulsante sopra un avviso, che ha il fondo del colore del testo. */
     @Composable
-    fun sopraInverso(): Color = colore(0xFFEDB03A, 0xFF7A5200, isSystemInDarkTheme())
+    fun sopraInverso(): Color = colore(0xFFEDB03A, 0xFF7A5200, LocalNotte.current)
+}
+
+/** I colori dei quadratini nelle impostazioni, gli stessi dell'iPhone. */
+enum class ColoreIcona(private val giorno: Long, private val notte: Long = giorno) {
+    Ardesia(0xFF2F6480), Bosco(0xFF2A6B4C), Ocra(0xFFB37A0E), Terracotta(0xFFA8502F), Notte(0xFF2B3A4A, 0xFF43566A),
+    Grigio(0xFF6F7A75), Rosso(0xFFBC3B26),
+    ;
+
+    val colore: Color
+        @Composable get() = Color(if (LocalNotte.current) notte else giorno)
 }

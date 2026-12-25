@@ -186,13 +186,14 @@ suspend fun Casa.mettiFoto(mediaId: String): String =
 
 suspend fun Casa.togliFoto() = fai("DELETE", "/api/v1/profile/avatar")
 
-suspend fun Casa.salvaProfilo(nome: String, bio: String, presence: String, openFollows: Boolean): ProfiloMio =
+/** Senza `nome` resta quello che c'è. */
+suspend fun Casa.salvaProfilo(nome: String?, bio: String, presence: String, openFollows: Boolean): ProfiloMio =
     chiedi(
         ProfiloMio.serializer(),
         "PUT",
         "/api/v1/profile",
         buildJsonObject {
-            put("displayName", nome)
+            if (nome != null) put("displayName", nome)
             put("bio", bio)
             put("presence", presence)
             put("openFollows", openFollows)

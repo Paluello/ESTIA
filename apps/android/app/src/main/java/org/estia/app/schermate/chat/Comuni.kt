@@ -6,7 +6,6 @@ package org.estia.app.schermate.chat
 
 import android.content.Context
 import android.text.format.DateFormat
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -46,6 +45,7 @@ import java.time.format.FormatStyle
 import java.util.Locale
 import org.estia.app.Frasi
 import org.estia.app.aspetto.Atkinson
+import org.estia.app.aspetto.LocalNotte
 import org.estia.app.schermate.coloriAvatar
 import org.estia.app.schermate.coloriAvatarScuri
 import org.estia.app.schermate.sociale.PostCondiviso
@@ -155,7 +155,7 @@ internal fun iniziali(nome: String): String {
 internal fun coloriDi(chiave: String): Pair<Color, Color> {
     var somma = 0
     for (c in chiave) somma = (somma * 31 + c.code) and 0xFFFF
-    val tavolozza = if (isSystemInDarkTheme()) coloriAvatarScuri else coloriAvatar
+    val tavolozza = if (LocalNotte.current) coloriAvatarScuri else coloriAvatar
     return tavolozza[somma % tavolozza.size]
 }
 

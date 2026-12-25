@@ -1,13 +1,14 @@
-// «Modifica profilo»: ciò che gli altri vedono di te — nome e biografia — e
-// fin dove arrivi (come `ModificaProfilo.tsx` e `impostazioni/Presenza.tsx`
-// del web). Il nome utente non si cambia: è l'identità su cui poggiano i
-// follow. Annulla a sinistra, Fine a destra, si salva tutto insieme.
+// «Modifica profilo»: ciò che gli altri vedono di te, nome e biografia. Il
+// nome utente non si cambia: è l'identità su cui poggiano i follow. Fin dove
+// arrivi sta in «Chi ti trova, chi ti segue» (`Presenza`), da qui e dalle
+// impostazioni. Annulla a sinistra, Fine a destra.
 
 package org.estia.app.schermate.sociale
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,26 +18,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -50,20 +42,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.estia.app.Casa
 import org.estia.app.Frasi
 import org.estia.app.ProfiloMio
+import org.estia.app.aspetto.Freccetta
+import org.estia.app.aspetto.Segni
 import org.estia.app.mettiFoto
 import org.estia.app.mioProfilo
 import org.estia.app.preparaAvatar
 import org.estia.app.salvaProfilo
+import org.estia.app.schermate.GruppoImpostazioni
 import org.estia.app.togliFoto
 
 private const val BIO_MASSIMA = 500
@@ -71,14 +65,11 @@ private const val NOME_MASSIMO = 100
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ModificaProfilo(casa: Casa, onChiudi: () -> Unit, onSalvato: () -> Unit, modifier: Modifier = Modifier) {
+fun ModificaProfilo(casa: Casa, onChiudi: () -> Unit, onSalvato: () -> Unit, onPresenza: () -> Unit, modifier: Modifier = Modifier) {
     var profilo by remember { mutableStateOf<ProfiloMio?>(null) }
     var errore by remember { mutableStateOf<String?>(null) }
     var nome by rememberSaveable { mutableStateOf<String?>(null) }
     var bio by rememberSaveable { mutableStateOf<String?>(null) }
-    var aperto by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    var estiaNet by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    var retePubblica by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var salvo by remember { mutableStateOf(false) }
     var cambioFoto by remember { mutableStateOf(false) }
     val ambito = rememberCoroutineScope()
@@ -117,9 +108,6 @@ fun ModificaProfilo(casa: Casa, onChiudi: () -> Unit, onSalvato: () -> Unit, mod
             profilo = mio
             if (nome == null) nome = mio.displayName
             if (bio == null) bio = mio.bio
-            if (aperto == null) aperto = mio.openFollows
-            if (estiaNet == null) estiaNet = mio.presence != "non_presente"
-            if (retePubblica == null) retePubblica = mio.presence == "presente_pubblico"
             errore = null
         } catch (e: CancellationException) {
             throw e
@@ -131,13 +119,7 @@ fun ModificaProfilo(casa: Casa, onChiudi: () -> Unit, onSalvato: () -> Unit, mod
     LaunchedEffect(Unit) { carica() }
 
     val p = profilo
-    val presenza = when {
-        estiaNet != true -> "non_presente"
-        retePubblica == true -> "presente_pubblico"
-        else -> "presente_privato"
-    }
-    val cambiato = p != null &&
-        (nome != p.displayName || bio != p.bio || aperto != p.openFollows || presenza != p.presence)
+    val cambiato = p != null && (nome != p.displayName || bio != p.bio)
 
     fun salva() {
         val mio = profilo ?: return
@@ -148,8 +130,9 @@ fun ModificaProfilo(casa: Casa, onChiudi: () -> Unit, onSalvato: () -> Unit, mod
                 val nuovo = casa.salvaProfilo(
                     (nome ?: mio.displayName).trim(),
                     bio ?: mio.bio,
-                    presenza,
-                    aperto ?: mio.openFollows,
+                    // Presenza e follow aperti tornano com'erano: qui non si toccano.
+                    mio.presence ?: "non_presente",
+                    mio.openFollows == true,
                 )
                 casa.rinomina(nuovo.displayName)
                 onSalvato()
@@ -168,7 +151,7 @@ fun ModificaProfilo(casa: Casa, onChiudi: () -> Unit, onSalvato: () -> Unit, mod
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onChiudi) { Icon(Icons.Filled.Close, contentDescription = Frasi.t("comune.annulla")) }
+                    IconButton(onClick = onChiudi) { Icon(Segni.Chiudi, contentDescription = Frasi.t("comune.annulla")) }
                 },
                 title = { Text(Frasi.t("modifica.titolo")) },
                 actions = {
@@ -246,63 +229,22 @@ fun ModificaProfilo(casa: Casa, onChiudi: () -> Unit, onSalvato: () -> Unit, mod
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
             )
-
-            Text(Frasi.t("sezioni.presenza"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp))
-
-            Riquadro(Frasi.t("modo.istanza"), Frasi.t("presenza.istanza.intro")) {
-                Column(Modifier.selectableGroup()) {
-                    Scelta(Frasi.t("presenza.privato"), Frasi.t("presenza.privato.nota"), aperto != true) { aperto = false }
-                    Scelta(Frasi.t("presenza.pubblico"), Frasi.t("presenza.istanza.pubblico.nota"), aperto == true) { aperto = true }
-                }
-            }
-
-            Riquadro(Frasi.t("sezioni.estianet"), Frasi.t(if (estiaNet == true) "presenza.estianet.dentro" else "presenza.estianet.fuori")) {
-                ListItem(
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    headlineContent = {
-                        Text(Frasi.t(if (estiaNet == true) "app_android.profilo.in_estianet" else "presenza.breve.non_presente"))
-                    },
-                    trailingContent = { Switch(checked = estiaNet == true, onCheckedChange = null) },
-                    modifier = Modifier.toggleable(value = estiaNet == true, role = Role.Switch) { estiaNet = it },
-                )
-            }
-
-            Riquadro(
-                Frasi.t("modo.rete"),
-                Frasi.t("presenza.rete.intro") + if (estiaNet != true) Frasi.t("presenza.rete.solo_preferenza") else "",
-            ) {
-                Column(Modifier.selectableGroup()) {
-                    Scelta(Frasi.t("presenza.privato"), Frasi.t("presenza.privato.nota"), retePubblica != true) { retePubblica = false }
-                    Scelta(Frasi.t("presenza.pubblico"), Frasi.t("presenza.rete.pubblico.nota"), retePubblica == true) { retePubblica = true }
+            GruppoImpostazioni(nota = Frasi.t("modifica.presenza.nota")) {
+                Row(
+                    Modifier.fillMaxWidth().clickable(onClick = onPresenza).padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(Frasi.t("sezioni.presenza"), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            Frasi.t("presenza.breve.${p.presence ?: "non_presente"}"),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Freccetta()
                 }
             }
         }
     }
-}
-
-@Composable
-private fun Riquadro(titolo: String, nota: String, contenuto: @Composable () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(vertical = 12.dp)) {
-            Text(titolo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp))
-            Text(
-                nota,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-            contenuto()
-        }
-    }
-}
-
-@Composable
-private fun Scelta(titolo: String, nota: String, scelta: Boolean, onScegli: () -> Unit) {
-    ListItem(
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        leadingContent = { RadioButton(selected = scelta, onClick = null) },
-        headlineContent = { Text(titolo) },
-        supportingContent = { Text(nota) },
-        modifier = Modifier.selectable(selected = scelta, role = Role.RadioButton, onClick = onScegli),
-    )
 }

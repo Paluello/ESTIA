@@ -268,4 +268,24 @@ object Segni {
             "M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13",
         )
     }
+
+    val Telefono: ImageVector by lazy {
+        segno("Telefono", "M8.5 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-7a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z M11 18h2")
+    }
+
+    val PersonaPiu: ImageVector by lazy {
+        segno("PersonaPiu", "M6.5 8.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0z M3.5 19.5c.5-3.3 3-5 6.5-5s6 1.7 6.5 5M18.5 7v6M15.5 10h6")
+    }
+
+    val MezzaLuna: ImageVector by lazy {
+        segno("MezzaLuna", "M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z")
+    }
+
+    val Disco: ImageVector by lazy {
+        segno("Disco", "M5 5h14v14h-14z M5 13.5h14M8.5 16.3h.1M12 16.3h3.5")
+    }
+
+    val Battito: ImageVector by lazy {
+        segno("Battito", "M3 12.5h4l2.5-6.5 4.5 12 2.5-5.5h4.5")
+    }
 }

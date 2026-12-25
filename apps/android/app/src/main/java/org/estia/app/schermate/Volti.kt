@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.estia.app.aspetto.Besley
+import org.estia.app.aspetto.LocalNotte
 
 internal val coloriAvatar = listOf(
     Color(0xFFF6E3B4) to Color(0xFF6B4700),
@@ -47,7 +48,7 @@ internal val coloriAvatarScuri = listOf(
 fun Iniziale(nome: String, chiave: String) {
     var somma = 0
     for (c in chiave) somma = (somma * 31 + c.code) and 0xFFFF
-    val tavolozza = if (androidx.compose.foundation.isSystemInDarkTheme()) coloriAvatarScuri else coloriAvatar
+    val tavolozza = if (LocalNotte.current) coloriAvatarScuri else coloriAvatar
     val (sfondo, testo) = tavolozza[somma % tavolozza.size]
     Surface(color = sfondo, contentColor = testo, shape = CircleShape, modifier = Modifier.size(40.dp).clearAndSetSemantics {}) {
         Box(contentAlignment = Alignment.Center) {

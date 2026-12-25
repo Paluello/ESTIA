@@ -484,7 +484,7 @@ fun SchermataInvito(casa: Casa, onIndietro: () -> Unit, modifier: Modifier = Mod
                 }
             }
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                color = MaterialTheme.colorScheme.surfaceContainer,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {

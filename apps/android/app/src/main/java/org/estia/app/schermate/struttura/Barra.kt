@@ -11,12 +11,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -42,6 +41,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,6 +50,8 @@ import org.estia.app.Casa
 import org.estia.app.Frasi
 import org.estia.app.Modo
 import org.estia.app.PersonaDiCasa
+import org.estia.app.aspetto.ColoreIcona
+import org.estia.app.aspetto.Freccetta
 import org.estia.app.aspetto.Lenti
 import org.estia.app.aspetto.Piastrella
 import org.estia.app.aspetto.Segni
@@ -225,22 +227,30 @@ fun AvvisoSoloAdmin(testo: String, onChiudi: () -> Unit) {
     )
 }
 
-/** Una riga d'impostazione con il quadrato colorato. `spenta` aggiunge il lucchetto. */
+/**
+ * Una riga d'impostazione: l'icona nel suo quadratino, il nome, e a destra il
+ * valore di adesso. La freccetta c'è solo dove si apre una pagina. `spenta`
+ * aggiunge il lucchetto.
+ */
 @Composable
 fun RigaImpostazione(
     titolo: String,
     icona: ImageVector,
-    colore: Color,
+    colore: ColoreIcona,
     onClick: () -> Unit,
     valore: String? = null,
     spenta: Boolean = false,
+    /** La piastrella di una Casa al posto dell'icona. */
     chiave: String? = null,
+    apre: Boolean = true,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick, role = Role.Button)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .defaultMinSize(minHeight = 54.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (chiave != null) {
@@ -249,19 +259,28 @@ fun RigaImpostazione(
             Box(
                 Modifier
                     .size(30.dp)
-                    .background(colore.copy(alpha = if (spenta) 0.45f else 1f), RoundedCornerShape(8.dp)),
+                    .background(colore.colore.copy(alpha = if (spenta) 0.45f else 1f), RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icona, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(icona, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
             }
         }
-        Spacer(Modifier.width(12.dp))
         Text(
             titolo,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
             color = if (spenta) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
+        if (valore != null && !spenta) {
+            Text(
+                valore,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 170.dp),
+            )
+        }
         if (spenta) {
             Icon(
                 Icons.Filled.Lock,
@@ -269,13 +288,8 @@ fun RigaImpostazione(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(16.dp),
             )
-        } else if (valore != null) {
-            Text(
-                valore,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
+        } else if (apre) {
+            Freccetta()
         }
     }
 }

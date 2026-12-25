@@ -1,40 +1,36 @@
-// Le impostazioni, dal ≡ in alto a sinistra di ogni scheda (studio
-// dell'interfaccia del 28/11/2026): un elenco a gruppi con i quadrati
-// colorati, poche voci, il valore attuale a destra. Ogni riga apre una pagina
-// vera. Le funzioni di chi amministra restano visibili anche a chi non
-// amministra, spente e con il lucchetto, e toccandole dicono a chi chiedere.
+// Le impostazioni, fatte come quelle dell'iPhone: in cima chi sei, poi gruppi
+// di righe con l'icona colorata, il valore di adesso e la freccetta. Ogni riga
+// apre una pagina vera. Le funzioni di chi amministra restano visibili anche a
+// chi non amministra, spente e con il lucchetto, e toccandole dicono a chi
+// chiedere.
 
 package org.estia.app.schermate
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,17 +42,35 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import org.estia.app.Casa
 import org.estia.app.Frasi
-import org.estia.app.aspetto.Lenti
-import org.estia.app.schermate.sociale.IconeSociali
+import org.estia.app.RischioDiUscire
+import org.estia.app.aspetto.Aspetto
+import org.estia.app.aspetto.ColoreIcona
+import org.estia.app.aspetto.Freccetta
+import org.estia.app.aspetto.Segni
+import org.estia.app.mioProfilo
 import org.estia.app.schermate.sociale.Volto
+import org.estia.app.schermate.sociale.nomeDiQuesta
 import org.estia.app.schermate.struttura.AvvisoSoloAdmin
 import org.estia.app.schermate.struttura.Pagine
 import org.estia.app.schermate.struttura.PersoneDellaCasa
 import org.estia.app.schermate.struttura.RigaImpostazione
+import org.estia.app.schermate.struttura.TastoIndietro
+import org.estia.app.sveglia.RigaNotifiche
 import org.estia.nucleo.MioDispositivo
 import org.estia.nucleo.StatoDispositivo
 
@@ -73,12 +87,8 @@ internal fun PaginaSemplice(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                navigationIcon = {
-                    IconButton(onClick = onIndietro) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Frasi.t("comune.indietro"))
-                    }
-                },
-                title = { Text(titolo) },
+                navigationIcon = { TastoIndietro(onIndietro) },
+                title = { Text(titolo, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) },
             )
         },
     ) { margini ->
@@ -86,38 +96,50 @@ internal fun PaginaSemplice(
             Modifier
                 .padding(margini)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-            content = contenuto,
-        )
-    }
-}
-
-/** Un gruppo di righe, con il titolo piccolo sopra. */
-@Composable
-internal fun GruppoImpostazioni(titolo: String?, righe: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (titolo != null) {
-            Text(
-                titolo.uppercase(),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp),
+                .imePadding()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+                content = contenuto,
             )
         }
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(content = righe)
+    }
+}
+
+/** Un gruppo di righe nel suo riquadro, con il titolo piccolo sopra e la nota sotto. */
+@Composable
+internal fun GruppoImpostazioni(titolo: String? = null, nota: String? = null, righe: @Composable ColumnScope.() -> Unit) {
+    Column {
+        if (titolo != null) {
+            Text(
+                titolo,
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 7.dp).semantics { heading() },
+            )
+        }
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainer),
+            content = righe,
+        )
+        if (nota != null) {
+            Text(
+                nota,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 7.dp),
+            )
         }
     }
 }
 
+/** La riga sottile fra una voce e l'altra: parte dove comincia il testo. */
 @Composable
-private fun Divisore() = HorizontalDivider(color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(start = 58.dp))
+internal fun Divisore(da: Dp = 58.dp) = HorizontalDivider(color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(start = da))
 
 @Composable
 fun Impostazioni(
@@ -134,6 +156,7 @@ fun Impostazioni(
     var cambiaPassword by remember { mutableStateOf(false) }
     var eliminaAccount by remember { mutableStateOf(false) }
     var avviso by remember { mutableStateOf<String?>(null) }
+    var presenza by remember { mutableStateOf<String?>(null) }
     // Gli altri dispositivi che aspettano un sì, e se questo lo aspetta ancora.
     var richieste by remember { mutableIntStateOf(0) }
     var inAttesa by remember { mutableStateOf(false) }
@@ -144,13 +167,14 @@ fun Impostazioni(
     }
 
     LaunchedEffect(Unit) {
-        runCatching { casa.sessioniPronte().dispositivi() }.onSuccess { conta(it) }
+        launch { runCatching { casa.sessioniPronte().dispositivi() }.onSuccess { conta(it) } }
+        launch { runCatching { casa.mioProfilo() }.onSuccess { presenza = it.presence } }
         persone.carica(casa)
     }
 
     /** Per chi amministra apre la pagina; per gli altri resta spenta e dice a chi chiedere. */
     @Composable
-    fun Amministrazione(titolo: String, icona: androidx.compose.ui.graphics.vector.ImageVector, colore: Color, azione: String, pagina: String) {
+    fun Amministrazione(titolo: String, icona: ImageVector, colore: ColoreIcona, azione: String, pagina: String) {
         val amministra = casa.amministra
         RigaImpostazione(
             titolo,
@@ -163,98 +187,122 @@ fun Impostazioni(
 
     PaginaSemplice(Frasi.t("nav.impostazioni"), onIndietro, modifier) {
         utente?.let { io ->
-            GruppoImpostazioni(null) {
+            GruppoImpostazioni {
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .clickable { onPagina(Pagine.MODIFICA) }
-                        .padding(16.dp),
+                        .padding(14.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Volto(io.displayName, io.username, 52.dp, foto = io.avatarId)
+                    Volto(io.displayName, io.username, 60.dp, foto = io.avatarId)
                     Column(Modifier.weight(1f)) {
-                        Text(io.displayName, style = MaterialTheme.typography.titleLarge)
+                        Text(io.displayName, style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp))
                         Text(
                             Frasi.t("app_ui.impostazioni.profilo"),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                    Freccetta()
                 }
             }
         }
 
-        GruppoImpostazioni(Frasi.t("app_ui.impostazioni.tu")) {
+        GruppoImpostazioni {
+            RigaImpostazione(
+                Frasi.t("app_ui.chi_ti_trova"),
+                Segni.Occhio,
+                ColoreIcona.Ardesia,
+                onClick = { onPagina(Pagine.PRESENZA) },
+                valore = presenza?.let { Frasi.t(if (it == "non_presente") "app_ui.trovarti.casa" else "app_ui.trovarti.vicine") },
+            )
+            Divisore()
             RigaImpostazione(
                 Frasi.t("app_dispositivi.titolo"),
-                Icons.Filled.Lock,
-                Lenti.bene(),
+                Segni.Telefono,
+                ColoreIcona.Bosco,
                 onClick = { onPagina(Pagine.DISPOSITIVI) },
                 valore = when {
                     inAttesa -> Frasi.t("chiavi.in_attesa.titolo")
-                    richieste > 0 -> "$richieste"
+                    richieste > 0 -> Frasi.n("app_ui.da_approvare", richieste)
                     else -> null
                 },
             )
         }
 
-        GruppoImpostazioni(Frasi.t("app_ui.impostazioni.casa")) {
+        GruppoImpostazioni {
             RigaImpostazione(
-                istanza?.name?.takeIf { it.isNotBlank() } ?: Frasi.t("app_ui.casa"),
-                Icons.Filled.Home,
-                MaterialTheme.colorScheme.primary,
+                nomeDiQuesta(casa),
+                Segni.Casa,
+                ColoreIcona.Grigio,
                 onClick = { onPagina(Pagine.CASA) },
-                valore = istanza?.memberCount?.let {
-                    if (it == 1) Frasi.t("app_ui.persone.one", mapOf("n" to "$it")) else Frasi.t("app_ui.persone.other", mapOf("n" to "$it"))
-                },
+                valore = istanza?.memberCount?.let { Frasi.n("app_ui.persone", it) },
                 chiave = istanza?.publicKey,
             )
             Divisore()
-            Amministrazione(Frasi.t("app_ui.invita"), Icons.Filled.Add, Lenti.segno(org.estia.app.Modo.Casa), Frasi.t("app_ui.solo_admin.invitare"), Pagine.INVITO)
+            RigaImpostazione(Frasi.t("app_ui.case_vicine"), Segni.Casa, ColoreIcona.Ocra, onClick = { onPagina(Pagine.CASE_VICINE) })
             Divisore()
-            Amministrazione(Frasi.t("inviti.chi_ha_chiesto"), Icons.Filled.Person, Lenti.bene(), Frasi.t("app_ui.solo_admin.accogliere"), Pagine.RICHIESTE)
+            Amministrazione(
+                Frasi.t("app_ui.invita"), Segni.PersonaPiu, ColoreIcona.Bosco, Frasi.t("app_ui.solo_admin.invitare"), Pagine.INVITO,
+            )
             Divisore()
-            Amministrazione(Frasi.t("app_ui.rete_estia"), IconeSociali.Rete, Lenti.segno(org.estia.app.Modo.Rete), Frasi.t("app_ui.solo_admin.rete"), Pagine.DAL_PANNELLO_RETE)
+            Amministrazione(
+                Frasi.t("inviti.chi_ha_chiesto"),
+                Segni.Persone,
+                ColoreIcona.Terracotta,
+                Frasi.t("app_ui.solo_admin.accogliere"),
+                Pagine.RICHIESTE,
+            )
             Divisore()
-            Amministrazione(Frasi.t("app_ui.backup"), Icons.Filled.Build, MaterialTheme.colorScheme.onSurfaceVariant, Frasi.t("app_ui.solo_admin.backup"), Pagine.DAL_PANNELLO_BACKUP)
-        }
-
-        GruppoImpostazioni(Frasi.t("app_ui.impostazioni.app")) {
-            org.estia.app.sveglia.RigaNotifiche(casa)
+            Amministrazione(
+                Frasi.t("app_ui.rete_estia"), Segni.Globo, ColoreIcona.Ardesia, Frasi.t("app_ui.solo_admin.rete"), Pagine.DAL_PANNELLO_RETE,
+            )
             Divisore()
-            RigaImpostazione(
-                Frasi.t("app_ui.diagnostica"),
-                Icons.Filled.Build,
-                MaterialTheme.colorScheme.onSurfaceVariant,
-                onClick = { onPagina(Pagine.DIAGNOSTICA) },
-                valore = if (inciampi.isEmpty()) null else inciampi.size.toString(),
+            Amministrazione(
+                Frasi.t("app_ui.copie"), Segni.Disco, ColoreIcona.Grigio, Frasi.t("app_ui.solo_admin.backup"), Pagine.DAL_PANNELLO_BACKUP,
             )
         }
 
-        GruppoImpostazioni(null) {
-            TextButton(
-                onClick = { chiediConferma = true },
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.fillMaxWidth().padding(4.dp),
-            ) {
-                Text(Frasi.t("dispositivi.esci_da_questo"))
-            }
+        GruppoImpostazioni {
+            RigaAspetto()
             Divisore()
-            TextButton(
-                onClick = { cambiaPassword = true },
-                modifier = Modifier.fillMaxWidth().padding(4.dp),
-            ) {
-                Text(Frasi.t("account.password.titolo"))
-            }
+            RigaNotifiche(casa)
+        }
+
+        GruppoImpostazioni {
+            RigaImpostazione(
+                Frasi.t("app_ui.diagnostica"),
+                Segni.Battito,
+                ColoreIcona.Grigio,
+                onClick = { onPagina(Pagine.DIAGNOSTICA) },
+                valore = if (inciampi.isEmpty()) null else inciampi.size.toString(),
+            )
             Divisore()
-            TextButton(
-                onClick = { eliminaAccount = true },
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.fillMaxWidth().padding(4.dp),
+            RigaImpostazione(
+                Frasi.t("account.password.titolo"), Segni.Chiave, ColoreIcona.Grigio, onClick = { cambiaPassword = true }, apre = false,
+            )
+            Divisore()
+            RigaImpostazione(
+                Frasi.t("account.elimina.titolo"), Segni.Cestino, ColoreIcona.Rosso, onClick = { eliminaAccount = true }, apre = false,
+            )
+        }
+
+        GruppoImpostazioni {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button) { chiediConferma = true }
+                    .defaultMinSize(minHeight = 54.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                Alignment.Center,
             ) {
-                Text(Frasi.t("account.elimina.pulsante"))
+                Text(
+                    Frasi.t("dispositivi.esci_da_questo"),
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
         }
     }
@@ -266,8 +314,42 @@ fun Impostazioni(
 
     if (chiediConferma) {
         // Prima di «Esci»: se è l'unico dispositivo, e se il codice c'è (ADR 0054).
-        var rischio by remember { mutableStateOf<org.estia.app.RischioDiUscire?>(null) }
+        var rischio by remember { mutableStateOf<RischioDiUscire?>(null) }
         LaunchedEffect(Unit) { rischio = casa.rischioDiUscire() }
         rischio?.let { ConfermaUscita(casa, it) { chiediConferma = false } }
+    }
+}
+
+/** Giorno, notte, o come il telefono: si sceglie da un menu sulla riga. */
+@Composable
+private fun RigaAspetto() {
+    val contesto = LocalContext.current
+    var aperto by remember { mutableStateOf(false) }
+    Box {
+        RigaImpostazione(
+            Frasi.t("menu.aspetto"),
+            Segni.MezzaLuna,
+            ColoreIcona.Notte,
+            onClick = { aperto = true },
+            valore = Frasi.t(Aspetto.scelto.chiave),
+            apre = false,
+        )
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = 14.dp)) {
+            DropdownMenu(aperto, onDismissRequest = { aperto = false }, shape = RoundedCornerShape(16.dp)) {
+                Aspetto.entries.forEach { voce ->
+                    DropdownMenuItem(
+                        text = { Text(Frasi.t(voce.chiave), style = MaterialTheme.typography.bodyLarge) },
+                        onClick = {
+                            aperto = false
+                            Aspetto.scegli(contesto, voce)
+                        },
+                        trailingIcon = {
+                            if (voce == Aspetto.scelto) Icon(Segni.Fatto, contentDescription = null, modifier = Modifier.size(18.dp))
+                        },
+                        modifier = Modifier.semantics { selected = voce == Aspetto.scelto },
+                    )
+                }
+            }
+        }
     }
 }

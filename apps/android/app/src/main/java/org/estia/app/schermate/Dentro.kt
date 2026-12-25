@@ -97,6 +97,7 @@ import org.estia.app.schermate.sociale.MostraAvvisi
 import org.estia.app.schermate.sociale.NovitaPost
 import org.estia.app.schermate.sociale.PaginaPost
 import org.estia.app.schermate.sociale.PostAperto
+import org.estia.app.schermate.sociale.Presenza
 import org.estia.app.schermate.sociale.SchermataNotifiche
 import org.estia.app.schermate.sociale.SchermataPersona
 import org.estia.app.schermate.sociale.Sociale
@@ -358,13 +359,20 @@ fun Dentro(casa: Casa) {
                                 modifier = pieno,
                             )
                             tappa == Pagine.IMPOSTAZIONI -> Impostazioni(casa, persone, onIndietro = ::indietro, onPagina = ::apri, modifier = pieno)
-                            tappa == Pagine.MODIFICA || tappa == Pagine.PRESENZA -> ModificaProfilo(
+                            tappa == Pagine.PRESENZA -> Presenza(
+                                casa,
+                                onIndietro = ::indietro,
+                                onCambiata = { versioneProfilo++ },
+                                modifier = pieno,
+                            )
+                            tappa == Pagine.MODIFICA -> ModificaProfilo(
                                 casa,
                                 onChiudi = ::indietro,
                                 onSalvato = {
                                     versioneProfilo++
                                     indietro()
                                 },
+                                onPresenza = { apri(Pagine.PRESENZA) },
                                 modifier = pieno,
                             )
                             tappa == Pagine.CERCA -> Cerca(casa, onApriPersona = apriPersona, modifier = pieno, onIndietro = ::indietro)
@@ -382,7 +390,7 @@ fun Dentro(casa: Casa) {
                             tappa == Pagine.DIAGNOSTICA -> SchermataDiagnostica(casa, onIndietro = ::indietro, modifier = pieno)
                             tappa == Pagine.DISPOSITIVI -> ElencoDispositivi(casa, onIndietro = ::indietro, onCambiato = {}, modifier = pieno)
                             tappa == Pagine.DAL_PANNELLO_RETE -> PaginaDalPannello(Frasi.t("app_ui.rete_estia"), ::indietro, pieno)
-                            tappa == Pagine.DAL_PANNELLO_BACKUP -> PaginaDalPannello(Frasi.t("app_ui.backup"), ::indietro, pieno)
+                            tappa == Pagine.DAL_PANNELLO_BACKUP -> PaginaDalPannello(Frasi.t("app_ui.copie"), ::indietro, pieno)
                             qui.voce == Voce.Home -> Bacheca(
                                 casa,
                                 inCasa,
